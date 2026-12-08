@@ -192,6 +192,11 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 /* app band: dark tokens in both themes (approved exception) */
 .app{--paper:#0E1522; --surface:#162034; --ink:#E7ECF4; --muted:#9DA9BB; --line:#2B3955; --focus:#7FB0FF;
   background:var(--paper);color:var(--ink);padding-top:56px;padding-bottom:64px}
+/* dark theme: lift the band to #162034 so it separates from the #0E1522 page; the frame drops to #0E1522 */
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) .app{--paper:#162034; --surface:#0E1522}
+}
+:root[data-theme="dark"] .app{--paper:#162034; --surface:#0E1522}
 .app-in{display:grid;gap:24px;grid-template-areas:"id" "shot" "caps"}
 .app-id{grid-area:id}
 .app-shot{grid-area:shot}
@@ -207,7 +212,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .shot{position:relative;aspect-ratio:16/10;margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
 .shot>img,.shot>.shot-ph{position:absolute;inset:0;width:100%;height:100%}
 .shot>img{object-fit:cover}
-.shot-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted);font-size:.95rem}
+.shot-ph{display:flex;align-items:center;justify-content:center}
 .shot-ph img{width:72px;height:72px;border-radius:16px;opacity:.85}
 @media (min-width:860px){
   .app-in{grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"id shot" "caps shot";column-gap:56px;row-gap:28px;align-items:start}
@@ -336,7 +341,6 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
         <!-- <img src="/assets/app/mada-app-v1.png" width="1600" height="1000" alt="Screenshot of the MADA app" loading="lazy"> -->
         <div class="shot-ph">
           <img src="/app/logo.png" width="72" height="72" alt="">
-          <span>Screenshot coming soon</span>
         </div>
       </figure>
     </div>
@@ -383,18 +387,40 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
   var EXPLAIN='1. Count 4 of 16: 4 ÷ 16 = <b>1/4</b> of the way through the counts.<br>'+
     '2. That\'s 1/4 of the way through the move. Lateral: 1/4 of 12 steps = <b>3 steps</b> toward Side 2.<br>'+
     '3. Count that off from your start dot, on the S1 30, on the front hash: <b>3 steps inside the S1 30, on the front hash</b>.';
-  // view as the lesson's computeView(): x 32–72, depth to 44, apron band 5; side pad 2.5 (lesson 1.5) so S1 20 / S1 45 aren't clipped
-  var X0=32, X1=72, Y1=44, pad=1.5, padX=2.5, band=5;
+  // Tight crop S1 25 – S1 40, depth to 44 (lesson computeView depth), apron band 5; side pad 2.5 so S1 25 / S1 40 aren't clipped
+  var X0=40, X1=64, Y1=44, pad=1.5, padX=2.5, band=5;
   var vbX=X0-padX, vbW=(X1-X0)+2*padX, top=Y1+pad, vbY=-top;
+  // "Front hash" sits behind the move's far end: below the hash, between the S1 35 and S1 40, clear of every X and label
+  var REF={x:X1-0.7,y:H-2.4}, REF_BOX={x0:X1-7.5,x1:X1-0.5,y0:H-2.8,y1:H-1.1};
 
-  function xDot(p,cls,label,lx,ly,anchor,lcls){
-    var d=0.6/Math.SQRT2,x=p.x,y=-p.y;
-    var xp='M'+(x-d)+','+(y-d)+'L'+(x+d)+','+(y+d)+'M'+(x-d)+','+(y+d)+'L'+(x+d)+','+(y-d);
-    return '<g class="dot '+cls+'"><path class="xo" d="'+xp+'"/><path class="xc" d="'+xp+'"/>'+
-      '<text class="dot-label'+(lcls||'')+'" x="'+(x+lx)+'" y="'+(y-ly)+'" text-anchor="'+anchor+'">'+label+'</text></g>';
+  // Port of the lesson's placeLabels(): answer letters first (default above the X), then Start/End around everything.
+  function placeLabels(pts,v,more){
+    var isOpt=function(p){return (p.cls||'').indexOf('opt')>=0;};
+    var ov=function(a,b){return Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0))*Math.max(0,Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0));};
+    var area=function(b){return (b.x1-b.x0)*(b.y1-b.y0);},outside=function(b){return area(b)-ov(b,v);};
+    var padL=0.25,obs=pts.map(function(p){return {x0:p.x-0.8,x1:p.x+0.8,y0:p.y-0.8,y1:p.y+0.8,own:p};}).concat(more||[]);
+    function place(p,C,w,hi,fs){
+      function box(c){var lx=c[0],ly=c[1],a=c[2];var x0=a==='start'?p.x+lx:a==='end'?p.x+lx-w:p.x+lx-w/2;return {x0:x0-padL,x1:x0+w+padL,y0:p.y+ly-0.4*fs-padL,y1:p.y+ly+hi+padL};}
+      var best=C[0],bestA=Infinity;
+      for(var i=0;i<C.length;i++){var b=box(C[i]);var a=obs.reduce(function(s,o){return s+(o.own===p?0:ov(b,o));},0)+3*outside(b);if(a<bestA){best=C[i];bestA=a;}if(a===0)break;}
+      p.lx=best[0];p.ly=best[1];p.anchor=best[2];obs.push(box(best));}
+    var CL=[[0,1.6,'middle'],[0,-3.4,'middle'],[1.4,-0.9,'start'],[-1.4,-0.9,'end'],[2.4,-0.9,'start'],[-2.4,-0.9,'end'],[0,2.8,'middle'],[0,-4.6,'middle'],[1.4,1.2,'start'],[-1.4,1.2,'end']];
+    pts.forEach(function(p){if(isOpt(p))place(p,CL,1.4,2.4,1.2);});
+    var C=[[1.3,1.2,'start'],[-1.3,1.2,'end'],[1.3,-2.6,'start'],[-1.3,-2.6,'end'],[1.6,-0.7,'start'],[-1.6,-0.7,'end'],[0,1.6,'middle'],[0,-3.2,'middle']];
+    [2.6,4].forEach(function(d){C.push([d,-0.7,'start'],[-d,-0.7,'end'],[d,d,'start'],[-d,d,'end'],[d,-d-1.6,'start'],[-d,-d-1.6,'end'],[0,d+0.6,'middle'],[0,-d-2.2,'middle']);});
+    pts.forEach(function(p){if(!isOpt(p))place(p,C,0.9*p.label.length,2,1);});
   }
+  function xDot(p){
+    var d=0.6/Math.SQRT2,x=p.x,y=-p.y,opt=p.cls.indexOf('opt')>=0;
+    var xp='M'+(x-d)+','+(y-d)+'L'+(x+d)+','+(y+d)+'M'+(x-d)+','+(y+d)+'L'+(x+d)+','+(y-d);
+    return '<g class="dot '+p.cls+'"><path class="xo" d="'+xp+'"/><path class="xc" d="'+xp+'"/>'+
+      '<text class="dot-label'+(opt?' opt':'')+'" x="'+(x+p.lx)+'" y="'+(y-p.ly)+'" text-anchor="'+p.anchor+'">'+p.label+'</text></g>';
+  }
+  var PTS=[{x:START.x,y:START.y,label:'Start',cls:'start'},{x:END.x,y:END.y,label:'End',cls:'end'}]
+    .concat(OPTS.map(function(o,i){return {x:o.x,y:o.y,label:L[i],cls:'opt',i:i};}));
+  placeLabels(PTS,{x0:vbX,x1:vbX+vbW,y0:0,y1:top},[REF_BOX]);
   function fieldSVG(choice){
-    var s='<svg class="field" viewBox="'+vbX+' '+vbY+' '+vbW+' '+(top+band)+'" role="img" aria-label="Top-down view of the field from the S1 20 to the S1 45. Start is on the S1 30 on the front hash; End is 12 steps toward Side 2, 4 steps inside the S1 35. Dots: '+
+    var s='<svg class="field" viewBox="'+vbX+' '+vbY+' '+vbW+' '+(top+band)+'" role="img" aria-label="Top-down view of the field from the S1 25 to the S1 40. Start is on the S1 30 on the front hash; End is 12 steps toward Side 2, 4 steps inside the S1 35. Dots: '+
       OPTS.map(function(o,i){return L[i]+', '+o.d;}).join('; ')+'." preserveAspectRatio="xMidYMid meet">';
     s+='<rect x="'+vbX+'" y="'+vbY+'" width="'+vbW+'" height="'+top+'" fill="var(--turf)"/>';
     for(var k=Math.floor(vbX/8);k*8<vbX+vbW;k++){if(k%2===0){var rx=Math.max(vbX,8*k);s+='<rect x="'+rx+'" y="'+vbY+'" width="'+(Math.min(8*k+8,vbX+vbW)-rx)+'" height="'+top+'" fill="var(--turf-2)"/>';}}
@@ -412,16 +438,13 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
       s+='<text class="yl-label" x="'+(8*k)+'" y="3.3"><tspan class="sd">S1 </tspan>'+(5*k)+'</text>';
     }
     s+='<line class="sideline" x1="'+vbX+'" y1="0" x2="'+(vbX+vbW)+'" y2="0"/>';
-    s+='<text class="ref-label" x="'+(X0+0.7)+'" y="'+(-H-1)+'">Front hash</text>'; // between the S1 20 and S1 25
+    s+='<text class="ref-label" x="'+REF.x+'" y="'+(-REF.y)+'" text-anchor="end">Front hash</text>';
     s+='<linearGradient id="ph-g" gradientUnits="userSpaceOnUse" x1="'+START.x+'" y1="'+(-START.y)+'" x2="'+END.x+'" y2="'+(-END.y)+'"><stop offset="0" stop-color="#6EC8FF"/><stop offset="1" stop-color="#C77DFF"/></linearGradient>';
     s+='<polyline class="path" points="'+START.x+','+(-START.y)+' '+END.x+','+(-END.y)+'" style="stroke:url(#ph-g)"/>';
-    // label spots as the lesson's placeLabels() picks them: letters above each X, Start below (clear of B and C), End up-right
-    s+=xDot(START,'start','Start',0,-3.2,'middle');
-    s+=xDot(END,'end','End',1.3,1.2,'start');
-    OPTS.forEach(function(o,i){
-      var c='opt';
-      if(choice!==null){c+=i===CORRECT?' right':i===choice?' wrong':' dim';}
-      s+=xDot(o,c,L[i],0,1.6,'middle',' opt');
+    PTS.forEach(function(p){
+      var q=p;
+      if(p.i!==undefined&&choice!==null){q=Object.assign({},p,{cls:'opt'+(p.i===CORRECT?' right':p.i===choice?' wrong':' dim')});}
+      s+=xDot(q);
     });
     return s+'</svg>';
   }
