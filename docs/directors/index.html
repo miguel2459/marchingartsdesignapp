@@ -116,7 +116,6 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .field .marcher .mo{fill:none;stroke:#0B1526;stroke-width:.4}
 .field .marcher .mr{fill:none;stroke:var(--signal);stroke-width:.2}
 .field .marcher .mc{fill:var(--signal);stroke:#0B1526;stroke-width:.08}
-.field .count{fill:#fff;font-family:var(--display);font-weight:700;font-size:2.6px;paint-order:stroke;stroke:#132139;stroke-width:.4}
 .field .answer{transition:opacity .4s ease}
 .field .answer.off{opacity:0}
 .field .ans-h{fill:var(--signal);font-family:var(--display);font-weight:700;font-size:2.6px;paint-order:stroke;stroke:#132139;stroke-width:.45}
@@ -129,8 +128,8 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 /* sections */
 .sec{padding:56px 0;border-top:1px solid var(--line)}
 .steps{list-style:none;margin:0;padding:0;display:grid;gap:28px}
-.steps li{display:grid;grid-template-columns:44px 1fr;gap:4px 12px;align-items:baseline;max-width:40ch}
-.steps .n{font-family:var(--display);font-weight:700;font-size:2.4rem;line-height:1;color:var(--num);grid-row:span 2}
+.steps li{display:grid;grid-template-columns:44px 1fr;grid-template-rows:auto 1fr;gap:4px 12px;align-items:start;max-width:40ch}
+.steps .n{font-family:var(--display);font-weight:700;font-size:2.4rem;line-height:1;color:var(--num);grid-row:1/3;margin-top:-.25rem}
 .steps p{margin:6px 0 0;color:var(--muted)}
 @media (min-width:760px){.steps{grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}}
 
@@ -187,7 +186,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
   <div class="wrap">
     <h2 id="how">How it works</h2>
     <ol class="steps">
-      <li><span class="n" aria-hidden="true">1</span><h3>Add names to a roster</h3><p>First name and last initial for each student, on the Roster tab of your class sheet.</p></li>
+      <li><span class="n" aria-hidden="true">1</span><h3>Add names to a roster</h3><p>Type in each student's first name and last initial.</p></li>
       <li><span class="n" aria-hidden="true">2</span><h3>Send each student a join link</h3><p>Every student gets their own link. No account, no email address.</p></li>
       <li><span class="n" aria-hidden="true">3</span><h3>See how they're doing</h3><p>Results show up on your private dashboard and in a weekly email report.</p></li>
     </ol>
@@ -252,7 +251,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
   var A={x:72,y:32}, B={x:88,y:40}, COUNTS=16, STOP=12; // S1 45 on the front hash -> S2 45, 8 behind
   var pos=function(c){return {x:A.x+(B.x-A.x)*c/COUNTS,y:A.y+(B.y-A.y)*c/COUNTS};};
   var CPS=[4,8,12];
-  var X0=56, X1=104, Y1=46, PADX=2.5, PADY=1.5, BAND=5;
+  var X0=56, X1=104, Y1=46, PADX=4.5, PADY=1.5, BAND=5; // PADX: room for the S1 35 / S2 35 numbers
   var vbX=X0-PADX, vbW=(X1-X0)+2*PADX, top=Y1+PADY, vbY=-top;
   var reduced=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -283,7 +282,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
     s+='<text class="yl-label" x="'+(8*k)+'" y="3.3">'+lab+'</text>';
   }
   s+='<line class="sideline" x1="'+vbX+'" y1="0" x2="'+(vbX+vbW)+'" y2="0"/>';
-  s+='<text class="ref-label" x="'+(vbX+0.6)+'" y="'+(-H-1)+'">Front hash</text>';
+  s+='<text class="ref-label" x="'+(X0+0.7)+'" y="'+(-H-1)+'">Front hash</text>'; // sits between the S1 35 and S1 40
   // path: gradient laid along the real direction of travel
   s+='<linearGradient id="dl-g" gradientUnits="userSpaceOnUse" x1="'+A.x+'" y1="'+(-A.y)+'" x2="'+B.x+'" y2="'+(-B.y)+'"><stop offset="0" stop-color="#6EC8FF"/><stop offset="1" stop-color="#C77DFF"/></linearGradient>';
   s+='<polyline id="dl-path" class="path" pathLength="1" points="'+A.x+','+(-A.y)+' '+B.x+','+(-B.y)+'" style="stroke:url(#dl-g)"/>';
@@ -296,7 +295,6 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
   s+=xDot(B,'end','End',1.3,1.2,'start');
   CPS.forEach(function(c){s+=xDot(pos(c),'cp',String(c),-0.9,0.9,'end');});
   s+='<circle class="ring" id="dl-ring" cx="'+c12.x+'" cy="'+(-c12.y)+'" r=".75"/>';
-  s+='<text class="count" id="dl-count" x="'+(vbX+1)+'" y="'+(vbY+3.4)+'">Count 12</text>';
   s+='<g class="marcher" id="dl-m" transform="translate('+c12.x+','+(-c12.y)+')"><circle class="mo" r=".75"/><circle class="mr" r=".75"/><circle class="mc" r=".17"/></g>';
   s+='</svg>';
 
@@ -306,9 +304,9 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 
   var path=document.getElementById('dl-path'), m=document.getElementById('dl-m'),
       ans=document.getElementById('dl-ans'), ring=document.getElementById('dl-ring'),
-      cnt=document.getElementById('dl-count'), replay=document.getElementById('replay');
+      replay=document.getElementById('replay');
   var DRAW=900, BEAT=500, raf=0;
-  function place(c){var p=pos(c);m.setAttribute('transform','translate('+p.x+','+(-p.y)+')');cnt.textContent='Count '+Math.floor(c);}
+  function place(c){var p=pos(c);m.setAttribute('transform','translate('+p.x+','+(-p.y)+')');}
   function reset(){cancelAnimationFrame(raf);path.style.strokeDasharray='1';path.style.strokeDashoffset='1';
     ans.classList.add('off');ring.classList.remove('go');place(0);m.style.opacity='0';}
   function play(){reset();var t0=null;
