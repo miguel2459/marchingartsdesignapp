@@ -1,240 +1,449 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MPR Studios | Marching Arts Lessons &amp; MADA</title>
-    <meta name="description" content="Interactive marching lessons for students, with a private progress dashboard for directors. From MPR Studios.">
-    <link rel="icon" type="image/png" href="/favicon/favicon-96x96.png" sizes="96x96">
-    <link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg">
-    <link rel="shortcut icon" href="/favicon/favicon.ico">
-    <link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png">
-    <style>
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MPR Studios | MADA Lessons and the MADA drill app</title>
+<meta name="description" content="Interactive lessons that teach marchers to read the field, find their step size and hit every checkpoint. Plus MADA, a 3D drill design and playback app in development. From MPR Studios.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MPR Studios">
+<meta property="og:title" content="MPR Studios | MADA Lessons and the MADA drill app">
+<meta property="og:description" content="Interactive lessons that teach marchers to read the field, find their step size and hit every checkpoint. Plus MADA, a 3D drill design and playback app in development.">
+<meta property="og:url" content="https://mada.mprstudios.com/">
+<meta property="og:image" content="https://mada.mprstudios.com/assets/og/field-reading-v3.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A marcher's path across the 50 from Start to End, with checkpoints on counts 4, 8 and 12. Field Reading &amp; Step Size, MADA Lessons.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MPR Studios | MADA Lessons and the MADA drill app">
+<meta name="twitter:description" content="Interactive lessons that teach marchers to read the field, find their step size and hit every checkpoint. Plus MADA, a 3D drill design and playback app in development.">
+<meta name="twitter:image" content="https://mada.mprstudios.com/assets/og/field-reading-v3.png">
+<meta name="twitter:image:alt" content="A marcher's path across the 50 from Start to End, with checkpoints on counts 4, 8 and 12. Field Reading &amp; Step Size, MADA Lessons.">
+<link rel="icon" type="image/png" href="/favicon/favicon-96x96.png" sizes="96x96">
+<link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg">
+<link rel="shortcut icon" href="/favicon/favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#EEF2F5; --surface:#FFFFFF; --ink:#132139; --muted:#566275; --line:#D2D9E1;
+  --turf:#2D6B40; --turf-2:#29633B; --apron:#1D3828; --signal:#F2C230;
+  --good:#1D7448; --bad:#B3372B; --good-bg:#E2F2E9; --bad-bg:#F8E5E2; --focus:#2F6FDB;
+  --start-ink:#1A73B0; --end-ink:#7A3FC4;
+  --display:'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif;
+  --body:'Atkinson Hyperlegible','Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  --num:var(--turf);
+  box-sizing:border-box;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0E1522; --surface:#162034; --ink:#E7ECF4; --muted:#9DA9BB; --line:#2B3955;
+    --good:#62CC96; --bad:#F2897C; --good-bg:#15362A; --bad-bg:#3B201C; --focus:#7FB0FF;
+    --start-ink:#6EC8FF; --end-ink:#C77DFF;
+    --num:var(--ink);
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0E1522; --surface:#162034; --ink:#E7ECF4; --muted:#9DA9BB; --line:#2B3955;
+  --good:#62CC96; --bad:#F2897C; --good-bg:#15362A; --bad-bg:#3B201C; --focus:#7FB0FF;
+  --start-ink:#6EC8FF; --end-ink:#C77DFF;
+  --num:var(--ink);
+}
+*,*::before,*::after{box-sizing:inherit}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.55;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+img,svg{max-width:100%}
+a{color:inherit}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.05;margin:0}
+h2{font-size:1.9rem}
+h3{font-size:1.4rem;font-weight:600}
+p{margin:.6em 0}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.wrap{max-width:1120px;margin:0 auto;padding-left:16px;padding-right:16px}
 
-        body {
-            font-family: system-ui, sans-serif;
-            background: #111;
-            color: #fff;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 48px 24px 64px;
-        }
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border:1.5px solid var(--ink);border-radius:8px;
+  background:transparent;color:var(--ink);font:inherit;font-weight:700;text-decoration:none;cursor:pointer;text-align:center}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn-row{display:flex;flex-wrap:wrap;gap:10px}
+@media (max-width:599px){.btn-row .btn{width:100%}}
 
-        header {
-            text-align: center;
-            margin-bottom: 48px;
-        }
+/* header */
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding-top:12px;padding-bottom:4px}
+.wordmark{font-family:var(--display);font-weight:700;font-size:1.35rem;text-decoration:none;padding:8px 0}
+.nav{display:flex;gap:4px 18px;font-size:.95rem}
+.nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:var(--muted)}
+.nav a:hover{color:var(--ink);text-decoration:underline}
 
-        header img {
-            width: 100px;
-            margin-bottom: 16px;
-        }
+/* hero */
+.hero{display:grid;gap:36px;padding-top:28px;padding-bottom:64px;align-items:start}
+.product{font-family:var(--display);font-weight:600;font-size:1.6rem;line-height:1.05;color:var(--num);margin:0 0 10px}
+.hero h1{font-size:clamp(2.8rem,8vw,5.2rem);letter-spacing:-.005em;text-wrap:balance}
+.lede{font-size:1.15rem;max-width:46ch;margin:20px 0 26px}
+@media (min-width:900px){
+  .hero{grid-template-columns:minmax(0,1fr) 340px;gap:64px;padding-top:44px;padding-bottom:88px}
+  .hero-copy{align-self:center;padding-bottom:40px}
+}
+.try{justify-self:center;width:100%;max-width:340px}
+.try-h{font-family:var(--display);font-weight:600;font-size:1.15rem;color:var(--muted);margin:0 0 10px;text-align:center}
 
-        header h1 {
-            font-size: 2rem;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-        }
+/* phone frame */
+.phone{border:10px solid #132139;border-top-width:18px;border-bottom-width:18px;border-radius:34px;overflow:hidden;background:var(--paper);box-shadow:0 0 0 1px var(--line)}
 
-        header p {
-            color: #888;
-            margin-top: 4px;
-            font-size: 0.95rem;
-        }
+/* phone screen: the lesson's own CSS, scaled to a 14px base */
+.ph{font-size:14px;line-height:1.5;color:var(--ink);background:var(--paper)}
+.ph-top{background:var(--surface);border-bottom:1px solid var(--line);padding:9px 12px 0}
+.ph-brand{font-family:var(--display);font-weight:700;font-size:1.15em;letter-spacing:.01em;margin:0}
+.ph-track{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:6px}
+.ph-trk{display:flex;justify-content:center;padding:3px 1px 6px;border-bottom:3px solid transparent}
+.ph-trk.cur{border-bottom-color:var(--signal)}
+.ph-n{font-family:var(--display);font-weight:700;font-size:.95em;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);line-height:1}
+.ph-trk.passed .ph-n{background:var(--turf);border-color:var(--turf);color:#fff}
+.ph-body{padding:14px 12px 16px}
+.ph .qmeta{display:flex;justify-content:space-between;color:var(--muted);font-size:.95em;margin-bottom:8px}
+.ph .qbar{height:4px;background:var(--line);border-radius:2px;margin-bottom:14px;overflow:hidden}
+.ph .qbar span{display:block;height:100%;background:var(--turf)}
+.ph .givens{list-style:disc;margin:0 0 8px;padding-left:1.25em;font-size:1.05em;line-height:1.45}
+.ph .givens li{margin:2px 0}
+.ph .givens li::marker{color:var(--muted)}
+.ph .gl{font-weight:700}
+.ph .gl.start{color:var(--start-ink)}
+.ph .prompt{font-size:1.15em;font-weight:700;border-left:3px solid var(--signal);padding:2px 0 2px 10px;margin:0 0 6px}
+.ph .fcard{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 8px;margin:10px 0;font-size:.95em}
+.ph .fcard p{margin:2px 0;padding:2px 6px;border-left:3px solid transparent}
+.ph .fcard .hint{display:block;color:var(--muted);font-size:.85em}
+.ph .fig{margin:12px 0}
+.ph .opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.ph .opt{background:var(--surface);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:6px;min-height:44px;cursor:pointer;
+  font-family:var(--display);font-weight:700;font-size:1.3em;line-height:1.2}
+.ph .opt:hover:not(:disabled){border-color:var(--ink)}
+.ph .opt:disabled{cursor:default}
+.ph .opt.right{background:var(--good-bg);border-color:var(--good)}
+.ph .opt.wrong{background:var(--bad-bg);border-color:var(--bad)}
+.ph .fb{border-left:4px solid var(--good);background:var(--surface);padding:9px 12px;border-radius:0 8px 8px 0}
+.ph .fb.no{border-left-color:var(--bad)}
+.ph .fb p{margin:0 0 4px}
+.ph .fb-h{font-weight:700}
+.ph .fb.ok .fb-h{color:var(--good)}
+.ph .fb.no .fb-h{color:var(--bad)}
+.ph .fb-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px}
+.ph .fb-acts .btn{min-height:44px;padding:8px 14px}
+.ph .fb-acts a{font-weight:700}
+.ph .fb-wrap:empty{display:none}
 
-        .cards {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 20px;
-            width: 100%;
-            max-width: 680px;
-        }
+/* field (lesson fieldSVG strokes) */
+svg.field{display:block;width:100%;height:auto;border-radius:6px}
+.field .g1{stroke:#fff;stroke-opacity:.09;stroke-width:.06}
+.field .g4{stroke:#fff;stroke-opacity:.2;stroke-width:.08}
+.field .yl{stroke:#fff;stroke-width:.32}
+.field .sideline{stroke:#fff;stroke-width:.6}
+.field .ticks line{stroke:#fff;stroke-width:.2}
+.field .hashline{stroke:#fff;stroke-opacity:.22;stroke-width:.1;stroke-dasharray:.6 .6}
+.field .yl-label{fill:#fff;font-family:var(--display);font-weight:700;font-size:2.3px;text-anchor:middle}
+.field .yl-label .sd{font-size:1.4px;fill-opacity:.75}
+.field .ref-label{fill:#fff;fill-opacity:.85;font-family:var(--body);font-size:1.5px}
+.field .path{fill:none;stroke-width:.45;stroke-linejoin:round;stroke-linecap:round}
+.field .dot{--dc:#6EC8FF}
+.field .dot.end{--dc:#C77DFF}
+.field .dot.opt{--dc:#fff}
+.field .dot.opt.right{--dc:#62D99A}
+.field .dot.opt.wrong{--dc:#FF3B3B}
+.field .dot.opt.dim{opacity:.4}
+.field .dot .xo{fill:none;stroke:#0B1526;stroke-width:.46;stroke-linecap:round}
+.field .dot .xc{fill:none;stroke:var(--dc);stroke-width:.22;stroke-linecap:round}
+.field .dot-label{fill:#fff;font-family:var(--display);font-weight:700;font-size:2px;paint-order:stroke;stroke:#132139;stroke-width:.4}
+.field .dot.start .dot-label,.field .dot.end .dot-label,.field .dot.opt .dot-label{fill:var(--dc)}
+.field .dot-label.opt{font-size:2.4px}
 
-        .card {
-            display: flex;
-            flex-direction: column;
-            background: #1a1a1a;
-            border: 1px solid #2a2a2a;
-            border-radius: 12px;
-            padding: 28px 24px;
-            text-decoration: none;
-            color: inherit;
-            transition: border-color 0.15s, background 0.15s;
-        }
+/* sections */
+.sec{padding-top:56px;padding-bottom:56px;border-top:1px solid var(--line)}
+.sec h2{margin-bottom:8px}
+.sec-lede{color:var(--muted);max-width:58ch;margin:0 0 28px}
 
-        .card:hover {
-            background: #202020;
-            border-color: #1e90ff;
-        }
+.path{list-style:none;margin:0;padding:0;display:grid;gap:22px}
+.path li{display:grid;grid-template-columns:52px 1fr;gap:2px 14px;align-items:start;align-content:start}
+.lp-n{grid-row:1/3;position:relative;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;
+  font-family:var(--display);font-weight:700;font-size:1.4rem;line-height:1;color:var(--num)}
+.path li.first .lp-n::after{content:"";position:absolute;left:-2px;right:-2px;bottom:-10px;height:3px;background:var(--signal);border-radius:2px}
+.path h3{padding-top:9px}
+.path p{margin:4px 0 0;color:var(--muted)}
+@media (min-width:860px){
+  .path{grid-template-columns:repeat(4,minmax(0,1fr));gap:28px}
+  .path li{grid-template-columns:1fr;gap:0}
+  .lp-n{grid-row:auto;margin-bottom:18px}
+  .path h3{padding-top:0}
+}
+.more{margin:28px 0 0}
+.more a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
 
-        .card h2 {
-            font-size: 1.25rem;
-            font-weight: 700;
-            margin-bottom: 8px;
-        }
+.dir{display:grid;gap:8px 56px}
+.dir ul{margin:0;padding-left:1.2em;max-width:52ch}
+.dir li{margin:.4em 0}
+.pilot{border-left:3px solid var(--signal);padding:2px 0 2px 12px;margin:0 0 20px;font-weight:700}
+@media (min-width:860px){.dir{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dir h2{grid-column:1/-1}}
 
-        .card p {
-            color: #888;
-            font-size: 0.9rem;
-            line-height: 1.5;
-            flex: 1;
-        }
+/* handoff: lessons -> app */
+.handoff{height:3px;background:linear-gradient(90deg,#6EC8FF,#C77DFF)}
 
-        .card .cta {
-            display: inline-block;
-            margin-top: 20px;
-            font-size: 0.85rem;
-            font-weight: 600;
-            color: #1e90ff;
-        }
+/* app band: dark tokens in both themes (approved exception) */
+.app{--paper:#0E1522; --surface:#162034; --ink:#E7ECF4; --muted:#9DA9BB; --line:#2B3955; --focus:#7FB0FF;
+  background:var(--paper);color:var(--ink);padding-top:56px;padding-bottom:64px}
+.app-in{display:grid;gap:24px;grid-template-areas:"id" "shot" "caps"}
+.app-id{grid-area:id}
+.app-shot{grid-area:shot}
+.app-caps{grid-area:caps}
+.app-name{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.app-name img{width:56px;height:56px;border-radius:12px}
+.app-name h2{font-size:2.6rem}
+.chip{border:1px solid var(--signal);color:var(--signal);border-radius:999px;padding:2px 12px;font-size:.85rem;font-weight:700}
+.app-line{font-size:1.15rem;max-width:40ch;margin:14px 0 0}
+.app-caps ul{margin:0 0 24px;padding-left:1.2em;max-width:46ch}
+.app-caps li{margin:.4em 0}
+.app-note{color:var(--muted);font-size:.95rem;margin:10px 0 0}
+.shot{position:relative;aspect-ratio:16/10;margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.shot>img,.shot>.shot-ph{position:absolute;inset:0;width:100%;height:100%}
+.shot>img{object-fit:cover}
+.shot-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted);font-size:.95rem}
+.shot-ph img{width:72px;height:72px;border-radius:16px;opacity:.85}
+@media (min-width:860px){
+  .app-in{grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"id shot" "caps shot";column-gap:56px;row-gap:28px;align-items:start}
+}
 
-        .dir-section {
-            width: 100%;
-            max-width: 680px;
-            margin-top: 20px;
-            background: #1a1a1a;
-            border: 1px solid #2a2a2a;
-            border-radius: 12px;
-            padding: 28px 24px;
-        }
-
-        .dir-section h2 {
-            font-size: 1.25rem;
-            font-weight: 700;
-            margin-bottom: 8px;
-        }
-
-        .dir-lead {
-            color: #888;
-            font-size: 0.95rem;
-            line-height: 1.5;
-        }
-
-        .dir-points {
-            list-style: none;
-            margin-top: 16px;
-            display: grid;
-            gap: 8px;
-        }
-
-        .dir-points li {
-            position: relative;
-            padding-left: 18px;
-            font-size: 0.9rem;
-            line-height: 1.5;
-        }
-
-        .dir-points li::before {
-            content: "";
-            position: absolute;
-            left: 2px;
-            top: 0.6em;
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: #1e90ff;
-        }
-
-        .dir-note {
-            margin-top: 20px;
-            padding: 10px 14px;
-            border-left: 3px solid #F2C230;
-            background: #222;
-            border-radius: 0 6px 6px 0;
-            font-size: 0.9rem;
-            line-height: 1.5;
-        }
-
-        .dir-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin-top: 24px;
-        }
-
-        .dir-btn {
-            flex: 1 1 200px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 44px;
-            padding: 10px 16px;
-            border-radius: 8px;
-            border: 2px solid #1e90ff;
-            font-size: 0.95rem;
-            font-weight: 600;
-            text-align: center;
-            text-decoration: none;
-            transition: background 0.15s, color 0.15s;
-        }
-
-        .dir-btn-primary { background: #1e90ff; color: #fff; }
-        .dir-btn-primary:hover { background: #1878d6; border-color: #1878d6; }
-        .dir-btn-outline { background: transparent; color: #1e90ff; }
-        .dir-btn-outline:hover { background: rgba(30, 144, 255, 0.12); }
-
-        .dir-contact {
-            margin-top: 14px;
-            color: #888;
-            font-size: 0.85rem;
-        }
-
-        .dir-contact a { color: #1e90ff; }
-
-        @media (max-width: 600px) {
-            .dir-actions { flex-direction: column; }
-        }
-
-        footer {
-            margin-top: 64px;
-            color: #444;
-            font-size: 0.8rem;
-        }
-
-        footer a {
-            color: #888;
-        }
-    </style>
+.foot{border-top:1px solid var(--line);padding-top:22px;padding-bottom:36px;font-size:.95rem;color:var(--muted)}
+.foot .wrap{display:flex;flex-wrap:wrap;gap:0 22px;align-items:center}
+.foot a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink)}
+.foot nav{display:flex;flex-wrap:wrap;gap:0 18px;margin-left:auto}
+@media (max-width:599px){.foot nav{margin-left:0;width:100%}}
+</style>
 </head>
 <body>
-    <header>
-        <img src="/app/logo.png" alt="MPR Studios logo">
-        <h1>Marching Arts</h1>
-        <p>MPR Studios</p>
-    </header>
+<header class="wrap top">
+  <a class="wordmark" href="/">MPR Studios</a>
+  <nav class="nav" aria-label="Main">
+    <a href="#lessons">Lessons</a>
+    <a href="/directors/">Directors</a>
+    <a href="#app">App</a>
+  </nav>
+</header>
 
-    <main class="cards">
-        <a class="card" href="/app/">
-            <h2>MADA</h2>
-            <p>Marching Arts Design App — interactive 3D drill design and playback tool.</p>
-            <span class="cta">Launch app →</span>
-        </a>
-        <a class="card" href="/lessons/">
-            <h2>Lessons</h2>
-            <p>Interactive marching arts lessons for students and educators.</p>
-            <span class="cta">Browse lessons →</span>
-        </a>
-    </main>
+<main>
+<section class="wrap hero" aria-labelledby="h1">
+  <div class="hero-copy">
+    <p class="product">MADA Lessons</p>
+    <h1 id="h1">Read the field. Hit every checkpoint.</h1>
+    <p class="lede">Short, interactive lessons that teach marchers to find their spot, work out their step size and know where their dot is on every count.</p>
+    <div class="btn-row">
+      <a class="btn primary" href="/lessons/field-reading/">Try Level 1 (5 min)</a>
+      <a class="btn" href="/directors/">For directors</a>
+    </div>
+  </div>
 
-    <section class="dir-section" aria-labelledby="dir-heading">
-        <h2 id="dir-heading">For band directors and coaches</h2>
-        <p class="dir-lead">MADA Lessons teaches your marchers to read the field, work out their own step sizes, and hit every checkpoint, in short lessons on their phones.</p>
-        <ul class="dir-points">
-            <li>Students join with a link. No accounts or student emails.</li>
-            <li>Your private dashboard shows each student's scores and weakest skills.</li>
-            <li>A progress summary lands in your inbox every Monday.</li>
-        </ul>
-        <p class="dir-note">Spring 2027 pilot: free for a small group of programs, January through March.</p>
-        <div class="dir-actions">
-            <a class="dir-btn dir-btn-primary" href="/lessons/field-reading/">Try Level 1 (5 min)</a>
-            <a class="dir-btn dir-btn-outline" href="/coach/">Set up a class</a>
+  <section class="try" aria-labelledby="try-h">
+    <h2 class="try-h" id="try-h">Try a Level 4 question</h2>
+    <div class="phone">
+      <div class="ph">
+        <div class="ph-top" aria-hidden="true">
+          <p class="ph-brand">Field Reading &amp; Step Size</p>
+          <div class="ph-track">
+            <span class="ph-trk passed"><span class="ph-n">1</span></span>
+            <span class="ph-trk passed"><span class="ph-n">2</span></span>
+            <span class="ph-trk passed"><span class="ph-n">3</span></span>
+            <span class="ph-trk cur"><span class="ph-n">4</span></span>
+            <span class="ph-trk"><span class="ph-n">✓</span></span>
+          </div>
         </div>
-        <p class="dir-contact">Questions? <a href="mailto:contact@mprstudios.com">contact@mprstudios.com</a></p>
-    </section>
+        <div class="ph-body">
+          <p class="sr-only">Level 4 of 4, Checkpoints. Practice check.</p>
+          <div class="qmeta"><span>Question 2 of 8</span><span>1 correct</span></div>
+          <div class="qbar"><span style="width:12.5%"></span></div>
+          <ul class="givens">
+            <li><span class="gl start">Start:</span> On the S1 30, on the front hash</li>
+            <li><span class="gl">Lateral:</span> 12 steps toward Side 2</li>
+            <li><span class="gl">Counts:</span> 16</li>
+          </ul>
+          <p class="prompt" id="ph-q">Where should you be on count 4?</p>
+          <div class="fcard" aria-label="Formula reference"><p><b>Where's my dot on count ___?</b></p>
+            <p>1. How far through the counts am I? <span class="hint">count ÷ total counts</span></p>
+            <p>2. How far through the move is that? <span class="hint">× the steps, lateral and depth separately</span></p>
+            <p>3. Where does that put me? <span class="hint">count it off from my start dot</span></p></div>
+          <figure class="fig" id="ph-field"></figure>
+          <div class="opts" role="group" aria-labelledby="ph-q" id="ph-opts"></div>
+          <div class="fb-wrap" id="ph-fb" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</section>
 
-    <footer>MPR Studios</footer>
+<section class="sec" id="lessons" aria-labelledby="lessons-h">
+  <div class="wrap">
+    <h2 id="lessons-h">The lesson path</h2>
+    <p class="sec-lede">Field Reading &amp; Step Size: four levels, each one unlocking the next.</p>
+    <ol class="path">
+      <li class="first"><span class="lp-n" aria-hidden="true">1</span><h3><span class="sr-only">Level 1: </span>Where am I?</h3><p>Name any spot on the field, lateral first, then depth.</p></li>
+      <li><span class="lp-n" aria-hidden="true">2</span><h3><span class="sr-only">Level 2: </span>Step size is math</h3><p>How many 8-to-5 steps to my dot, over how many counts?</p></li>
+      <li><span class="lp-n" aria-hidden="true">3</span><h3><span class="sr-only">Level 3: </span>Diagonal step size</h3><p>Find A and B, solve for C, then find your step size.</p></li>
+      <li><span class="lp-n" aria-hidden="true">4</span><h3><span class="sr-only">Level 4: </span>Checkpoints</h3><p>Where should you be on count X?</p></li>
+    </ol>
+    <p class="more"><a href="/lessons/">See all lessons</a></p>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="dir-h">
+  <div class="wrap dir">
+    <h2 id="dir-h">For band directors</h2>
+    <ul>
+      <li>Students join with a link. No accounts, no student emails.</li>
+      <li>Your private dashboard shows each student's scores and weakest skills.</li>
+      <li>A progress email lands in your inbox every Monday.</li>
+    </ul>
+    <div>
+      <p class="pilot">Free pilot: January 4 – March 31, 2027.</p>
+      <div class="btn-row">
+        <a class="btn" href="/directors/">See how it works</a>
+        <a class="btn" href="/coach/">Set up a class</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="handoff" aria-hidden="true"></div>
+
+<section class="app" id="app" aria-labelledby="app-h">
+  <div class="wrap app-in">
+    <div class="app-id">
+      <div class="app-name">
+        <img src="/app/logo.png" width="56" height="56" alt="">
+        <h2 id="app-h">MADA</h2>
+        <span class="chip">In development</span>
+      </div>
+      <p class="app-line">A 3D drill design and playback app for marching shows.</p>
+    </div>
+
+    <div class="app-shot">
+      <figure class="shot">
+        <!--
+          SCREENSHOT SWAP (one edit, no layout shift; the frame is 16:10 either way):
+          1. Put the screenshot at docs/assets/app/mada-app-v1.png (1600 x 1000).
+          2. Uncomment the <img> below and update its alt to describe the screenshot.
+          3. Delete the <div class="shot-ph"> placeholder.
+        -->
+        <!-- <img src="/assets/app/mada-app-v1.png" width="1600" height="1000" alt="Screenshot of the MADA app" loading="lazy"> -->
+        <div class="shot-ph">
+          <img src="/app/logo.png" width="72" height="72" alt="">
+          <span>Screenshot coming soon</span>
+        </div>
+      </figure>
+    </div>
+
+    <div class="app-caps">
+      <ul>
+        <li>Build a show in sets and counts, with tempo changes inside a set.</li>
+        <li>Play the whole ensemble back in 3D, in real time.</li>
+        <li>Design for a football field or a winter floor.</li>
+        <li>Shows are saved to your account in the cloud.</li>
+      </ul>
+      <a class="btn" href="/app/">Open MADA (beta)</a>
+      <p class="app-note">Best on a desktop or tablet. It's a large download.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>MPR Studios</span>
+    <a href="mailto:contact@mprstudios.com">contact@mprstudios.com</a>
+    <nav aria-label="Footer">
+      <a href="#lessons">Lessons</a>
+      <a href="/directors/">Directors</a>
+      <a href="/coach/">Coach sign-up</a>
+      <a href="/app/">App</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+'use strict';
+(function(){
+  /* One fixed Level 4 question, as the lesson's gen4_quarter() renders it (question 2 of 8: pick the dot).
+     Nothing is saved and nothing is sent anywhere. */
+  var H=32; // college front hash, the lesson default
+  var START={x:48,y:32}, END={x:60,y:32};
+  var OPTS=[ // shuffled A–D, as pickPosQ() would
+    {x:57,y:32,d:'1 step inside the S1 35, on the front hash'},
+    {x:45,y:32,d:'3 steps outside the S1 30, on the front hash'},
+    {x:51,y:32,d:'3 steps inside the S1 30, on the front hash'},
+    {x:55,y:36,d:'1 step outside the S1 35, 4 steps behind the front hash'}];
+  var CORRECT=2, L='ABCD';
+  var EXPLAIN='1. Count 4 of 16: 4 ÷ 16 = <b>1/4</b> of the way through the counts.<br>'+
+    '2. That\'s 1/4 of the way through the move. Lateral: 1/4 of 12 steps = <b>3 steps</b> toward Side 2.<br>'+
+    '3. Count that off from your start dot, on the S1 30, on the front hash: <b>3 steps inside the S1 30, on the front hash</b>.';
+  // view as the lesson's computeView(): x 32–72, depth to 44, apron band 5; side pad 2.5 (lesson 1.5) so S1 20 / S1 45 aren't clipped
+  var X0=32, X1=72, Y1=44, pad=1.5, padX=2.5, band=5;
+  var vbX=X0-padX, vbW=(X1-X0)+2*padX, top=Y1+pad, vbY=-top;
+
+  function xDot(p,cls,label,lx,ly,anchor,lcls){
+    var d=0.6/Math.SQRT2,x=p.x,y=-p.y;
+    var xp='M'+(x-d)+','+(y-d)+'L'+(x+d)+','+(y+d)+'M'+(x-d)+','+(y+d)+'L'+(x+d)+','+(y-d);
+    return '<g class="dot '+cls+'"><path class="xo" d="'+xp+'"/><path class="xc" d="'+xp+'"/>'+
+      '<text class="dot-label'+(lcls||'')+'" x="'+(x+lx)+'" y="'+(y-ly)+'" text-anchor="'+anchor+'">'+label+'</text></g>';
+  }
+  function fieldSVG(choice){
+    var s='<svg class="field" viewBox="'+vbX+' '+vbY+' '+vbW+' '+(top+band)+'" role="img" aria-label="Top-down view of the field from the S1 20 to the S1 45. Start is on the S1 30 on the front hash; End is 12 steps toward Side 2, 4 steps inside the S1 35. Dots: '+
+      OPTS.map(function(o,i){return L[i]+', '+o.d;}).join('; ')+'." preserveAspectRatio="xMidYMid meet">';
+    s+='<rect x="'+vbX+'" y="'+vbY+'" width="'+vbW+'" height="'+top+'" fill="var(--turf)"/>';
+    for(var k=Math.floor(vbX/8);k*8<vbX+vbW;k++){if(k%2===0){var rx=Math.max(vbX,8*k);s+='<rect x="'+rx+'" y="'+vbY+'" width="'+(Math.min(8*k+8,vbX+vbW)-rx)+'" height="'+top+'" fill="var(--turf-2)"/>';}}
+    s+='<rect x="'+vbX+'" y="0" width="'+vbW+'" height="'+band+'" fill="var(--apron)"/>';
+    var g='',x,y;
+    for(x=Math.ceil(vbX);x<=vbX+vbW;x++){if(x%8===0)continue;g+='<line x1="'+x+'" y1="0" x2="'+x+'" y2="'+vbY+'" class="'+(x%4===0?'g4':'g1')+'"/>';}
+    for(y=1;y<=top;y++){g+='<line x1="'+vbX+'" y1="'+(-y)+'" x2="'+(vbX+vbW)+'" y2="'+(-y)+'" class="'+(y%4===0?'g4':'g1')+'"/>';}
+    s+='<g>'+g+'</g>';
+    var t='';
+    for(var yd=0;yd<=100;yd++){x=yd*1.6;if(x<vbX||x>vbX+vbW||yd%5===0)continue;
+      t+='<line x1="'+x+'" y1="'+(-H-0.6)+'" x2="'+x+'" y2="'+(-H+0.6)+'"/><line x1="'+x+'" y1="0" x2="'+x+'" y2="-0.8"/>';}
+    s+='<line class="hashline" x1="'+vbX+'" y1="'+(-H)+'" x2="'+(vbX+vbW)+'" y2="'+(-H)+'"/><g class="ticks">'+t+'</g>';
+    for(k=X0/8;k<=X1/8;k++){
+      s+='<line class="yl" x1="'+(8*k)+'" y1="0" x2="'+(8*k)+'" y2="'+vbY+'"/>';
+      s+='<text class="yl-label" x="'+(8*k)+'" y="3.3"><tspan class="sd">S1 </tspan>'+(5*k)+'</text>';
+    }
+    s+='<line class="sideline" x1="'+vbX+'" y1="0" x2="'+(vbX+vbW)+'" y2="0"/>';
+    s+='<text class="ref-label" x="'+(X0+0.7)+'" y="'+(-H-1)+'">Front hash</text>'; // between the S1 20 and S1 25
+    s+='<linearGradient id="ph-g" gradientUnits="userSpaceOnUse" x1="'+START.x+'" y1="'+(-START.y)+'" x2="'+END.x+'" y2="'+(-END.y)+'"><stop offset="0" stop-color="#6EC8FF"/><stop offset="1" stop-color="#C77DFF"/></linearGradient>';
+    s+='<polyline class="path" points="'+START.x+','+(-START.y)+' '+END.x+','+(-END.y)+'" style="stroke:url(#ph-g)"/>';
+    // label spots as the lesson's placeLabels() picks them: letters above each X, Start below (clear of B and C), End up-right
+    s+=xDot(START,'start','Start',0,-3.2,'middle');
+    s+=xDot(END,'end','End',1.3,1.2,'start');
+    OPTS.forEach(function(o,i){
+      var c='opt';
+      if(choice!==null){c+=i===CORRECT?' right':i===choice?' wrong':' dim';}
+      s+=xDot(o,c,L[i],0,1.6,'middle',' opt');
+    });
+    return s+'</svg>';
+  }
+
+  var fig=document.getElementById('ph-field'), opts=document.getElementById('ph-opts'), fb=document.getElementById('ph-fb');
+  function render(choice){
+    fig.innerHTML=fieldSVG(choice);
+    opts.innerHTML=OPTS.map(function(o,i){
+      var c='opt';if(choice!==null){if(i===CORRECT)c+=' right';else if(i===choice)c+=' wrong';}
+      return '<button type="button" class="'+c+'" data-i="'+i+'" aria-label="'+L[i]+': '+o.d+'"'+(choice!==null?' disabled':'')+'>'+L[i]+'</button>';
+    }).join('');
+    if(choice===null){fb.innerHTML='';return;}
+    var ok=choice===CORRECT;
+    fb.innerHTML='<div class="fb '+(ok?'ok':'no')+'"><p class="fb-h">'+(ok?'Nailed it.':'Not quite. Let\'s walk it.')+'</p><p>'+EXPLAIN+'</p></div>'+
+      '<div class="fb-acts"><button type="button" class="btn" id="ph-again">Try again</button><a href="/lessons/field-reading/">Do the full lesson</a></div>';
+  }
+  opts.addEventListener('click',function(e){var b=e.target.closest('button[data-i]');if(!b||b.disabled)return;
+    render(+b.dataset.i);document.getElementById('ph-again').focus({preventScroll:true});});
+  fb.addEventListener('click',function(e){if(e.target.id!=='ph-again')return;
+    render(null);opts.querySelector('button').focus({preventScroll:true});});
+  render(null);
+})();
+</script>
 </body>
 </html>
