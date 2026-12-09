@@ -26,6 +26,7 @@ const CONFIG = {
   ROSTER_ADD_LIMIT_PER_CLASS_PER_10_MIN: 20, // dashboard "Add students" calls
   ROSTER_ADD_MAX: 50,                         // names per add
   ROSTER_MAX: 300,                            // students per class (active + inactive)
+  ROSTER_DELETE_LIMIT_PER_CLASS_PER_10_MIN: 30, // dashboard "Delete" calls
   GOOGLE_SIGNUP_URL: 'https://accounts.google.com/signup',
   SCHEMA_VERSION: 1,
   ACTIVE_LEVELS: 4,
@@ -98,6 +99,7 @@ function onOpen() {
     .addItem('Coach links: set up for all classes', 'setupCoachLinks')
     .addItem('Coach links: reset one class…', 'resetCoachLink')
     .addItem('Sync rosters now', 'syncRostersNow')
+    .addItem('Shorten full last names on all rosters', 'shortenAllRosters')
     .addItem('Rebuild all summaries', 'rebuildAllSummaries')
     .addItem('Send email reports now', 'sendEmailReportsNow')
     .addItem('Preview a report PDF…', 'previewReport')
@@ -752,23 +754,23 @@ function dashboard_(p) {
   if (!cls) return { ok: false, error: 'not_found' };
   const ss = SpreadsheetApp.openById(cls.sheetId);
   const tz = Session.getScriptTimeZone();
-  rebuildSummary_(cls, ss); // so students with no results yet still appear
+  const ids = rebuildSummary_(cls, ss); // so students with no results yet still appear; ids line up with Summary rows
   const sum = ss.getSheetByName(COACH.SUMMARY).getDataRange().getDisplayValues();
   const roster = readRoster_(ss.getSheetByName(COACH.ROSTER)).filter(r => r.name)
-    .map(r => ({ name: r.name, code: r.code, link: r.link, active: r.active }));
+    .map(r => ({ id: r.id, name: r.name, code: r.code, link: r.link, active: r.active }));
   const rs = ss.getSheetByName(COACH.RESULTS);
   const n = rs.getLastRow() - 1;
-  const recent = n > 0 ? rs.getRange(Math.max(2, rs.getLastRow() - 99), 1, Math.min(n, 100), COACH.RESULTS_HEADERS.length - 1).getValues()
+  const recent = n > 0 ? rs.getRange(Math.max(2, rs.getLastRow() - 99), 1, Math.min(n, 100), COACH.RESULTS_HEADERS.length).getValues()
     .reverse().map(r => ({
       when: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), student: r[1], level: r[2], score: r[3], total: r[4],
-      passed: r[5] === 'Yes', attempt: r[6], missed: String(r[7] || ''), field: r[8],
+      passed: r[5] === 'Yes', attempt: r[6], missed: String(r[7] || ''), field: r[8], studentId: String(r[9] || ''),
     })) : [];
   const levels = [];
   for (let L = 1; L <= CONFIG.ACTIVE_LEVELS; L++) levels.push({ n: L, passMark: passFor_(L, (L === 2 || L === 3) ? 10 : 8) });
   return {
     ok: true, classCode: cls.code, coachName: cls.coachName, access: cls.access, lessonUrl: CONFIG.LESSON_URL,
     sheetUrl: cls.access === ACCESS.GOOGLE ? cls.url : '', levels: levels,
-    summary: { header: sum[0] || [], rows: sum.slice(1) }, roster: roster, recent: recent,
+    summary: { header: sum[0] || [], rows: sum.slice(1, ids.length + 1), ids: ids }, roster: roster, recent: recent,
     generated: Utilities.formatDate(new Date(), tz, "yyyy-MM-dd'T'HH:mm:ssXXX"),
   };
 }
@@ -776,42 +778,85 @@ function dashboard_(p) {
 /* ============================== Rosters ============================== */
 
 function syncRostersNow() {
-  const n = syncRosters();
-  SpreadsheetApp.getUi().alert('Rosters synced. ' + n + ' new join code(s) assigned.');
+  const st = syncAll_();
+  SpreadsheetApp.getUi().alert(st.busy ? 'The hub is busy. Try again in a minute.' :
+    'Rosters synced. ' + st.added + ' new join code(s) assigned.' + (st.renamedTotal ? ' ' + shortenedText_(st) : ''));
 }
 
-/** Runs every 5 minutes. Assigns IDs/codes to new roster names and refreshes the hub Students tab. */
+/** Menu, one-time: shortens full last names on every roster now (the 5-minute sync does the same from then on). */
+function shortenAllRosters() {
+  const st = syncAll_();
+  SpreadsheetApp.getUi().alert(st.busy ? 'The hub is busy. Try again in a minute.' :
+    st.renamedTotal ? shortenedText_(st) + '\nDetails are on the Log tab.' : 'No full last names found. Every roster already uses first name + last initial.');
+}
+
+/** "5 name(s) in 2 class(es): MPR-TEST 3, GVHS-VIS 2" (counts and class codes only, never names). */
+function shortenedText_(st) {
+  const codes = Object.keys(st.renamed);
+  return st.renamedTotal + ' name(s) shortened in ' + codes.length + ' class(es): ' + codes.map(c => c + ' ' + st.renamed[c]).join(', ') + '.';
+}
+
+/** Logs names_shortened when any were (byClass: { classCode: count }). */
+function logShortened_(byClass) {
+  const codes = Object.keys(byClass).filter(c => byClass[c] > 0);
+  if (!codes.length) return;
+  const total = codes.reduce((n, c) => n + byClass[c], 0);
+  log_('names_shortened', total + ' name(s) in ' + codes.length + ' class(es): ' + codes.map(c => c + ' ' + byClass[c]).join(', '));
+}
+
+/** Runs every 5 minutes. Assigns IDs/codes to new roster names, shortens full last names, refreshes the hub Students tab. */
 function syncRosters() {
+  return syncAll_().added;
+}
+
+/** syncRosters with details: { added, renamed: { classCode: count }, renamedTotal, busy }. */
+function syncAll_() {
+  const stats = { added: 0, renamed: {}, renamedTotal: 0, busy: false };
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) return 0;
-  let added = 0;
+  if (!lock.tryLock(30000)) { stats.busy = true; return stats; }
   try {
     const all = [];
     getClasses_().filter(c => c.active && c.sheetId).forEach(cls => {
       let ss;
       try { ss = SpreadsheetApp.openById(cls.sheetId); } catch (e) { log_('sync_error', cls.code + ': ' + e); return; }
       const res = syncClassRoster_(cls, ss);
-      added += res.added;
+      stats.added += res.added;
+      if (res.renamed) { stats.renamed[cls.code] = res.renamed; stats.renamedTotal += res.renamed; }
       res.students.forEach(s => all.push(s));
     });
     const st = hub_().getSheetByName(TABS.STUDENTS);
     if (st.getLastRow() > 1) st.getRange(2, 1, st.getLastRow() - 1, HUB_HEADERS.Students.length).clearContent();
     if (all.length) st.getRange(2, 1, all.length, HUB_HEADERS.Students.length).setValues(all);
     CacheService.getScriptCache().remove('students');
+    logShortened_(stats.renamed);
   } finally { lock.releaseLock(); }
-  return added;
+  return stats;
 }
 
 /**
- * One class: gives new roster names an ID + join code, refreshes links, rebuilds the Summary if anything changed.
- * Caller holds the script lock. Returns { added, rows (named roster rows), students (rows for the hub Students tab) }.
+ * One class: shortens full last names (first name + last initial; collisions get a prefix or a number), gives new
+ * roster names an ID + join code, refreshes links, rewrites renamed students' names on both Results tabs, and
+ * rebuilds the Summary if anything changed. Caller holds the script lock.
+ * Returns { added, renamed, rows (named roster rows), students (rows for the hub Students tab) }.
  */
 function syncClassRoster_(cls, ss) {
   const sh = ss.getSheetByName(COACH.ROSTER);
   const rows = readRoster_(sh);
+  const named = rows.filter(r => r.name);
+  const fix = named.filter(r => shortenName_(r.name) !== r.name);
+  const renamedIds = {};
+  if (fix.length) {
+    const keep = named.filter(r => fix.indexOf(r) < 0).map(r => r.name);
+    const out = resolveNames_(fix.map(r => r.name), keep, true);
+    fix.forEach((r, i) => {
+      r.name = out[i].name;
+      sh.getRange(r.row, 1).setValue(sheetText_(r.name));
+      if (r.id) renamedIds[r.id] = r.name;
+    });
+  }
   const taken = new Set(rows.map(r => r.code).filter(Boolean));
   const students = [];
-  let changed = false, added = 0;
+  let changed = fix.length > 0, added = 0;
   rows.forEach(r => {
     if (!r.name) return;
     if (!r.id) {
@@ -828,8 +873,27 @@ function syncClassRoster_(cls, ss) {
     }
     students.push([r.id, cls.code, sheetText_(r.name), r.code, r.active, new Date()]);
   });
+  if (Object.keys(renamedIds).length) {
+    try { renameInResults_(ss, renamedIds); } catch (e) { log_('rename_error', cls.code + ': ' + e); }
+  }
   if (changed) { try { rebuildSummary_(cls, ss); } catch (e) { log_('summary_error', cls.code + ': ' + e); } }
-  return { added: added, rows: rows.filter(r => r.name), students: students };
+  return { added: added, renamed: fix.length, rows: rows.filter(r => r.name), students: students };
+}
+
+/** Rewrites the Student / Name column on the coach and hub Results tabs for renamed students (names: { studentId: name }). */
+function renameInResults_(ss, names) {
+  const fix = (sh, idCol, nameCol) => {
+    const n = sh ? sh.getLastRow() - 1 : 0;
+    if (n < 1) return;
+    const ids = sh.getRange(2, idCol, n, 1).getValues();
+    const col = sh.getRange(2, nameCol, n, 1);
+    const vals = col.getValues();
+    let hit = false;
+    ids.forEach((v, i) => { const nn = names[String(v[0]).trim()]; if (nn !== undefined && vals[i][0] !== nn) { vals[i][0] = nn; hit = true; } });
+    if (hit) col.setValues(vals.map(v => [sheetText_(v[0])]));
+  };
+  fix(ss.getSheetByName(COACH.RESULTS), COACH.RESULTS_HEADERS.length, 2);
+  fix(hub_().getSheetByName(TABS.RESULTS), 6, 7);
 }
 
 /** Swaps one class's rows on the hub Students tab (other classes' rows are kept as they are). Caller holds the lock. */
@@ -848,6 +912,9 @@ function replaceClassStudents_(classCode, rows) {
 
 /* ---- Student names: keep these rules in sync with docs/coach/dashboard/index.html (search "roster-names") ---- */
 
+const NAME_SUFFIX_RE_ = /^(jr|sr|ii|iii|iv)\.?$/i;
+const NAME_PARTICLES_ = ['de', 'del', 'la', 'le', 'da', 'di', 'do', 'dos', 'das', 'du', 'van', 'von', 'der', 'den', 'ter', 'ten', 'bin', 'binti', 'al', 'el'];
+
 /** Trim, NFC-normalize, turn control/invisible characters into spaces, collapse runs of spaces. */
 function cleanName_(s) {
   return String(s == null ? '' : s).normalize('NFC')
@@ -855,9 +922,8 @@ function cleanName_(s) {
     .replace(/\s+/g, ' ').trim();
 }
 
-/** '' if the (cleaned) name is fine, otherwise a reason: length | formula | email | url | number | start | chars | hyphen. */
+/** '' if the (cleaned) name is fine, otherwise a reason: formula | email | url | number | start | chars | hyphen | length. */
 function nameProblem_(n) {
-  if (n.length < 1 || n.length > 60) return 'length';
   if (/^[=+\-@]/.test(n)) return 'formula';
   if (n.indexOf('@') >= 0) return 'email';
   if (/:\/\/|www\.|\.(com|net|org|edu|gov|io|co|us|me|app|ly|info|biz|xyz)\b/i.test(n)) return 'url';
@@ -865,11 +931,114 @@ function nameProblem_(n) {
   if (!/^\p{L}/u.test(n)) return 'start';
   if (!/^[\p{L}\p{M}0-9 .'\u2019-]+$/u.test(n)) return 'chars';
   if (/(^|[^\p{L}\p{M}])-|-([^\p{L}\p{M}]|$)/u.test(n)) return 'hyphen';
+  if (n.length < 1 || n.length > 60) return 'length';
   return '';
+}
+
+/** Like nameProblem_, but a long full name is fine if its shortened form fits in 60 characters. */
+function checkName_(n) {
+  const p = nameProblem_(n);
+  return p === 'length' && n.length > 60 && shortenName_(n).length <= 60 ? '' : p;
 }
 
 /** Duplicate key: case-insensitive, extra spaces collapsed. */
 function nameKey_(n) { return cleanName_(n).toLowerCase(); }
+
+/** { first: [words], last: 'word' or '', num: '2' or '' }: trailing number set aside, suffixes and particles dropped. */
+function splitName_(n) {
+  const w = cleanName_(n).split(' ').filter(Boolean);
+  let num = '';
+  if (w.length > 1 && /^\d{1,2}$/.test(w[w.length - 1])) num = w.pop();
+  while (w.length > 2 && NAME_SUFFIX_RE_.test(w[w.length - 1])) w.pop();
+  if (w.length < 2) return { first: w, last: '', num: num };
+  const last = w.pop();
+  while (w.length > 1 && NAME_PARTICLES_.indexOf(w[w.length - 1]) >= 0) w.pop();
+  return { first: w, last: last, num: num };
+}
+
+/** The letters of a word, lowercase ("O'Neil" -> "oneil"). */
+function lastLetters_(word) { return (String(word).match(/\p{L}\p{M}*/gu) || []).join('').toLowerCase(); }
+
+/** Already an initial or a short prefix: one letter ("S", "S.") or up to 3 letters ending in a period ("Sm.", "O'N."). */
+function isShortLast_(word) {
+  const letters = (String(word).match(/\p{L}/gu) || []).length;
+  return letters === 1 || (/\.$/.test(word) && letters >= 1 && letters <= 3);
+}
+
+/** The word up to its k-th letter, first letter uppercased, plus "." ("smith", 2 -> "Sm."). */
+function abbrevLast_(word, k) {
+  let out = '', seen = 0;
+  for (const ch of String(word)) {
+    if (/\p{L}/u.test(ch)) { if (seen === k) break; seen++; }
+    out += ch;
+  }
+  out = out.replace(/[^\p{L}\p{M}]+$/u, '').replace(/\p{L}/u, c => c.toUpperCase());
+  return out + '.';
+}
+
+/** First name + last initial (or k-letter prefix): "Mary Kate Smith Jr." -> "Mary Kate S.", "Ana de la Cruz" -> "Ana C.". */
+function shortenName_(n, k) {
+  const p = splitName_(n);
+  if (!p.last) return p.first.concat(p.num ? [p.num] : []).join(' ');
+  const last = k ? abbrevLast_(p.last, k) : isShortLast_(p.last) ? abbrevLast_(p.last, 3) : abbrevLast_(p.last, 1);
+  return p.first.concat([last], p.num ? [p.num] : []).join(' ');
+}
+
+/** Next free "Name 2", "Name 3"… (taken: Set of nameKey_ values). */
+function numberedName_(name, taken) {
+  const base = String(name).replace(/ \d{1,2}$/, '');
+  for (let i = 2; i < 100; i++) { const c = base + ' ' + i; if (!taken.has(nameKey_(c))) return c; }
+  return base;
+}
+
+/**
+ * texts: cleaned, valid lines as typed (full or short names). rosterNames: names already on the roster.
+ * One result per text: { name, ask, match, numbered, dup }.
+ *  - Lines in the list are different students. Two full last names that shorten alike get the shortest
+ *    distinguishing prefix, up to 3 letters ("Jordan Sm." / "Jordan St."); past that, a number ("Jordan S. 2").
+ *  - A name that may be a student already on the roster (same short name, or a roster prefix that fits the
+ *    typed last name) gets ask: true and match: that roster name. name is then the roster name to number if
+ *    the coach says "different".
+ *  - auto (roster sync, nobody to ask): those become numbered instead, and exact repeats are separate students.
+ *  - Otherwise an exact repeat of an earlier line gets dup: true.
+ */
+function resolveNames_(texts, rosterNames, auto) {
+  const info = s => {
+    const p = splitName_(s);
+    if (!p.last) return null;
+    const stem = lastLetters_(p.last);
+    return { group: p.first.join(' ').toLowerCase() + '|' + stem.charAt(0), stem: stem, full: !isShortLast_(p.last) };
+  };
+  const roster = rosterNames.map(n => ({ name: n, key: nameKey_(n), i: info(n) }));
+  const seen = new Set();
+  const out = texts.map(t => {
+    const key = nameKey_(t);
+    if (!auto && seen.has(key)) return { name: shortenName_(t), dup: true };
+    seen.add(key);
+    return { text: t, i: info(t), name: shortenName_(t) };
+  });
+  const live = out.filter(o => !o.dup);
+  live.forEach(o => {
+    const exact = roster.find(r => r.key === nameKey_(o.name));
+    if (!o.i || !o.i.full) { if (exact) { o.ask = true; o.match = exact.name; } return; }
+    const near = roster.filter(r => r.i && r.i.group === o.i.group);
+    const hit = near.find(r => o.i.stem.indexOf(r.i.stem) === 0);
+    if (hit) { o.ask = true; o.match = hit.name; o.name = hit.name; return; }
+    const others = near.map(r => r.i.stem)
+      .concat(live.filter(x => x !== o && x.i && x.i.group === o.i.group).map(x => x.i.stem));
+    for (let k = 1; k <= 3; k++) {
+      const pre = o.i.stem.slice(0, k);
+      if (others.every(s => s.slice(0, k) !== pre)) { o.name = shortenName_(o.text, k); return; }
+    }
+  });
+  const taken = new Set(roster.map(r => r.key));
+  live.forEach(o => {
+    if (o.ask && !auto) return;
+    if (o.ask || taken.has(nameKey_(o.name))) { o.name = numberedName_(o.name, taken); o.numbered = true; o.ask = false; }
+    taken.add(nameKey_(o.name));
+  });
+  return out.map(o => ({ name: o.name, ask: !!o.ask, match: o.match || '', numbered: !!o.numbered, dup: !!o.dup }));
+}
 
 /** Anything written to a sheet cell that could start a formula gets a leading apostrophe (stored as plain text). */
 function sheetText_(s) {
@@ -877,15 +1046,19 @@ function sheetText_(s) {
   return /^[=+\-@]/.test(t) ? "'" + t : t;
 }
 
-/** POST type:'roster'. Only op:'add' for now. */
+/** POST type:'roster': op 'add' or 'delete'. */
 function roster_(b) {
   if (b.op === 'add') return rosterAdd_(b);
+  if (b.op === 'delete') return rosterDelete_(b);
   return { ok: false, error: 'unknown_op' };
 }
 
 /**
- * Dashboard "Add students": {class, key, names[]} -> appends to the class's Roster tab, syncs this class only,
- * returns { ok, classCode, added:[{name, code, link}], skipped:[{name, reason:'duplicate'|'on_roster'}], rosterSize }.
+ * Dashboard "Add students": {class, key, names[]}. Each name is a string or { name, different: true }.
+ * Every name is shortened again here (first name + last initial). An exact match with the roster is added only with
+ * different: true, and then gets the next free number here ("Jordan S. 2"); without it, it comes back in conflicts.
+ * An exact repeat within the list is skipped unless it says different (then it is numbered too).
+ * Returns { ok, classCode, added:[{id, name, code, link}], skipped:[{name, reason:'duplicate'}], conflicts:[{name}], rosterSize }.
  * Any invalid name rejects the whole add (nothing is written), so the coach can fix the list and resend.
  */
 function rosterAdd_(b) {
@@ -895,20 +1068,18 @@ function rosterAdd_(b) {
   if (!Array.isArray(b.names)) return { ok: false, error: 'invalid', problems: [] };
   if (b.names.length > 500) return { ok: false, error: 'too_many', max: CONFIG.ROSTER_ADD_MAX };
 
-  const seen = new Set(), list = [], skipped = [], problems = [];
-  b.names.forEach(raw => {
-    const n = cleanName_(raw);
+  const items = [], problems = [];
+  b.names.forEach(x => {
+    const obj = x && typeof x === 'object';
+    const n = cleanName_(obj ? x.name : x);
     if (!n) return;
-    const why = nameProblem_(n);
+    const why = checkName_(n);
     if (why) { problems.push({ line: n.slice(0, 80), reason: why }); return; }
-    const k = nameKey_(n);
-    if (seen.has(k)) { skipped.push({ name: n, reason: 'duplicate' }); return; }
-    seen.add(k);
-    list.push(n);
+    items.push({ name: shortenName_(n), different: obj && x.different === true });
   });
   if (problems.length) return { ok: false, error: 'invalid', problems: problems.slice(0, 50) };
-  if (list.length > CONFIG.ROSTER_ADD_MAX) return { ok: false, error: 'too_many', max: CONFIG.ROSTER_ADD_MAX, count: list.length };
-  if (!list.length) return { ok: false, error: 'empty' };
+  if (items.length > CONFIG.ROSTER_ADD_MAX) return { ok: false, error: 'too_many', max: CONFIG.ROSTER_ADD_MAX, count: items.length };
+  if (!items.length) return { ok: false, error: 'empty' };
 
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { ok: false, error: 'busy' };
@@ -917,10 +1088,18 @@ function rosterAdd_(b) {
     const sh = ss.getSheetByName(COACH.ROSTER);
     const existing = readRoster_(sh).filter(r => r.name);
     const onRoster = new Set(existing.map(r => nameKey_(r.name)));
-    const fresh = list.filter(n => {
-      if (!onRoster.has(nameKey_(n))) return true;
-      skipped.push({ name: n, reason: 'on_roster' });
-      return false;
+    const taken = new Set(onRoster), batch = new Set();
+    const fresh = [], skipped = [], conflicts = [];
+    items.forEach(it => {
+      const k = nameKey_(it.name);
+      if (!batch.has(k) && !onRoster.has(k)) { fresh.push(it.name); batch.add(k); taken.add(k); return; }
+      if (it.different) {
+        const nn = numberedName_(it.name, taken);
+        fresh.push(nn); batch.add(nameKey_(nn)); taken.add(nameKey_(nn));
+        return;
+      }
+      if (batch.has(k)) skipped.push({ name: it.name, reason: 'duplicate' });
+      else conflicts.push({ name: it.name });
     });
     if (existing.length + fresh.length > CONFIG.ROSTER_MAX) {
       return { ok: false, error: 'roster_full', max: CONFIG.ROSTER_MAX, current: existing.length,
@@ -935,11 +1114,45 @@ function rosterAdd_(b) {
       range.setValues(fresh.map(n => [sheetText_(n)]));
       const res = syncClassRoster_(cls, ss);
       replaceClassStudents_(cls.code, res.students);
+      if (res.renamed) logShortened_({ [cls.code]: res.renamed });
       added = res.rows.filter(r => r.row >= start && r.row < start + fresh.length)
-        .map(r => ({ name: r.name, code: r.code, link: r.link }));
+        .map(r => ({ id: r.id, name: r.name, code: r.code, link: r.link }));
     }
-    log_('roster_add', cls.code + ': ' + added.length + ' added, ' + skipped.length + ' skipped');
-    return { ok: true, classCode: cls.code, added: added, skipped: skipped, rosterSize: existing.length + added.length };
+    log_('roster_add', cls.code + ': ' + added.length + ' added, ' + skipped.length + ' skipped' +
+      (conflicts.length ? ', ' + conflicts.length + ' to check' : ''));
+    return { ok: true, classCode: cls.code, added: added, skipped: skipped, conflicts: conflicts, rosterSize: existing.length + added.length };
+  } finally { lock.releaseLock(); }
+}
+
+/**
+ * Dashboard "Delete": {class, key, studentId}. Removes the student's Roster row, hub Students row, and their rows on
+ * the coach and hub Results tabs, then rebuilds the Summary. The student must be on THIS class's roster.
+ * Returns { ok, classCode, removed: { students, results } }. Logs counts only.
+ */
+function rosterDelete_(b) {
+  const cls = coachAuth_(b, 'rx:', CONFIG.ROSTER_DELETE_LIMIT_PER_CLASS_PER_10_MIN);
+  if (cls === 'limited') return { ok: false, error: 'try_later' };
+  if (!cls) return { ok: false, error: 'not_found' };
+  const sid = String(b.studentId || '').trim();
+  if (!/^S[a-f0-9]{12}$/.test(sid)) return { ok: false, error: 'invalid' };
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, error: 'busy' };
+  try {
+    const ss = SpreadsheetApp.openById(cls.sheetId);
+    const roster = ss.getSheetByName(COACH.ROSTER);
+    if (!readRoster_(roster).some(r => r.id === sid)) return { ok: false, error: 'unknown_student' };
+    const id = normCode_(sid); // deleteRowsWhere_ compares normCode_ on both sides; IDs are unique either way
+    const students = deleteRowsWhere_(roster, 5, id);
+    const coachResults = deleteRowsWhere_(ss.getSheetByName(COACH.RESULTS), COACH.RESULTS_HEADERS.length, id);
+    const hubResults = deleteRowsWhere_(hub_().getSheetByName(TABS.RESULTS), 6, id);
+    const res = syncClassRoster_(cls, ss);
+    replaceClassStudents_(cls.code, res.students);
+    rebuildSummary_(cls, ss);
+    const results = Math.max(coachResults, hubResults);
+    log_('roster_delete', cls.code + ': ' + students + ' student, ' + results + ' result' + (results === 1 ? '' : 's') +
+      (coachResults !== hubResults ? ' (coach sheet ' + coachResults + ', hub ' + hubResults + ')' : ''));
+    return { ok: true, classCode: cls.code, removed: { students: students, results: results } };
   } finally { lock.releaseLock(); }
 }
 
@@ -1148,6 +1361,7 @@ function rebuildSummary_(cls, coach) {
   const width = summaryHeaders_().length;
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, width).clearContent();
   if (out.length) sh.getRange(2, 1, out.length, width).setValues(out);
+  return roster.map(st => st.id); // student ID for each Summary row, in order
 }
 
 /* ============================== Test ============================== */

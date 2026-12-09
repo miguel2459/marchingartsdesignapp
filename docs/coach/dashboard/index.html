@@ -130,16 +130,16 @@ tr.detail>td{background:var(--paper);white-space:normal}
 .add{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
 .add h3{font-family:var(--display);font-weight:600;font-size:1.4rem;line-height:1.05;margin:0}
 .add .hint{color:var(--muted);font-size:.95rem;margin:6px 0 12px;max-width:62ch}
-.add-row{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:12px 18px;align-items:end}
+.add-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 18px;align-items:start}
 .add textarea{display:block;width:100%;min-height:9em;resize:vertical;font:inherit;line-height:1.5;color:var(--ink);background:var(--paper);
   border:1.5px solid var(--line);border-radius:6px;padding:10px 12px}
 .add textarea::placeholder{color:var(--muted);opacity:.7}
 .add textarea:hover{border-color:var(--muted)}
 .add textarea[aria-invalid="true"]{border-color:var(--bad)}
 .add textarea[readonly]{opacity:.7}
-.add-side{display:grid;gap:10px}
+.add-side{display:grid;gap:10px;align-content:start;min-width:0}
 .add-count{margin:0;color:var(--muted);font-size:.95rem;line-height:1.3}
-.add-count b{display:block;font-family:var(--display);font-weight:700;font-size:2.2rem;line-height:1;color:var(--ink)}
+.add-count b{font-family:var(--display);font-weight:700;font-size:1.5rem;line-height:1;color:var(--ink);margin-right:2px}
 .add-count .over{color:var(--bad)}
 .add-side .btn{width:100%}
 .msg{margin:12px 0 0;padding:9px 12px;border-left:4px solid var(--line);border-radius:0 6px 6px 0;font-size:.95rem;overflow-wrap:anywhere}
@@ -148,7 +148,38 @@ tr.detail>td{background:var(--paper);white-space:normal}
 .msg.skip{color:var(--muted);padding-top:4px;padding-bottom:4px}
 .msg ul{margin:6px 0 0;padding-left:1.2em}
 .msg p{margin:0}
-@media (max-width:620px){.add{padding:14px}.add-row{grid-template-columns:1fr}.add-count b{display:inline;font-size:1.6rem;margin-right:4px}}
+@media (max-width:760px){.add-row{grid-template-columns:1fr}}
+@media (max-width:620px){.add{padding:14px}}
+/* preview: what each typed line becomes */
+.pv-h{margin:0;color:var(--muted);font-size:.9rem}
+.pv{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+.pv-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:.95rem}
+.pv-row:last-child,.pv-all:last-child{border-bottom:0}
+.pv-from{overflow-wrap:anywhere;min-width:0}
+.pv-to{margin-left:auto;font-weight:700;overflow-wrap:anywhere}
+.pv-note{color:var(--muted);font-size:.88rem}
+.pv-row.bad{box-shadow:inset 3px 0 0 var(--bad)}
+.pv-row.bad .pv-note{color:var(--bad)}
+.pv-row.skip .pv-from{color:var(--muted)}
+.pv-row.ask{display:block;box-shadow:inset 3px 0 0 var(--signal);background:color-mix(in srgb,var(--signal) 9%,var(--surface))}
+.pv-row.ask .pv-from{color:var(--muted);font-size:.88rem}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pv-row.ask{background:var(--paper)}}
+:root[data-theme="dark"] .pv-row.ask{background:var(--paper)}
+.q p{margin:2px 0 8px}
+.q .pv-note{margin:8px 0 0}
+.q-btns{display:flex;flex-wrap:wrap;gap:8px}
+.q-btns .btn{flex:1 1 9.5em}
+.q-btns .btn[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.pv-all{padding:8px 12px;border-bottom:1px solid var(--line)}
+.pv-empty{padding:10px 12px;color:var(--muted);font-size:.95rem}
+/* delete */
+.row-acts{display:flex;gap:8px;align-items:center}
+.btn.del{border-color:var(--bad);color:var(--bad)}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:var(--surface)}
+tr.confirm>td{background:var(--bad-bg);white-space:normal}
+.confirm-in p{margin:2px 0 10px;font-weight:700}
+.confirm-in .q-btns .btn{flex:0 1 auto}
+@media (max-width:620px){.row-acts{flex-direction:column;align-items:stretch}.confirm-in .q-btns .btn{flex:1 1 9em}}
 tr.newrow>td:first-child{box-shadow:inset 3px 0 0 var(--signal)}
 .badge.new{background:color-mix(in srgb,var(--signal) 35%,transparent);color:var(--ink);margin-left:6px}
 table.t td.mid{vertical-align:middle}
@@ -248,8 +279,11 @@ function render(){
   const d = data;
   const head = (d.summary && d.summary.header) || [];
   const rows = (d.summary && d.summary.rows) || [];
+  const ids = (d.summary && Array.isArray(d.summary.ids)) ? d.summary.ids : [];
   const recent = Array.isArray(d.recent) ? d.recent : [];
   const roster = Array.isArray(d.roster) ? d.roster : [];
+  // activity is matched to students by ID and shown with the roster's current name (names on old results may differ)
+  const nameById = new Map(roster.filter(s => s.id).map(s => [String(s.id), String(s.name)]));
   const nLevels = (d.levels || []).length;
   const col = name => head.indexOf(name);
   const iName = col('Student'), iPassed = col('Levels passed'), iLast = col('Last active');
@@ -280,8 +314,9 @@ function render(){
     h += '<div class="tw"><table class="t"><thead><tr>' + head.map(x => '<th scope="col">' + esc(x) + '</th>').join('') + '</tr></thead><tbody>';
     rows.forEach((r, ri) => {
       const name = iName >= 0 ? String(r[iName]) : '';
-      const isOpen = open.has(name);
-      h += '<tr class="srow" data-name="' + esc(name) + '">' + r.map((c, i) => {
+      const sid = String(ids[ri] || ''), rowKey = sid || 'name:' + name;
+      const isOpen = open.has(rowKey);
+      h += '<tr class="srow" data-key="' + esc(rowKey) + '">' + r.map((c, i) => {
         if (i === iName) return '<td><button class="who-btn" data-act="toggle" aria-expanded="' + isOpen + '" aria-controls="det' + ri + '">' + esc(c) + '</button></td>';
         if (i in lvCols) {
           const s = scoreOf(c), pm = passMarkFor(lvCols[i]);
@@ -294,7 +329,7 @@ function render(){
         return '<td class="' + (muted ? 'dim' : '') + wrap + '">' + esc(c) + '</td>';
       }).join('') + '</tr>';
       if (isOpen) {
-        const mine = recent.filter(x => String(x.student) === name);
+        const mine = recent.filter(x => sid ? String(x.studentId || '') === sid : String(x.student) === name);
         h += '<tr class="detail" id="det' + ri + '"><td colspan="' + head.length + '"><div class="detail-in">' +
           (mine.length ? '<ul class="acts inner">' + mine.map(x => actItem(x, false)).join('') + '</ul>'
                        : '<p class="muted" style="margin:4px 0">No recent checks.</p>') + '</div></td></tr>';
@@ -308,25 +343,28 @@ function render(){
   if (!recent.length) h += '<div class="acts"><p class="empty">No practice checks yet.</p></div>';
   else {
     const shown = showAllRecent ? recent : recent.slice(0, RECENT_SHOWN);
-    h += '<ul class="acts">' + shown.map(x => actItem(x, true)).join('') + '</ul>';
+    h += '<ul class="acts">' + shown.map(x => actItem(Object.assign({}, x, {student: nameById.get(String(x.studentId || '')) || x.student}), true)).join('') + '</ul>';
     if (recent.length > shown.length) h += '<p class="more"><button class="btn sm" data-act="more">Show all ' + recent.length + '</button></p>';
   }
 
   // join links (the Add students panel sits between this part and the table; it is never re-rendered)
   h += '<h2>Join links</h2><p class="note">Each student gets their own link. Send it privately.</p>';
-  let b = '';
+  let b = delMsg;
   if (!roster.length) b += '<div class="tw"><p class="empty">No students on the roster yet. Add them above.</p></div>';
   else {
     // students added during this visit go first, marked New
-    const order = roster.map((s, i) => i).sort((x, y) => (freshCodes.has(roster[y].code) - freshCodes.has(roster[x].code)) || x - y);
+    const order = roster.map((s, i) => i).sort((x, y) => (freshIds.has(roster[y].id) - freshIds.has(roster[x].id)) || x - y);
     b += '<div class="tw"><table class="t"><thead><tr><th scope="col">Student</th><th scope="col">Join code</th><th scope="col">Link</th></tr></thead><tbody>' +
       order.map(i => {
-        const s = roster[i], link = safeUrl(s.link), isNew = !!s.code && freshCodes.has(s.code);
+        const s = roster[i], link = safeUrl(s.link), isNew = !!s.id && freshIds.has(s.id);
         const cls = [s.active ? '' : 'dimrow', isNew ? 'newrow' : ''].filter(Boolean).join(' ');
         return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="mid">' + esc(s.name) +
           (isNew ? '<span class="badge new">New</span>' : '') + (s.active ? '' : ' <span class="muted">(inactive)</span>') + '</td>' +
           '<td class="code mid">' + (s.code ? esc(s.code) : '<span class="muted">pending</span>') + '</td>' +
-          '<td>' + (link ? '<button class="btn sm" data-act="copy" data-i="' + i + '">Copy link</button>' : '<span class="muted">Not ready yet</span>') + '</td></tr>';
+          '<td><div class="row-acts">' + (link ? '<button class="btn sm" data-act="copy" data-i="' + i + '">Copy link</button>' : '<span class="muted">Not ready yet</span>') +
+          (s.id ? '<button class="btn sm del" type="button" data-act="del" data-id="' + esc(s.id) + '" aria-label="Delete ' + esc(s.name) + '"' +
+            (confirmId === s.id ? ' aria-expanded="true"' : '') + '>Delete</button>' : '') + '</div></td></tr>' +
+          (s.id && confirmId === s.id ? confirmRow(s) : '');
       }).join('') + '</tbody></table></div>';
   }
 
@@ -336,40 +374,63 @@ function render(){
     (lesson ? '<a href="' + esc(lesson + '#coachclass=' + encodeURIComponent(CODE) + '&coachkey=' + encodeURIComponent(KEY)) + '">Open the lesson (coach preview)</a>' : '') +
     (sheet ? '<a href="' + esc(sheet) + '" target="_blank" rel="noopener noreferrer">Open your Google Sheet</a>' : '') + '</div>';
 
+  const fk = focusKey(document.activeElement);
   if (!document.getElementById('part-a')) {
     app.innerHTML = '<div id="part-a"></div>' + ADD_PANEL + '<div id="part-b"></div>';
-    updateCount();
   }
   document.getElementById('part-a').innerHTML = h;
   document.getElementById('part-b').innerHTML = b;
+  renderPreview(); // the roster may have changed what needs asking
   fitDetails();
+  restoreFocus(fk);
+}
+
+// a re-render replaces buttons; put focus back on the same control (same action + student/line)
+function focusKey(el){
+  if (!el || !el.dataset || !el.dataset.act || !app.contains(el)) return null;
+  const row = el.closest('tr.srow');
+  return {act: el.dataset.act, id: el.dataset.id || '', key: el.dataset.key || '', row: row ? row.dataset.key : ''};
+}
+function restoreFocus(fk){
+  if (!fk || app.contains(document.activeElement) && document.activeElement !== document.body && document.activeElement.isConnected && focusKey(document.activeElement)) return;
+  const el = [...app.querySelectorAll('[data-act="' + CSS.escape(fk.act) + '"]')].find(x =>
+    (x.dataset.id || '') === fk.id && (x.dataset.key || '') === fk.key && (!fk.row || (x.closest('tr.srow') || {dataset:{}}).dataset.key === fk.row));
+  if (el) el.focus({preventScroll:true});
 }
 
 /* ---------- Add students ---------- */
 
 const ADD_MAX = 50, ROSTER_MAX = 300;
-const freshCodes = new Set();   // join codes added during this visit (memory only)
+const freshIds = new Set();   // students added during this visit (memory only)
+const choices = new Map();    // typed line (nameKey) -> 'same' | 'different' (memory only)
 let adding = false;
 
 const ADD_PANEL =
   '<section class="add" id="add" aria-labelledby="add-h">' +
   '<h3 id="add-h"><label for="add-names">Add students</label></h3>' +
-  '<p class="hint" id="add-hint">One student per line: first name and last initial, like Ava R. ' +
-  'Up to ' + ADD_MAX + ' at a time. No emails or student numbers.</p>' +
-  '<div class="add-row"><textarea id="add-names" rows="6" aria-describedby="add-hint add-count" autocomplete="off" ' +
-  'autocapitalize="words" spellcheck="false" placeholder="Ava R.&#10;Ben T.&#10;Carmen L."></textarea>' +
-  '<div class="add-side"><p class="add-count" id="add-count"></p>' +
+  '<p class="hint" id="add-hint">One student per line. Full names are fine: we keep only the first name and last initial, ' +
+  'and full names never leave this page. Up to ' + ADD_MAX + ' at a time. No emails or student numbers.</p>' +
+  '<div class="add-row"><textarea id="add-names" rows="7" aria-describedby="add-hint add-count" autocomplete="off" ' +
+  'autocapitalize="words" spellcheck="false" placeholder="Jordan Smith&#10;Ava R.&#10;Mary Kate Lopez"></textarea>' +
+  '<div class="add-side"><p class="pv-h" id="pv-h">As they’ll appear</p><ul class="pv" id="add-preview" aria-labelledby="pv-h"></ul>' +
+  '<p class="add-count" id="add-count"></p>' +
   '<button class="btn primary" type="button" data-act="add">Add students</button></div></div>' +
   '<div id="add-msg" aria-live="polite"></div></section>';
 
-/* roster-names: keep in sync with cleanName_ / nameProblem_ / nameKey_ in backend/results-hub/Code.gs */
-function cleanName(s){
+/* roster-names: a copy of the "Student names" block in backend/results-hub/Code.gs without the trailing _ in names.
+   Change both together; tools/tests/hub.test.js checks they match. */
+const NAME_SUFFIX_RE = /^(jr|sr|ii|iii|iv)\.?$/i;
+const NAME_PARTICLES = ['de', 'del', 'la', 'le', 'da', 'di', 'do', 'dos', 'das', 'du', 'van', 'von', 'der', 'den', 'ter', 'ten', 'bin', 'binti', 'al', 'el'];
+
+/** Trim, NFC-normalize, turn control/invisible characters into spaces, collapse runs of spaces. */
+function cleanName(s) {
   return String(s == null ? '' : s).normalize('NFC')
     .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/g, ' ')
     .replace(/\s+/g, ' ').trim();
 }
-function nameProblem(n){
-  if (n.length < 1 || n.length > 60) return 'length';
+
+/** '' if the (cleaned) name is fine, otherwise a reason: formula | email | url | number | start | chars | hyphen | length. */
+function nameProblem(n) {
   if (/^[=+\-@]/.test(n)) return 'formula';
   if (n.indexOf('@') >= 0) return 'email';
   if (/:\/\/|www\.|\.(com|net|org|edu|gov|io|co|us|me|app|ly|info|biz|xyz)\b/i.test(n)) return 'url';
@@ -377,9 +438,114 @@ function nameProblem(n){
   if (!/^\p{L}/u.test(n)) return 'start';
   if (!/^[\p{L}\p{M}0-9 .'\u2019-]+$/u.test(n)) return 'chars';
   if (/(^|[^\p{L}\p{M}])-|-([^\p{L}\p{M}]|$)/u.test(n)) return 'hyphen';
+  if (n.length < 1 || n.length > 60) return 'length';
   return '';
 }
-function nameKey(n){ return cleanName(n).toLowerCase(); }
+
+/** Like nameProblem, but a long full name is fine if its shortened form fits in 60 characters. */
+function checkName(n) {
+  const p = nameProblem(n);
+  return p === 'length' && n.length > 60 && shortenName(n).length <= 60 ? '' : p;
+}
+
+/** Duplicate key: case-insensitive, extra spaces collapsed. */
+function nameKey(n) { return cleanName(n).toLowerCase(); }
+
+/** { first: [words], last: 'word' or '', num: '2' or '' }: trailing number set aside, suffixes and particles dropped. */
+function splitName(n) {
+  const w = cleanName(n).split(' ').filter(Boolean);
+  let num = '';
+  if (w.length > 1 && /^\d{1,2}$/.test(w[w.length - 1])) num = w.pop();
+  while (w.length > 2 && NAME_SUFFIX_RE.test(w[w.length - 1])) w.pop();
+  if (w.length < 2) return { first: w, last: '', num: num };
+  const last = w.pop();
+  while (w.length > 1 && NAME_PARTICLES.indexOf(w[w.length - 1]) >= 0) w.pop();
+  return { first: w, last: last, num: num };
+}
+
+/** The letters of a word, lowercase ("O'Neil" -> "oneil"). */
+function lastLetters(word) { return (String(word).match(/\p{L}\p{M}*/gu) || []).join('').toLowerCase(); }
+
+/** Already an initial or a short prefix: one letter ("S", "S.") or up to 3 letters ending in a period ("Sm.", "O'N."). */
+function isShortLast(word) {
+  const letters = (String(word).match(/\p{L}/gu) || []).length;
+  return letters === 1 || (/\.$/.test(word) && letters >= 1 && letters <= 3);
+}
+
+/** The word up to its k-th letter, first letter uppercased, plus "." ("smith", 2 -> "Sm."). */
+function abbrevLast(word, k) {
+  let out = '', seen = 0;
+  for (const ch of String(word)) {
+    if (/\p{L}/u.test(ch)) { if (seen === k) break; seen++; }
+    out += ch;
+  }
+  out = out.replace(/[^\p{L}\p{M}]+$/u, '').replace(/\p{L}/u, c => c.toUpperCase());
+  return out + '.';
+}
+
+/** First name + last initial (or k-letter prefix): "Mary Kate Smith Jr." -> "Mary Kate S.", "Ana de la Cruz" -> "Ana C.". */
+function shortenName(n, k) {
+  const p = splitName(n);
+  if (!p.last) return p.first.concat(p.num ? [p.num] : []).join(' ');
+  const last = k ? abbrevLast(p.last, k) : isShortLast(p.last) ? abbrevLast(p.last, 3) : abbrevLast(p.last, 1);
+  return p.first.concat([last], p.num ? [p.num] : []).join(' ');
+}
+
+/** Next free "Name 2", "Name 3"… (taken: Set of nameKey values). */
+function numberedName(name, taken) {
+  const base = String(name).replace(/ \d{1,2}$/, '');
+  for (let i = 2; i < 100; i++) { const c = base + ' ' + i; if (!taken.has(nameKey(c))) return c; }
+  return base;
+}
+
+/**
+ * texts: cleaned, valid lines as typed (full or short names). rosterNames: names already on the roster.
+ * One result per text: { name, ask, match, numbered, dup }.
+ *  - Lines in the list are different students. Two full last names that shorten alike get the shortest
+ *    distinguishing prefix, up to 3 letters ("Jordan Sm." / "Jordan St."); past that, a number ("Jordan S. 2").
+ *  - A name that may be a student already on the roster (same short name, or a roster prefix that fits the
+ *    typed last name) gets ask: true and match: that roster name. name is then the roster name to number if
+ *    the coach says "different".
+ *  - auto (roster sync, nobody to ask): those become numbered instead, and exact repeats are separate students.
+ *  - Otherwise an exact repeat of an earlier line gets dup: true.
+ */
+function resolveNames(texts, rosterNames, auto) {
+  const info = s => {
+    const p = splitName(s);
+    if (!p.last) return null;
+    const stem = lastLetters(p.last);
+    return { group: p.first.join(' ').toLowerCase() + '|' + stem.charAt(0), stem: stem, full: !isShortLast(p.last) };
+  };
+  const roster = rosterNames.map(n => ({ name: n, key: nameKey(n), i: info(n) }));
+  const seen = new Set();
+  const out = texts.map(t => {
+    const key = nameKey(t);
+    if (!auto && seen.has(key)) return { name: shortenName(t), dup: true };
+    seen.add(key);
+    return { text: t, i: info(t), name: shortenName(t) };
+  });
+  const live = out.filter(o => !o.dup);
+  live.forEach(o => {
+    const exact = roster.find(r => r.key === nameKey(o.name));
+    if (!o.i || !o.i.full) { if (exact) { o.ask = true; o.match = exact.name; } return; }
+    const near = roster.filter(r => r.i && r.i.group === o.i.group);
+    const hit = near.find(r => o.i.stem.indexOf(r.i.stem) === 0);
+    if (hit) { o.ask = true; o.match = hit.name; o.name = hit.name; return; }
+    const others = near.map(r => r.i.stem)
+      .concat(live.filter(x => x !== o && x.i && x.i.group === o.i.group).map(x => x.i.stem));
+    for (let k = 1; k <= 3; k++) {
+      const pre = o.i.stem.slice(0, k);
+      if (others.every(s => s.slice(0, k) !== pre)) { o.name = shortenName(o.text, k); return; }
+    }
+  });
+  const taken = new Set(roster.map(r => r.key));
+  live.forEach(o => {
+    if (o.ask && !auto) return;
+    if (o.ask || taken.has(nameKey(o.name))) { o.name = numberedName(o.name, taken); o.numbered = true; o.ask = false; }
+    taken.add(nameKey(o.name));
+  });
+  return out.map(o => ({ name: o.name, ask: !!o.ask, match: o.match || '', numbered: !!o.numbered, dup: !!o.dup }));
+}
 /* end roster-names */
 
 const WHY = {
@@ -393,44 +559,80 @@ const WHY = {
   hyphen: 'has a hyphen that isn\'t between two letters',
 };
 
-// text in the box -> what would be sent, what's wrong, what's skipped
-function parseNames(text){
-  const onRoster = new Set(((data && data.roster) || []).map(s => nameKey(s.name)));
-  const seen = new Set(), list = [], problems = [], dupes = [], already = [];
+// text in the box -> one entry per line, what to send, what's skipped, what still needs an answer
+function planNames(text){
+  const roster = ((data && data.roster) || []).map(s => String(s.name));
+  const lines = [], valid = [];
   String(text).split(/\r?\n/).forEach((raw, i) => {
     const n = cleanName(raw);
     if (!n) return;
-    const why = nameProblem(n);
-    if (why) { problems.push({lineNo: i + 1, text: n, reason: why}); return; }
-    const k = nameKey(n);
-    if (seen.has(k)) { dupes.push(n); return; }
-    seen.add(k);
-    if (onRoster.has(k)) { already.push(n); return; }
-    list.push(n);
+    const line = {lineNo: i + 1, text: n, key: nameKey(n), why: checkName(n)};
+    lines.push(line);
+    if (!line.why) valid.push(line);
   });
-  return {list, problems, dupes, already};
+  const res = resolveNames(valid.map(l => l.text), roster, false);
+  valid.forEach((l, i) => Object.assign(l, res[i]));
+  // preview numbers only: the hub picks the real ones
+  const taken = new Set(roster.map(nameKey));
+  valid.forEach(l => { if (!l.dup && !l.ask) taken.add(nameKey(l.name)); });
+  valid.forEach(l => {
+    if (!l.ask) return;
+    l.choice = choices.get(l.key) || '';
+    if (l.choice === 'different') { l.preview = numberedName(l.name, taken); taken.add(nameKey(l.preview)); }
+  });
+  const send = [], same = [], dupes = [];
+  valid.forEach(l => {
+    if (l.dup) dupes.push(l.text);
+    else if (l.ask && l.choice === 'same') same.push(l.match);
+    else if (l.ask && l.choice === 'different') send.push({name: l.name, different: true});
+    else if (l.ask) return;
+    else if (l.numbered) send.push({name: l.name.replace(/ \d{1,2}$/, ''), different: true});
+    else send.push(l.name);
+  });
+  const asks = valid.filter(l => l.ask);
+  return {lines, send, same, dupes, problems: lines.filter(l => l.why), asks, open: asks.filter(l => !l.choice)};
 }
 
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+const qid = key => 'q-' + Array.from(key).reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7).toString(36);
 
-function updateCount(){
-  const ta = document.getElementById('add-names'), out = document.getElementById('add-count');
-  if (!ta || !out) return;
-  const p = parseNames(ta.value), n = p.list.length;
-  let h;
-  const fix = p.problems.length;
-  if (!n && !fix) h = p.dupes.length || p.already.length ? 'No new names' : 'No names yet';
-  else if (!n) h = '<b class="over">' + fix + '</b> ' + (fix === 1 ? 'line' : 'lines') + ' to fix';
-  else if (n > ADD_MAX) h = '<b class="over">' + n + '</b> names. Add up to ' + ADD_MAX + ' at a time.';
-  else h = '<b>' + n + '</b> ' + (n === 1 ? 'name ready' : 'names ready') + (fix ? ', ' + plural(fix, 'line', 'lines') + ' to fix' : '');
-  out.innerHTML = h;
+function askHtml(l){
+  const id = qid(l.key), k = esc(l.key);
+  const btn = (act, label) => '<button class="btn sm" type="button" data-act="' + act + '" data-key="' + k + '" aria-pressed="' + (l.choice === act) + '">' + label + '</button>';
+  const after = l.choice === 'same' ? 'Skipped: they’re already on your roster.'
+    : l.choice === 'different' ? 'Added as ' + esc(l.preview) + ' (the number is set when added).'
+    : 'Or change the name in the box.';
+  return '<li class="pv-row ask"><span class="pv-from">' + esc(l.text) + '</span>' +
+    '<div class="q" role="group" aria-labelledby="' + id + '"><p id="' + id + '"><strong>' + esc(l.match) + '</strong> is already on your roster. ' +
+    'Same student or a different one?</p><div class="q-btns">' + btn('same', 'Same student') + btn('different', 'Different student') + '</div>' +
+    '<p class="pv-note">' + after + '</p></div></li>';
 }
 
-function skippedHtml(dupes, already){
+function renderPreview(){
+  const ta = document.getElementById('add-names'), ul = document.getElementById('add-preview'), out = document.getElementById('add-count');
+  if (!ta || !ul || !out) return;
+  const p = planNames(ta.value);
+  ul.innerHTML = !p.lines.length ? '<li class="pv-empty">Names show here as you type.</li>' : p.lines.map(l => {
+    if (l.why) return '<li class="pv-row bad"><span class="pv-from">' + esc(l.text) + '</span><span class="pv-note">' + esc(WHY[l.why] || "isn't a valid name") + '</span></li>';
+    if (l.dup) return '<li class="pv-row skip"><span class="pv-from">' + esc(l.text) + '</span><span class="pv-note">listed twice, skipped</span></li>';
+    if (l.ask) return askHtml(l);
+    const to = l.name !== l.text ? '<span class="pv-to"><span aria-hidden="true">→ </span><span class="sr">becomes </span>' + esc(l.name) +
+      (l.numbered ? ' <span class="pv-note">(number set when added)</span>' : '') + '</span>' : '';
+    return '<li class="pv-row"><span class="pv-from">' + esc(l.text) + '</span>' + to + '</li>';
+  }).join('') + (p.open.length >= 3 ? '<li class="pv-all"><button class="btn sm" type="button" data-act="all-same">They’re all the same students</button></li>' : '');
+  const n = p.send.length, parts = [];
+  if (n > ADD_MAX) parts.push('<b class="over">' + n + '</b> names. Add up to ' + ADD_MAX + ' at a time');
+  else if (n) parts.push('<b>' + n + '</b> ' + (n === 1 ? 'name ready' : 'names ready'));
+  if (p.open.length) parts.push(p.open.length + ' to check');
+  if (p.problems.length) parts.push(plural(p.problems.length, 'line', 'lines') + ' to fix');
+  out.innerHTML = parts.length ? parts.join(', ') : p.lines.length ? 'No new names' : 'No names yet';
+}
+
+function skippedHtml(same, dupes){
   const parts = [];
-  if (already.length) parts.push(esc(already.join(', ')) + (already.length === 1 ? ' is' : ' are') + ' already on your roster');
+  if (same.length) parts.push(esc(same.join(', ')) + (same.length === 1 ? ' is' : ' are') + ' already on your roster');
   if (dupes.length) parts.push(esc(dupes.join(', ')) + ' ' + (dupes.length === 1 ? 'was' : 'were') + ' listed twice');
-  return parts.length ? '<p class="msg skip">Skipped ' + (dupes.length + already.length) + ': ' + parts.join('; ') + '.</p>' : '';
+  return parts.length ? '<p class="msg skip">Skipped ' + (same.length + dupes.length) + ': ' + parts.join('; ') + '.</p>' : '';
 }
 
 function showAddMsg(html, invalid){
@@ -443,57 +645,68 @@ const errBox = inner => '<div class="msg err" role="alert">' + inner + '</div>';
 function problemsHtml(list){
   const shown = list.slice(0, 10);
   return errBox('<p><strong>Fix ' + (list.length === 1 ? 'this line' : 'these lines') + ', then add again.</strong> Nothing was added.</p><ul>' +
-    shown.map(x => '<li>' + (x.lineNo ? 'Line ' + x.lineNo + ': ' : '') + '“' + esc(x.text) + '” ' + esc(WHY[x.reason] || "isn't a valid name") + '</li>').join('') +
+    shown.map(x => '<li>' + (x.lineNo ? 'Line ' + x.lineNo + ': ' : '') + '“' + esc(x.text) + '” ' + esc(WHY[x.why || x.reason] || "isn't a valid name") + '</li>').join('') +
     (list.length > shown.length ? '<li>…and ' + (list.length - shown.length) + ' more</li>' : '') + '</ul>');
+}
+
+async function postHub(body){
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
+    const r = await fetch(RESULTS_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, cache:'no-store',
+      credentials:'omit', referrerPolicy:'no-referrer', signal:ctl.signal, body: JSON.stringify(Object.assign({class:CODE, key:KEY}, body))});
+    clearTimeout(t);
+    return await r.json();
+  } catch (e) { return null; }
 }
 
 async function addStudents(){
   if (adding || !data) return;
   const ta = document.getElementById('add-names'), btn = app.querySelector('[data-act="add"]');
-  const p = parseNames(ta.value);
+  const p = planNames(ta.value);
   if (p.problems.length) return showAddMsg(problemsHtml(p.problems), true);
-  if (!p.list.length) {
-    return showAddMsg(p.dupes.length || p.already.length
-      ? skippedHtml(p.dupes, p.already) + errBox('<p>No new names to add.</p>')
-      : errBox('<p>Type at least one name, one per line.</p>'), !p.dupes.length && !p.already.length);
+  if (p.open.length) {
+    showAddMsg(errBox('<p>Answer the question for ' + esc(p.open[0].match) + ' first: same student or a different one?</p>'));
+    const first = app.querySelector('[data-act="same"][data-key="' + CSS.escape(p.open[0].key) + '"]');
+    if (first) { first.focus(); first.scrollIntoView({block:'center'}); }
+    return;
   }
-  if (p.list.length > ADD_MAX) return showAddMsg(errBox('<p>You listed ' + p.list.length + ' names. Add up to ' + ADD_MAX + ' at a time.</p>'), true);
+  if (!p.send.length) {
+    return showAddMsg(p.same.length || p.dupes.length
+      ? skippedHtml(p.same, p.dupes) + errBox('<p>No new names to add.</p>')
+      : errBox('<p>Type at least one name, one per line.</p>'), !p.same.length && !p.dupes.length);
+  }
+  if (p.send.length > ADD_MAX) return showAddMsg(errBox('<p>You listed ' + p.send.length + ' names. Add up to ' + ADD_MAX + ' at a time.</p>'), true);
   const have = (data.roster || []).length;
-  if (have + p.list.length > ROSTER_MAX) {
+  if (have + p.send.length > ROSTER_MAX) {
     return showAddMsg(errBox('<p>A class can have up to ' + ROSTER_MAX + ' students. You have ' + have + ', so you can add ' +
       Math.max(0, ROSTER_MAX - have) + ' more.</p>'), true);
   }
 
   adding = true; btn.disabled = true; btn.textContent = 'Adding…'; ta.readOnly = true;
   showAddMsg('');
-  let d = null;
-  try {
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
-    const r = await fetch(RESULTS_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, cache:'no-store',
-      credentials:'omit', referrerPolicy:'no-referrer', signal:ctl.signal,
-      body: JSON.stringify({type:'roster', op:'add', class:CODE, key:KEY, names:p.list})});
-    clearTimeout(t);
-    d = await r.json();
-  } catch (e) { d = null; }
+  const d = await postHub({type:'roster', op:'add', names:p.send}); // short names only: full names stay on this page
   adding = false; btn.disabled = false; btn.textContent = 'Add students'; ta.readOnly = false;
 
   if (d && d.ok) {
     const added = Array.isArray(d.added) ? d.added : [];
     const skipped = Array.isArray(d.skipped) ? d.skipped : [];
+    const conflicts = Array.isArray(d.conflicts) ? d.conflicts.map(x => String(x.name)) : [];
     added.forEach(s => {
       if (!s || !s.code) return;
-      freshCodes.add(String(s.code));
-      if (!data.roster.some(x => x.code === s.code)) data.roster.push({name: String(s.name), code: String(s.code), link: String(s.link), active: true});
+      if (s.id) freshIds.add(String(s.id));
+      if (!data.roster.some(x => x.code === s.code)) data.roster.push({id: String(s.id || ''), name: String(s.name), code: String(s.code), link: String(s.link), active: true});
     });
-    const already = p.already.concat(skipped.filter(x => x.reason === 'on_roster').map(x => String(x.name)));
     const dupes = p.dupes.concat(skipped.filter(x => x.reason === 'duplicate').map(x => String(x.name)));
-    ta.value = '';
-    updateCount();
+    choices.clear();
+    ta.value = conflicts.join('\n'); // someone else just added these: ask about them again
     render();
     showAddMsg((added.length
       ? '<p class="msg ok" role="status"><strong>Added ' + plural(added.length, 'student', 'students') + '.</strong> ' +
         (added.length === 1 ? 'Send them their own link.' : 'Send each one their own link.') + '</p>'
-      : errBox('<p>No new names to add.</p>')) + skippedHtml(dupes, already));
+      : '') +
+      (conflicts.length ? errBox('<p>' + esc(conflicts.join(', ')) + (conflicts.length === 1 ? ' is' : ' are') +
+        ' now on your roster. Answer the question beside the box, then add again.</p>') : '') +
+      (!added.length && !conflicts.length ? errBox('<p>No new names to add.</p>') : '') + skippedHtml(p.same, dupes));
     load(); // refresh the Students table and tiles in the background
     return;
   }
@@ -508,13 +721,61 @@ async function addStudents(){
     too_many: 'Add up to ' + ADD_MAX + ' students at a time.',
     roster_full: d && d.max ? 'A class can have up to ' + d.max + ' students. You can add ' + (d.room || 0) + ' more.' : '',
     empty: 'Type at least one name, one per line.',
-  }[e] || "Couldn't add students right now. Check your connection and try again. Anyone already added is skipped, so it's safe to retry.";
+  }[e] || "Couldn't add students right now. Check your connection and try again. Anyone already added comes back as a question, so it's safe to retry.";
   showAddMsg(errBox('<p>' + esc(msg) + '</p>'), e === 'too_many' || e === 'roster_full');
 }
 
-app.addEventListener('input', e => { if (e.target.id === 'add-names') updateCount(); });
+function choose(key, choice){
+  choices.set(key, choice);
+  renderPreview();
+  const again = app.querySelector('[data-act="' + choice + '"][data-key="' + CSS.escape(key) + '"]');
+  if (again) again.focus();
+}
+
+/* ---------- Delete a student ---------- */
+
+let confirmId = '', deletingId = '', delMsg = '';
+
+async function deleteStudent(id){
+  const s = data && (data.roster || []).find(x => x.id === id);
+  if (!s || deletingId) return;
+  deletingId = id; render();
+  const d = await postHub({type:'roster', op:'delete', studentId:id});
+  deletingId = '';
+  const name = esc(s.name);
+  if (d && (d.ok || d.error === 'unknown_student')) {
+    data.roster = data.roster.filter(x => x.id !== id);
+    freshIds.delete(id); confirmId = '';
+    delMsg = '<p class="msg ok" id="del-msg" tabindex="-1" role="status">' + (d.ok ? 'Removed ' + name + ' and their results.' : name + ' was already removed.') + '</p>';
+    render();
+    const m = document.getElementById('del-msg'); if (m) m.focus();
+    load();
+    return;
+  }
+  const why = {
+    not_found: "This coach link isn't valid anymore. Ask MPR Studios for a new one.",
+    try_later: 'Too many deletes in the last few minutes. Wait a few minutes, then try again.',
+  }[d && d.error] || "Couldn't delete " + s.name + ' right now. Nothing was removed. Try again in a moment.';
+  delMsg = '<div class="msg err" id="del-msg" tabindex="-1" role="alert"><p>' + esc(why) + '</p></div>';
+  render();
+  const again = app.querySelector('[data-act="del-yes"]'); if (again) again.focus();
+}
+
+function confirmRow(s){
+  const busy = deletingId === s.id;
+  return '<tr class="confirm"><td colspan="3"><div class="detail-in confirm-in" role="group" aria-labelledby="cf-' + esc(s.id) + '">' +
+    '<p id="cf-' + esc(s.id) + '">Remove ' + esc(s.name) + ' and all their results? This can’t be undone.</p><div class="q-btns">' +
+    '<button class="btn sm danger" type="button" data-act="del-yes" data-id="' + esc(s.id) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Deleting…' : 'Delete student') + '</button>' +
+    '<button class="btn sm" type="button" data-act="del-no" data-id="' + esc(s.id) + '"' + (busy ? ' disabled' : '') + '>Cancel</button></div></div></td></tr>';
+}
+
+app.addEventListener('input', e => { if (e.target.id === 'add-names') renderPreview(); });
 app.addEventListener('keydown', e => {
   if (e.target.id === 'add-names' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addStudents(); }
+  if (e.key === 'Escape' && confirmId && !deletingId) {
+    const id = confirmId; confirmId = ''; render();
+    const b = app.querySelector('[data-act="del"][data-id="' + CSS.escape(id) + '"]'); if (b) b.focus();
+  }
 });
 
 // keep an expanded row's checks inside the visible part of the scrolling table
@@ -545,12 +806,30 @@ app.addEventListener('click', async e => {
   if (act === 'retry') { app.innerHTML = '<p class="loading">Loading your class…</p>'; load(); }
   else if (act === 'refresh') load();
   else if (act === 'add') addStudents();
+  else if (act === 'same' || act === 'different') choose(b.dataset.key, act);
+  else if (act === 'all-same') {
+    planNames(document.getElementById('add-names').value).open.forEach(l => choices.set(l.key, 'same'));
+    renderPreview();
+    const t = document.getElementById('add-count'); if (t) { t.setAttribute('tabindex', '-1'); t.focus(); }
+  }
+  else if (act === 'del') {
+    const id = b.dataset.id;
+    confirmId = confirmId === id ? '' : id; delMsg = '';
+    render();
+    const target = app.querySelector('[data-act="' + (confirmId ? 'del-no' : 'del') + '"][data-id="' + CSS.escape(id) + '"]');
+    if (target) target.focus();
+  }
+  else if (act === 'del-no') {
+    const id = b.dataset.id; confirmId = ''; render();
+    const back = app.querySelector('[data-act="del"][data-id="' + CSS.escape(id) + '"]'); if (back) back.focus();
+  }
+  else if (act === 'del-yes') deleteStudent(b.dataset.id);
   else if (act === 'more') { showAllRecent = true; render(); }
   else if (act === 'toggle' && row) {
-    const name = row.dataset.name;
-    open.has(name) ? open.delete(name) : open.add(name);
+    const key = row.dataset.key;
+    open.has(key) ? open.delete(key) : open.add(key);
     render();
-    const again = app.querySelector('tr.srow[data-name="' + CSS.escape(name) + '"] .who-btn');
+    const again = app.querySelector('tr.srow[data-key="' + CSS.escape(key) + '"] .who-btn');
     if (again) again.focus();
   } else if (act === 'copy') {
     const s = data && data.roster[+b.dataset.i];

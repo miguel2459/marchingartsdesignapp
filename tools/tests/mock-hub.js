@@ -26,10 +26,15 @@ const w = load(CODE, {
   },
   coach: { SA: {
     Roster: [RH, ['Ava R.', 'K7QPM', L('K7QPM'), true, 'S111111111111'], ['Ben T.', 'M2XRT', L('M2XRT'), true, 'S222222222222'],
-      ['Dana W.', 'P9HJT', L('P9HJT'), false, 'S333333333333']],
+      ['Dana W.', 'P9HJT', L('P9HJT'), false, 'S333333333333'],
+      ['Jordan S.', 'J4J4J', L('J4J4J'), true, 'S444444444444'], ['Jordan S. 2', 'J5J5J', L('J5J5J'), true, 'S555555555555'],
+      ['Taylor Brooks', 'T6T6T', L('T6T6T'), true, 'S666666666666']], // full name typed on the sheet: the sync shortens it
     Results: [RES, [d(15), 'Ava R.', 1, 8, 8, 'Yes', 1, '', 'College', 'S111111111111'],
       [d(16), 'Ava R.', 2, 7, 10, 'No', 1, 'Counts needed', 'College', 'S111111111111'],
-      [d(17), 'Ben T.', 1, 6, 8, 'No', 1, 'Front hash depth', 'High school', 'S222222222222']],
+      [d(17), 'Ben T.', 1, 6, 8, 'No', 1, 'Front hash depth', 'High school', 'S222222222222'],
+      [d(18), 'Jordan S.', 1, 8, 8, 'Yes', 1, '', 'College', 'S444444444444'],
+      [d(19), 'Jordan S.', 2, 5, 10, 'No', 1, 'Crossing the 50', 'College', 'S555555555555'], // stale name: belongs to Jordan S. 2
+      [d(20), 'Taylor Brooks', 3, 7, 8, 'Yes', 1, '', 'College', 'S666666666666']],
     Summary: [['Student']],
   } },
 }, { seed: 11 });

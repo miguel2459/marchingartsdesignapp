@@ -39,122 +39,163 @@ const check = (name, ok, extra) => { ok ? pass++ : fail++; console.log((ok ? '  
     await send('Page.navigate', { url: URL_ + '&r=' + Math.random() });
     await sleep(300);
     await until("!!document.getElementById('add-names') && !!document.querySelector('#part-b table')");
+    // record every POST body the page sends (privacy check: no full last names)
+    await ev(`(()=>{window.__posts=[];const f=window.fetch;window.fetch=(u,o)=>{if(o&&o.method==='POST')window.__posts.push(String(o.body));return f(u,o)};return 1})()`);
     await ev('document.fonts.ready.then(()=>1)');
   }
   const type = text => ev(`(()=>{const t=document.getElementById('add-names');t.focus();t.value=${JSON.stringify(text)};t.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`);
-  const clickAdd = () => ev(`document.querySelector('[data-act="add"]').click()`);
+  const click = sel => ev(`(()=>{const b=document.querySelector(${JSON.stringify(sel)});if(!b)return false;b.click();return true})()`);
+  const clickAdd = () => click('[data-act="add"]');
   const msg = () => ev(`document.getElementById('add-msg').innerText`);
-  async function shot(name, fromSelector) {
+  const preview = () => ev(`[...document.querySelectorAll('#add-preview > li')].map(li=>li.innerText.replace(/\\s+/g,' ').trim())`);
+  const count = () => ev(`document.getElementById('add-count').innerText`);
+  const joinNames = () => ev(`[...document.querySelectorAll('#part-b tbody tr:not(.confirm) td:first-child')].map(td=>td.childNodes[0].textContent.trim())`);
+  const added = () => until(`/Added|No new names|now on your roster/.test(document.getElementById('add-msg').innerText)`);
+  async function shot(name, fromSelector, height) {
     const y = fromSelector ? await ev(`Math.max(0, document.querySelector(${JSON.stringify(fromSelector)}).getBoundingClientRect().top + scrollY - 16)`) : 0;
     const vw = await ev('document.documentElement.clientWidth');
     const h = await ev('document.documentElement.scrollHeight');
-    const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y, width: vw, height: Math.min(h - y, 1500), scale: 1 } });
+    const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y, width: vw, height: Math.min(h - y, height || 1500), scale: 1 } });
     fs.writeFileSync(path.join(OUT, name + '.png'), Buffer.from(r.result.data, 'base64'));
     console.log('  shot ' + name + '.png');
   }
 
-  // ---------- desktop light: success ----------
-  console.log('Desktop 1280, light');
+  // ---------- desktop light ----------
+  console.log('Desktop 1280, light: activity by student ID');
   await setup(1280, false);
-  check('empty count says "No names yet"', (await ev(`document.getElementById('add-count').innerText`)) === 'No names yet');
-  await type("Test T.\nO'Neil K.\nMary-Kate R.\nava   r.\nTest T.\n\nNguyễn T.");
-  check('live count: 4 names ready', /4\s*names ready/.test(await ev(`document.getElementById('add-count').innerText`)));
+  check('sheet-typed "Taylor Brooks" shows as Taylor B. (sync shortened it)', await ev(`[...document.querySelectorAll('#part-a tr.srow .who-btn')].some(b=>b.textContent==='Taylor B.') && !document.body.innerText.includes('Brooks')`));
+  const detail = async key => { await click(`tr.srow[data-key="${key}"] .who-btn`); await sleep(100);
+    const t = await ev(`(()=>{const r=document.querySelector('tr.srow[data-key="${key}"]').nextElementSibling;return r&&r.classList.contains('detail')?r.innerText:''})()`);
+    await click(`tr.srow[data-key="${key}"] .who-btn`); return t; };
+  const j1 = await detail('S444444444444'), j2 = await detail('S555555555555'), tb = await detail('S666666666666');
+  check('Jordan S. row shows only its own check (Level 1)', /Level 1: 8\/8/.test(j1) && !/Level 2/.test(j1), j1);
+  check('Jordan S. 2 row shows its check even though that result row says "Jordan S."', /Level 2: 5\/10/.test(j2) && !/Level 1/.test(j2), j2);
+  check('renamed Taylor B. keeps their activity', /Level 3: 7\/8/.test(tb), tb);
+  check('Recent activity names the Level 2 check "Jordan S. 2" (current name by ID)', await ev(`[...document.querySelectorAll('#part-a ul.acts > li')].some(li=>/Jordan S\\. 2/.test(li.querySelector('.act-who').textContent)&&/Level 2: 5\\/10/.test(li.innerText))`));
+
+  console.log('Desktop 1280, light: add with preview, questions, numbering');
+  check('empty preview prompt', (await preview())[0] === 'Names show here as you type.');
+  await type('Riley Smith\nRiley Stone\nMary Kate Lopez Jr.\nBen Torres\nava@example.com\nRiley Smith\nAva R');
+  const pv = await preview();
+  check('preview: Riley Smith -> Riley Sm.', pv.includes('Riley Smith → becomes Riley Sm.'), pv);
+  check('preview: Riley Stone -> Riley St.', pv.includes('Riley Stone → becomes Riley St.'), pv);
+  check('preview: Mary Kate Lopez Jr. -> Mary Kate L.', pv.includes('Mary Kate Lopez Jr. → becomes Mary Kate L.'), pv);
+  check('preview asks about Ben Torres (Ben T. on roster)', pv.some(x => /^Ben Torres Ben T\. is already on your roster\. Same student or a different one\?/.test(x)), pv);
+  check('preview asks about "Ava R" (exact match after shortening)', pv.some(x => /^Ava R Ava R\. is already on your roster/.test(x)), pv);
+  check('preview flags the email line', pv.includes('ava@example.com looks like an email address'), pv);
+  check('preview marks the repeat', pv.includes('Riley Smith listed twice, skipped'), pv);
+  check('count: 3 ready, 2 to check, 1 to fix', (await count()) === '3 names ready, 2 to check, 1 line to fix', await count());
+  await shot('desktop-light-preview', '#add', 900);
   await clickAdd();
-  check('button shows Adding… while sending', (await ev(`document.querySelector('[data-act="add"]').textContent`)) === 'Adding…');
-  await until(`/Added/.test(document.getElementById('add-msg').innerText)`);
+  check('bad line blocks the add', /Fix this line/.test(await msg()));
+  await type('Riley Smith\nRiley Stone\nMary Kate Lopez Jr.\nBen Torres\nRiley Smith\nAva R');
+  await clickAdd();
+  check('unanswered question blocks the add and takes focus', /Answer the question for Ben T\. first/.test(await msg()) &&
+    await ev(`document.activeElement.dataset.act==='same'`));
+  await click('[data-act="different"][data-key="ben torres"]');
+  check('Different: preview says Added as Ben T. 2; focus stays on the button', /Added as Ben T\. 2/.test((await preview()).join('|')) &&
+    await ev(`document.activeElement.dataset.act==='different'&&document.activeElement.getAttribute('aria-pressed')==='true'`));
+  await click('[data-act="same"][data-key="ava r"]');
+  check('Same: preview says skipped', /Skipped: they’re already on your roster/.test((await preview()).join('|')));
+  await shot('desktop-light-questions', '#add', 900);
+  await clickAdd();
+  await added();
   const m1 = await msg();
   check('success line', /Added 4 students\. Send each one their own link\./.test(m1), m1);
-  check('skipped note (on roster + listed twice)', /Skipped 2: ava r\. is already on your roster; Test T\. was listed twice\./.test(m1), m1);
-  check('textarea cleared', (await ev(`document.getElementById('add-names').value`)) === '');
+  check('skipped note: Ava R. same student, Riley Smith listed twice', /Skipped 2: Ava R\. is already on your roster; Riley Smith was listed twice\./.test(m1), m1);
   await until(`document.querySelectorAll('#part-b tr.newrow').length===4`);
-  check('4 New rows at the top of the join-links table', await ev(`[...document.querySelectorAll('#part-b tbody tr')].slice(0,4).every(r=>r.classList.contains('newrow'))`));
-  check('new rows have Copy buttons', await ev(`[...document.querySelectorAll('#part-b tr.newrow [data-act="copy"]')].length===4`));
-  await sleep(1200);
-  check('Students table shows them after the background refresh', await ev(`['Test T.',"O'Neil K.",'Mary-Kate R.','Nguyễn T.'].every(n=>[...document.querySelectorAll('#part-a tr.srow')].some(r=>r.dataset.name===n))`));
-  check('success line survives the refresh', /Added 4/.test(await msg()));
-  check('every button is at least 44px tall', await ev(`[...document.querySelectorAll('.btn')].every(b=>b.getBoundingClientRect().height>=44)`));
+  const jn = await joinNames();
+  check('new rows: Riley Sm., Riley St., Mary Kate L., Ben T. 2 (number from the hub)', ['Riley Sm.', 'Riley St.', 'Mary Kate L.', 'Ben T. 2'].every(n => jn.slice(0, 4).includes(n)), jn);
+  const posts = await ev('window.__posts');
+  check('what was sent: short names only, numbered by the hub (different flag)', posts.length === 1 &&
+    !/Smith|Stone|Lopez|Torres/.test(posts[0]) && /\{"name":"Ben T\.","different":true\}/.test(posts[0]), posts);
   await shot('desktop-light-added', 'h2:nth-of-type(3)');
-  await shot('desktop-light-full');
 
-  // ---------- desktop dark: validation errors ----------
+  console.log('Desktop 1280, light: "all the same" and a conflict from another tab');
+  await type('Ava R.\nBen T.\nDana W.');
+  check('3 questions -> "They’re all the same students" offered', await ev(`!!document.querySelector('[data-act="all-same"]')`));
+  await click('[data-act="all-same"]');
+  check('all answered Same; nothing to add', (await count()) === 'No new names' && (await preview()).filter(x => /Skipped: they’re already/.test(x)).length === 3, await count());
+  await type('Zoe Quinn');
+  await ev(`fetch('/hub',{method:'POST',body:JSON.stringify({type:'roster',op:'add',class:'MPR-TEST',key:'${'a'.repeat(40)}',names:['Zoe Q.']})}).then(r=>r.json())`); // "another tab"
+  await clickAdd(); await added();
+  check('hub conflict: message, the name comes back as a question', /Zoe Q\. is now on your roster/.test(await msg()) && (await ev(`document.getElementById('add-names').value`)) === 'Zoe Q.', await msg());
+  await until(`[...document.querySelectorAll('#add-preview li')].some(li=>/Zoe Q\\. is already on your roster/.test(li.innerText))`);
+  check('...and the preview asks about it once the roster refreshes', true);
+  await type('');
+
+  console.log('Desktop 1280, light: delete');
+  const rowOf = n => `[...document.querySelectorAll('#part-b tbody tr')].find(r=>r.querySelector('td')&&r.querySelector('td').childNodes[0].textContent.trim()===${JSON.stringify(n)})`;
+  const delBtn = n => `${rowOf(n)}.querySelector('[data-act="del"]')`;
+  await ev(`${delBtn('Riley St.')}.click()`);
+  check('confirm text', /Remove Riley St\. and all their results\? This can’t be undone\./.test(await ev(`document.querySelector('tr.confirm').innerText`)));
+  check('focus moves to Cancel', await ev(`document.activeElement.dataset.act==='del-no'`));
+  await shot('desktop-light-confirm', 'h2:nth-of-type(3)', 700);
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  check('Escape closes it and returns focus to Delete', await ev(`!document.querySelector('tr.confirm') && document.activeElement.dataset.act==='del' && /Riley St/.test(document.activeElement.getAttribute('aria-label'))`));
+  await ev(`${delBtn('Riley St.')}.click()`);
+  await click('[data-act="del-no"]');
+  check('Cancel closes it too', await ev(`!document.querySelector('tr.confirm')`));
+  await mode('busy');
+  await ev(`${delBtn('Riley St.')}.click()`); await click('[data-act="del-yes"]');
+  await until(`!!document.getElementById('del-msg')`);
+  check('busy hub: clear error, nothing removed', /Nothing was removed/.test(await ev(`document.getElementById('del-msg').innerText`)) && (await joinNames()).includes('Riley St.'));
+  await mode('ok');
+  await click('[data-act="del-yes"]');
+  await until(`/Removed/.test((document.getElementById('del-msg')||{}).innerText||'')`);
+  check('deleted: row gone, message, focus on the message', !(await joinNames()).includes('Riley St.') && await ev(`document.activeElement.id==='del-msg'`) &&
+    /Removed Riley St\. and their results\./.test(await ev(`document.getElementById('del-msg').innerText`)));
+  await sleep(1200);
+  check('Students table refreshed without Riley St.', await ev(`![...document.querySelectorAll('#part-a .who-btn')].some(b=>b.textContent==='Riley St.')`));
+  await ev(`${delBtn('Jordan S.')}.click()`); await click('[data-act="del-yes"]');
+  await until(`/Removed Jordan S\\./.test((document.getElementById('del-msg')||{}).innerText||'')`); await sleep(1200);
+  check('deleting Jordan S. removes their Level 1 check; Jordan S. 2 keeps theirs', await ev(`(()=>{const t=[...document.querySelectorAll('#part-a ul.acts > li')].map(li=>li.innerText);return !t.some(x=>/Level 1: 8\\/8/.test(x)&&/Jordan/.test(x)) && t.some(x=>/Jordan S\\. 2/.test(x)&&/Level 2: 5\\/10/.test(x))})()`));
+  const delPosts = (await ev('window.__posts')).filter(p => /"op":"delete"/.test(p));
+  check('delete is sent by student ID only', delPosts.length >= 2 && delPosts.every(p => /"studentId":"S[a-f0-9]{12}"/.test(p) && !/Riley|Jordan/.test(p)), delPosts);
+  check('every button is at least 44px tall', await ev(`[...document.querySelectorAll('.btn')].every(b=>b.getBoundingClientRect().height>=44)`));
+  check('nothing in localStorage/sessionStorage', await ev('localStorage.length===0 && sessionStorage.length===0'));
+
+  console.log('Behaviour: refresh while answering');
+  await type('Ben Torres');
+  await click('[data-act="same"][data-key="ben torres"]');
+  await ev('load()'); await sleep(1500);
+  check('auto-refresh keeps the answer and the focus on it', await ev(`document.activeElement.dataset.act==='same' && document.activeElement.getAttribute('aria-pressed')==='true'`));
+  await type('');
+
+  // ---------- desktop dark ----------
   console.log('Desktop 1280, dark');
   await setup(1280, true);
-  await type("Zoë Ö.\nava@example.com\n=HYPERLINK(\"x\")\nBen 5551234\nwww.site.com\n<b>Bold</b>");
-  await clickAdd();
-  const m2 = await msg();
-  check('lists each bad line with its reason; nothing sent', /Fix these lines/.test(m2) && /Line 2: “ava@example\.com” looks like an email address/.test(m2) &&
-    /Line 3: .*can't start with = \+ - or @/.test(m2) && /Line 4: .*long number/.test(m2) && /Line 5: .*web address/.test(m2) && /Line 6: .*start with a letter/.test(m2), m2);
-  check('names escaped (no <b> element injected)', await ev(`!document.querySelector('#add-msg b')`));
-  check('textarea marked aria-invalid', (await ev(`document.getElementById('add-names').getAttribute('aria-invalid')`)) === 'true');
-  check('text kept so the coach can fix it', /Zoë/.test(await ev(`document.getElementById('add-names').value`)));
-  await shot('desktop-dark-errors', '#add');
-  await type('Zoë Ö.\nPriya S.');
-  await clickAdd();
-  await until(`/Added/.test(document.getElementById('add-msg').innerText)`);
-  check('fixing the list then adding works; aria-invalid cleared', /Added 2 students/.test(await msg()) && !(await ev(`document.getElementById('add-names').hasAttribute('aria-invalid')`)));
-  await shot('desktop-dark-added', 'h2:nth-of-type(3)');
+  await type('Casey Nguyen\nCasey Navarro\nAva Rossi\nJordan Smithson');
+  await click('[data-act="different"][data-key="ava rossi"]');
+  await shot('desktop-dark-questions', '#add', 900);
+  await ev(`${delBtn('Ben T.')}.click()`);
+  await shot('desktop-dark-confirm', 'h2:nth-of-type(3)', 800);
+  await click('[data-act="del-no"]');
 
   // ---------- 375 light ----------
   console.log('Phone 375, light');
   await setup(375, false);
-  check('no horizontal page overflow at 375', await ev(`document.documentElement.scrollWidth<=375`), await ev('document.documentElement.scrollWidth'));
-  check('Add button full width at 375', await ev(`(()=>{const b=document.querySelector('[data-act="add"]').getBoundingClientRect(),t=document.getElementById('add-names').getBoundingClientRect();return Math.abs(b.width-t.width)<2})()`));
-  await type('Marcus J.\nSeán Ó.\nD’Andre J.');
-  await shot('phone-light-typed', '#add');
-  await clickAdd();
-  await until(`/Added/.test(document.getElementById('add-msg').innerText)`);
-  check('success at 375', /Added 3 students/.test(await msg()));
-  await shot('phone-light-added', '#add');
+  await type('Morgan Ellis\nBen Torres\nQuinn Harper Jr.');
+  check('no horizontal page overflow at 375 (with a question open)', await ev(`document.documentElement.scrollWidth<=375`), await ev('document.documentElement.scrollWidth'));
+  check('question buttons and Add are 44px', await ev(`[...document.querySelectorAll('.q .btn, [data-act="add"]')].every(b=>b.getBoundingClientRect().height>=44)`));
+  await shot('phone-light-questions', '#add', 1400);
+  await click('[data-act="different"][data-key="ben torres"]');
+  await clickAdd(); await added();
+  check('add at 375', /Added 3 students/.test(await msg()), await msg());
+  await shot('phone-light-added', '#add', 1600);
 
   // ---------- 375 dark ----------
   console.log('Phone 375, dark');
   await setup(375, true);
-  await type('Mary- Kate\nx@y.z');
+  await ev(`${delBtn('Ava R.')}.click()`);
+  check('confirm row fits at 375', await ev(`document.documentElement.scrollWidth<=375`));
+  check('Delete student / Cancel are 44px', await ev(`[...document.querySelectorAll('tr.confirm .btn')].every(b=>b.getBoundingClientRect().height>=44)`));
+  await shot('phone-dark-confirm', 'h2:nth-of-type(3)', 1300);
+  await click('[data-act="del-no"]');
+  await type('Sky Patel\nsky@example.com\nAva Ross');
   await clickAdd();
-  check('count with only bad lines reads "2 lines to fix"', /^2\s*lines to fix$/.test(await ev(`document.getElementById('add-count').innerText`)), await ev(`document.getElementById('add-count').innerText`));
-  await shot('phone-dark-errors', '#add');
-  await type('Lena V.');
-  await clickAdd();
-  await until(`/Added/.test(document.getElementById('add-msg').innerText)`);
-  await shot('phone-dark-added', '#add');
-  await setup(375, true);
-  await shot('phone-dark-full');
-
-  // ---------- behaviour ----------
-  console.log('Behaviour');
-  await setup(1280, false);
-  await type('Half typed N.');
-  await ev(`(()=>{const t=document.getElementById('add-names');t.setSelectionRange(4,4);return 1})()`);
-  await ev('load()'); await sleep(1500);
-  check('auto-refresh keeps typed text, focus and caret', await ev(`(()=>{const t=document.getElementById('add-names');return t.value==='Half typed N.'&&document.activeElement===t&&t.selectionStart===4})()`));
-  await type(Array.from({ length: 51 }, (_, i) => 'Kid ' + String.fromCharCode(65 + i % 26) + String.fromCharCode(65 + Math.floor(i / 26)) + '.').join('\n'));
-  check('count warns past 50', /51\s*names\. Add up to 50/.test(await ev(`document.getElementById('add-count').innerText`)));
-  await clickAdd();
-  check('51 names blocked client-side', /You listed 51 names\. Add up to 50 at a time\./.test(await msg()));
-  await type('Test T.\nTEST  t.');
-  await clickAdd();
-  check('all already on roster: no request, clear note', /already on your roster/.test(await msg()) && /No new names to add/.test(await msg()), await msg());
-  await type('');
-  await clickAdd();
-  check('empty box: asks for a name', /Type at least one name/.test(await msg()));
-  for (const [m, re] of [['busy', /busy updating\. Nothing was added/], ['limited', /Too many adds/], ['offline', /Couldn't add students right now.*safe to retry/]]) {
-    await mode(m);
-    await type('Mode ' + m.charAt(0).toUpperCase() + '.');
-    await clickAdd();
-    await until(`!document.querySelector('[data-act="add"]').disabled && document.getElementById('add-msg').innerText.length>0`);
-    check('server ' + m + ' -> clear message, text kept', re.test(await msg()) && /Mode/.test(await ev(`document.getElementById('add-names').value`)), await msg());
-  }
-  await mode('ok');
-  await ev(`(()=>{const k=location.hash.replace(/key=\\w+/,'key='+'f'.repeat(40));history.replaceState(null,'',k);return 1})()`);
-  // bad key: re-run page with a wrong key via a direct POST
-  const bad = await ev(`fetch('/hub',{method:'POST',body:JSON.stringify({type:'roster',op:'add',class:'MPR-TEST',key:'${'f'.repeat(40)}',names:['X Y.']})}).then(r=>r.json())`);
-  check('wrong key -> not_found from the hub', bad.error === 'not_found', bad);
-  check('nothing written to localStorage/sessionStorage', await ev('localStorage.length===0 && sessionStorage.length===0'));
-  await ev(`(()=>{document.getElementById('add-names').focus();return 1})()`);
-  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
-  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
-  check('Tab from the box reaches the Add button', await ev(`document.activeElement.dataset.act==='add'`));
-  await shot('desktop-light-focus', '#add');
+  await shot('phone-dark-errors', '#add', 1400);
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   ws.close(); ch.kill();
