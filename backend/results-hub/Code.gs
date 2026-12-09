@@ -2,7 +2,8 @@
  * MPR Lessons Results Hub (v2)
  * Container-bound Apps Script for the "MPR Lessons Results Hub" Google Sheet.
  *
- *  - Coach sign-up page (mada.mprstudios.com) POSTs a request -> Requests tab. You check "Approve".
+ *  - Pilot sign-up page (mada.mprstudios.com/pilot/) POSTs a request -> Requests tab. You check "Approve".
+ *    (Old coach sign-up payloads without pilot:true still work.)
  *  - Approval (or MPR > Add class…) creates the coach's class sheet, shares it, and emails the coach.
  *  - Coaches without a Google account get weekly emailed progress reports instead of a shared sheet.
  *  - Coaches type student names on their Roster tab; the hub assigns join codes + links (every 5 min).
@@ -17,7 +18,7 @@ const CONFIG = {
   SENDER_NAME: 'MPR Studios',
   LESSON_ID: 'field-reading',
   LESSON_URL: 'https://mada.mprstudios.com/lessons/field-reading/',
-  SIGNUP_URL: 'https://mada.mprstudios.com/coach/',
+  SIGNUP_URL: 'https://mada.mprstudios.com/pilot/',
   DASHBOARD_URL: 'https://mada.mprstudios.com/coach/dashboard/',
   DASHBOARD_LIMIT_PER_CLASS_PER_10_MIN: 120,
   GOOGLE_SIGNUP_URL: 'https://accounts.google.com/signup',
@@ -32,16 +33,18 @@ const CONFIG = {
   RECENT_ATTEMPTS_FOR_WEAK_SKILLS: 5,
 };
 
-/** Section choices on the sign-up page -> class code suffix. Keep in sync with the page. */
+/** Section choices on the sign-up page -> class code suffix. Keep in sync with docs/pilot/index.html.
+ *  The pilot page sends Visual / Brass / Percussion / Guard / Full band; the rest are kept for old requests. */
 const SECTIONS = {
-  'Full band': 'BAND', 'Visual / marching': 'VIS', 'Winds': 'WIND', 'Percussion': 'PERC',
-  'Front ensemble': 'FE', 'Color guard': 'CG', 'Leadership': 'LEAD', 'Other': 'GRP',
+  'Full band': 'BAND', 'Visual': 'VIS', 'Brass': 'BRASS', 'Percussion': 'PERC', 'Guard': 'CG',
+  'Visual / marching': 'VIS', 'Winds': 'WIND', 'Front ensemble': 'FE', 'Color guard': 'CG', 'Leadership': 'LEAD', 'Other': 'GRP',
 };
 
 const TABS = { DELETED: 'Deleted classes', REQUESTS: 'Requests', CLASSES: 'Classes', STUDENTS: 'Students', RESULTS: 'Results', LOG: 'Log' };
 const HUB_HEADERS = {
   Requests: ['Received', 'Coach name', 'Coach email', 'Group name', 'Section', 'Location', 'Est. students',
-             'Access', 'Student names', 'Notes', 'Class code', 'Approve', 'Status', 'Coach sheet link'],
+             'Access', 'Student names', 'Notes', 'Class code', 'Approve', 'Status', 'Coach sheet link',
+             'Title / role', 'Pilot', 'Agreed to terms'], // 15-17 appended for the pilot; never reorder 1-14
   Classes: ['Class code', 'Coach name', 'Coach email', 'Coach sheet ID', 'Coach sheet link', 'Active', 'Created', 'Access', 'Coach key'],
   Students: ['Student ID', 'Class code', 'Name', 'Join code', 'Active', 'Updated'],
   Results: ['Received', 'Result ID', 'Schema', 'Lesson', 'Class code', 'Student ID', 'Name', 'Level',
@@ -51,6 +54,8 @@ const HUB_HEADERS = {
                       'Results removed', 'Requests removed', 'Coach sheet (in Drive Trash)', 'Note'],
 };
 const REQ = { CODE: 11, APPROVE: 12, STATUS: 13, LINK: 14 }; // 1-based columns on Requests
+const REQ_PILOT = { TITLE: 15, PILOT: 16, AGREED: 17 };        // appended by migrateRequestsPilotColumns()
+const PILOT_TERMS = 'pilot terms Jan 4 – Mar 31, 2027';
 const ACCESS = { GOOGLE: 'Google sheet', EMAIL: 'Email reports' };
 
 const COACH = {
@@ -92,6 +97,7 @@ function onOpen() {
     .addItem('Send email reports now', 'sendEmailReportsNow')
     .addItem('Preview a report PDF…', 'previewReport')
     .addItem('Organize coach sheets folder', 'organizeCoachFolder')
+    .addItem('Add pilot columns to Requests (one-time)', 'migrateRequestsPilotColumns')
     .addSeparator()
     .addItem('Send a test result (MPR-TEST)', 'sendTestResult')
     .addToUi();
@@ -104,6 +110,34 @@ function setupHub() {
   const blank = ss.getSheetByName('Sheet1');
   if (blank && blank.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(blank);
   SpreadsheetApp.getUi().alert('Hub is set up. Next: MPR > 2. Turn on automations.');
+}
+
+/**
+ * One-time, safe to re-run: appends Title / role, Pilot, Agreed to terms (columns 15-17) to an existing
+ * Requests tab. Columns 1-14 are never moved, so REQ stays correct. Stops if row 1 doesn't look like Requests.
+ */
+function migrateRequestsPilotColumns() {
+  const ui = SpreadsheetApp.getUi();
+  const sh = hub_().getSheetByName(TABS.REQUESTS);
+  if (!sh) { ui.alert('No Requests tab yet. Run MPR > 1. Set up hub instead.'); return; }
+  const H = HUB_HEADERS.Requests, OLD = REQ.LINK, ALL = H.length;
+  if (sh.getMaxColumns() < ALL) sh.insertColumnsAfter(sh.getMaxColumns(), ALL - sh.getMaxColumns());
+  const row = sh.getRange(1, 1, 1, ALL).getValues()[0].map(x => String(x).trim());
+  for (let i = 0; i < OLD; i++) {
+    if (row[i] !== H[i]) { ui.alert('Stopped: column ' + (i + 1) + ' of Requests is "' + row[i] + '", expected "' + H[i] + '". Nothing changed.'); return; }
+  }
+  const added = [];
+  for (let i = OLD; i < ALL; i++) {
+    if (row[i] === H[i]) continue;
+    if (row[i]) { ui.alert('Stopped: column ' + (i + 1) + ' of Requests already holds "' + row[i] + '". Nothing changed.'); return; }
+  }
+  for (let i = OLD; i < ALL; i++) {
+    if (row[i] === H[i]) continue;
+    sh.getRange(1, i + 1).setValue(H[i]).setFontWeight('bold');
+    added.push(H[i]);
+  }
+  log_('migrate', added.length ? 'Requests: added ' + added.join(', ') : 'Requests: pilot columns already present');
+  ui.alert(added.length ? 'Added to Requests: ' + added.join(', ') + '.' : 'Requests already has the pilot columns. Nothing changed.');
 }
 
 /** 5-minute roster sync, approval checkbox on Requests, weekly email reports (Mondays 7am). */
@@ -196,7 +230,7 @@ function createCoachSheet_(classCode, coachEmail, shareWithCoach) {
   return { id: ss.getId(), url: ss.getUrl(), shareNote: shareNote };
 }
 
-/* ============================== Coach sign-up & approval ============================== */
+/* ============================== Pilot / coach sign-up & approval ============================== */
 
 function signup_(b) {
   if (b.website) return { ok: true }; // honeypot: bots fill hidden fields; pretend success
@@ -213,8 +247,10 @@ function signup_(b) {
     access: b.access === 'email' ? ACCESS.EMAIL : ACCESS.GOOGLE,
     students: String(b.students || '').split(/\r?\n/).map(x => s(x, 60)).filter(Boolean).slice(0, 300),
     notes: s(b.notes, 1000),
+    title: s(b.title, 80), pilot: b.pilot === true, agreed: b.agreed === true,
   };
   if (!r.coachName || !r.groupName || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(r.email)) return { ok: false, error: 'invalid' };
+  if (r.pilot && (!r.title || !r.agreed)) return { ok: false, error: 'invalid' };
 
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -226,7 +262,15 @@ function signup_(b) {
     sh.getRange(row, 1, 1, 13).setValues([[new Date(), r.coachName, r.email, r.groupName, r.section, r.location,
       r.estStudents, r.access, r.students.join('\n'), r.notes, code, false, 'Pending']]);
     sh.getRange(row, REQ.APPROVE).insertCheckboxes();
+    if (r.pilot || r.title) {
+      if (sh.getMaxColumns() < REQ_PILOT.AGREED) sh.insertColumnsAfter(sh.getMaxColumns(), REQ_PILOT.AGREED - sh.getMaxColumns());
+      const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+      sh.getRange(row, REQ_PILOT.TITLE, 1, 3).setValues([[r.title, r.pilot ? 'Yes' : '',
+        r.pilot ? 'Yes, ' + PILOT_TERMS + ' (' + stamp + ')' : '']]);
+    }
   } finally { lock.releaseLock(); }
+
+  if (r.pilot) { pilotSignupEmails_(r, code); return { ok: true }; }
 
   mail_(CONFIG.ADMIN_EMAIL, 'New coach request: ' + r.groupName + ' (' + r.section + ')',
     '<p><b>' + esc_(r.coachName) + '</b> (' + esc_(r.email) + ') requested access.</p><ul>' +
@@ -247,6 +291,45 @@ function signup_(b) {
   return { ok: true };
 }
 
+/** Pilot sign-ups: admin alert + "we got your sign-up" email (a request; the welcome email on approval says you're in). */
+function pilotSignupEmails_(r, code) {
+  const terms =
+    '<p><b>What you get:</b> every active lesson level, plus any new lessons released during the pilot; your own class and roster; ' +
+    'a join link for each student (no student accounts or emails); a private dashboard and weekly email reports; direct support from me, ' +
+    'with a reply within two school days; early input on what gets built next.</p>' +
+    '<p><b>What we ask (about 30 minutes in total):</b> use it with at least one group; two feedback calls of about 15 minutes each, ' +
+    'in late January and in March; permission to quote you, after you approve the exact quote.</p>' +
+    '<p><b>Student privacy:</b> first name and last initial only; no student emails, accounts, photos or birthdates; results are used only ' +
+    'to show you progress and to improve the lessons, and are never sold; only you see your class; after the pilot, we delete your class ' +
+    'data if you ask.</p>' +
+    '<p><b>After the pilot:</b> nothing renews and nothing is charged. If you continue, you get a founding price, locked in for the first year. ' +
+    'If you don\'t, your class closes and you can download your results first. Either side can end the pilot early with an email, no reason needed.</p>' +
+    '<p style="color:#566275;font-size:13px">This is a good-faith pilot, not a legal contract. MADA Lessons is provided as is during the pilot.</p>';
+
+  mail_(CONFIG.ADMIN_EMAIL, 'New pilot sign-up: ' + r.groupName + ' (' + r.section + ')',
+    '<p><b>' + esc_(r.coachName) + '</b>, ' + esc_(r.title) + ' (' + esc_(r.email) + ') signed up for the free pilot.</p><ul>' +
+    '<li>Group: ' + esc_(r.groupName) + ' — ' + esc_(r.section) + '</li><li>Location: ' + esc_(r.location) + '</li>' +
+    '<li>Students: about ' + r.estStudents + (r.students.length ? ' (' + r.students.length + ' names listed)' : '') + '</li>' +
+    '<li>Access: ' + esc_(r.access) + '</li><li>Suggested class code: <b>' + code + '</b></li></ul>' +
+    (r.notes ? '<p>Notes: ' + esc_(r.notes) + '</p>' : '') +
+    '<p><b>Agreed to the pilot terms</b> (' + PILOT_TERMS + '): free, no card or contract · use with at least one group · ' +
+    'two ~15-min feedback calls (late Jan, March) · quotes only with approval · nothing renews; founding price if they continue.</p>' +
+    '<p>To approve, open the hub\'s Requests tab, adjust the class code if you like, and check <b>Approve</b>. ' +
+    'The welcome email that goes out on approval is their "you\'re in" email.</p>');
+
+  mail_(r.email, 'We got your MADA Lessons pilot sign-up',
+    '<p>Hi ' + esc_(r.coachName.split(' ')[0]) + ',</p>' +
+    '<p>Thanks for signing up <b>' + esc_(r.groupName) + '</b> for the MADA Lessons free pilot (January 4 – March 31, 2027). ' +
+    'I\'ll confirm your spot and send your class link, usually within a day or two.</p>' +
+    (r.access === ACCESS.GOOGLE ? '<p>Your class sheet will be shared with this email address, so it needs to be a Google account ' +
+      '(Gmail, or a school Google account). Not sure? You can make a free Google account with this same email, no Gmail needed: ' +
+      '<a href="' + CONFIG.GOOGLE_SIGNUP_URL + '">accounts.google.com/signup</a> → "Use your existing email."</p>' :
+      '<p>You chose email reports, so you\'ll get a progress summary for your students every Monday morning.</p>') +
+    '<p>Here\'s a summary of the pilot terms you agreed to:</p>' + terms +
+    '<p>Questions? Just reply to this email.</p>' +
+    '<p>Miguel Rodriquez<br>Founder, MPR Studios</p>');
+}
+
 /** Installable onEdit trigger: checking "Approve" on the Requests tab creates the class. */
 function onHubEdit(e) {
   const r = e && e.range;
@@ -257,7 +340,7 @@ function onHubEdit(e) {
 }
 
 function approveRequest_(sh, row) {
-  const v = sh.getRange(row, 1, 1, HUB_HEADERS.Requests.length).getValues()[0];
+  const v = sh.getRange(row, 1, 1, REQ.LINK).getValues()[0]; // columns 1-14 only
   if (String(v[REQ.STATUS - 1]).indexOf('Approved') === 0) return;
   const status = msg => sh.getRange(row, REQ.STATUS).setValue(msg);
   const lock = LockService.getScriptLock();

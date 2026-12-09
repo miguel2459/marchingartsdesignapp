@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Join the MADA Lessons free pilot</title>
+<meta name="description" content="Free January 4 – March 31, 2027. Interactive field-reading lessons for your marchers, a private dashboard and weekly reports. No card, no contract.">
+<link rel="canonical" href="https://mada.mprstudios.com/pilot/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MPR Studios">
+<meta property="og:title" content="Join the MADA Lessons free pilot">
+<meta property="og:description" content="Free January 4 – March 31, 2027. Interactive field-reading lessons for your marchers, a private dashboard and weekly reports. No card, no contract.">
+<meta property="og:url" content="https://mada.mprstudios.com/pilot/">
+<meta property="og:image" content="https://mada.mprstudios.com/assets/og/field-reading-v3.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A marcher's path across the 50 from Start to End, with checkpoints on counts 4, 8 and 12. Field Reading &amp; Step Size, MADA Lessons.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Join the MADA Lessons free pilot">
+<meta name="twitter:description" content="Free January 4 – March 31, 2027. Interactive field-reading lessons for your marchers, a private dashboard and weekly reports. No card, no contract.">
+<meta name="twitter:image" content="https://mada.mprstudios.com/assets/og/field-reading-v3.png">
+<meta name="twitter:image:alt" content="A marcher's path across the 50 from Start to End, with checkpoints on counts 4, 8 and 12. Field Reading &amp; Step Size, MADA Lessons.">
+<link rel="icon" type="image/png" href="/favicon/favicon-96x96.png" sizes="96x96">
+<link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg">
+<link rel="shortcut icon" href="/favicon/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#EEF2F5; --surface:#FFFFFF; --ink:#132139; --muted:#566275; --line:#D2D9E1;
+  --turf:#2D6B40; --turf-2:#29633B; --apron:#1D3828; --signal:#F2C230;
+  --good:#1D7448; --bad:#B3372B; --good-bg:#E2F2E9; --bad-bg:#F8E5E2; --focus:#2F6FDB;
+  --start-ink:#1A73B0; --end-ink:#7A3FC4;
+  --display:'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif;
+  --body:'Atkinson Hyperlegible','Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  box-sizing:border-box;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0E1522; --surface:#162034; --ink:#E7ECF4; --muted:#9DA9BB; --line:#2B3955;
+    --good:#62CC96; --bad:#F2897C; --good-bg:#15362A; --bad-bg:#3B201C; --focus:#7FB0FF;
+    --start-ink:#6EC8FF; --end-ink:#C77DFF;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0E1522; --surface:#162034; --ink:#E7ECF4; --muted:#9DA9BB; --line:#2B3955;
+  --good:#62CC96; --bad:#F2897C; --good-bg:#15362A; --bad-bg:#3B201C; --focus:#7FB0FF;
+  --start-ink:#6EC8FF; --end-ink:#C77DFF;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.55;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+a{color:inherit}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.05;margin:0}
+h2{font-size:clamp(2.25rem,5vw,3rem);margin-bottom:20px} /* section title, same as the hub */
+h3{font-size:1.4rem;font-weight:600}
+p{margin:.6em 0}
+
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+.top{padding-top:18px}
+.brand{font-family:var(--display);font-weight:700;font-size:1.25rem;text-decoration:none;display:inline-block;padding:8px 0}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border:1.5px solid var(--ink);border-radius:8px;
+  background:transparent;color:var(--ink);font:inherit;font-weight:700;text-decoration:none;cursor:pointer;text-align:center}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.6;cursor:progress}
+
+/* hero */
+.hero{padding-top:20px;padding-bottom:40px}
+.hero h1{font-size:clamp(2.6rem,7vw,4.6rem);letter-spacing:-.005em;max-width:14ch;text-wrap:balance}
+.dates{font-family:var(--display);font-weight:700;font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.1;margin:18px 0 0}
+.lede{font-size:1.15rem;max-width:44ch;margin:8px 0 26px}
+@media (max-width:599px){.hero .btn{width:100%;min-height:48px}}
+
+/* pilot timeline: the gradient is travel from start (Jan 4) to end (Mar 31) */
+.tl{list-style:none;margin:0;padding:0;display:grid;position:relative}
+.tl li{position:relative}
+.tl .when{font-family:var(--display);font-weight:700;font-size:1.35rem;line-height:1.1;display:block}
+.tl .what{color:var(--muted);font-size:.95rem}
+.tl .mk{position:absolute;width:22px;height:22px}
+.tl .mk path{fill:none;stroke-linecap:round}
+.tl .mk .xo{stroke:#0B1526;stroke-width:4.6}
+.tl .mk .xc{stroke:var(--dc);stroke-width:2.2}
+.tl .start{--dc:#6EC8FF}.tl .end{--dc:#C77DFF}.tl .cp{--dc:var(--signal)}
+.tl::before{content:"";position:absolute;background:linear-gradient(var(--tl-dir,180deg),#6EC8FF,#C77DFF);border-radius:2px}
+/* phone: vertical */
+.tl{gap:22px;padding-left:40px}
+.tl::before{left:10px;top:11px;bottom:11px;width:3px}
+.tl .mk{left:-40px;top:0}
+@media (min-width:760px){
+  .tl{--tl-dir:90deg;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 24px;padding:40px 0 0}
+  .tl::before{left:11px;right:auto;width:calc(100% - 22px);top:10px;bottom:auto;height:3px}
+  .tl .mk{left:0;top:-40px}
+  .tl li:last-child{text-align:right}
+  .tl li:last-child .mk{left:auto;right:0}
+}
+
+/* sections */
+.sec{padding:56px 0;border-top:1px solid var(--line)}
+.terms{display:grid;gap:16px}
+@media (min-width:760px){.terms{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}}
+.term{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 20px 14px}
+.term h3{margin-bottom:6px}
+.term .sub{color:var(--muted);margin:0 0 6px;font-size:.95rem}
+.term ul{margin:0;padding-left:1.2em}
+.term li{margin:.4em 0}
+.term .note{border-left:3px solid var(--signal);padding-left:12px;margin:14px 0 6px;color:var(--muted);font-size:.95rem}
+.fine{color:var(--muted);font-size:.9rem;max-width:66ch;margin:20px 0 0}
+
+/* sign-up */
+.join{display:grid;gap:8px 56px;align-items:start}
+@media (min-width:900px){.join{grid-template-columns:minmax(0,4fr) minmax(0,7fr)}}
+.join-intro p{max-width:40ch}
+.join-intro .muted{color:var(--muted);font-size:.95rem}
+
+.report{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:640px;margin:0}
+.fld{display:flex;flex-direction:column;gap:4px;margin:0 0 16px}
+.fld>label,.fld>legend{font-weight:700;font-size:.95rem;padding:0}
+.fld input[type=text],.fld input[type=email],.fld input[type=number],.fld select,.fld textarea{
+  width:100%;min-height:44px;border:1.5px solid var(--line);background:var(--paper);border-radius:6px;padding:10px 12px;font-size:1rem}
+.fld textarea{min-height:96px;resize:vertical}
+.fld [aria-invalid="true"]{border-color:var(--bad)}
+.hint{color:var(--muted);font-size:.88rem;margin:0}
+.hint a{color:var(--focus)}
+.req{color:var(--muted);font-weight:400}
+.tag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--signal);color:#132139;font-size:.75rem;font-weight:700;vertical-align:1px}
+.tag[hidden]{display:none}
+.err{color:var(--bad);font-size:.88rem;margin:0}
+.err:empty{display:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media (max-width:560px){.two{grid-template-columns:1fr}}
+fieldset.fld{border:0;margin:0 0 16px;padding:0;min-width:0}
+.choice{display:grid;grid-template-columns:22px 1fr;gap:2px 10px;align-items:start;border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:8px;cursor:pointer}
+.choice:has(input:checked){border-color:var(--ink)}
+.choice input{margin:4px 0 0;width:18px;height:18px;accent-color:var(--turf)}
+.choice .hint{grid-column:2}
+.agree{border-top:1px solid var(--line);padding-top:16px}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:700;cursor:pointer;min-height:44px}
+.check input{margin:4px 0 0;width:20px;height:20px;flex:none;accent-color:var(--turf)}
+.hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+.btn-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
+@media (max-width:599px){.btn-row .btn{width:100%;min-height:48px}}
+.fb{border-left:4px solid var(--bad);background:var(--bad-bg);padding:10px 14px;border-radius:0 8px 8px 0;margin:0 0 14px}
+.fb[hidden]{display:none}
+.thanks{border-left:4px solid var(--good)}
+.thanks h3{color:var(--good);font-size:1.6rem;font-weight:700}
+.thanks .muted{color:var(--muted)}
+
+.foot{border-top:1px solid var(--line);padding:22px 0 36px;font-size:.95rem;color:var(--muted)}
+.foot .wrap{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center}
+.foot a{display:inline-block;padding:10px 0;color:var(--ink)}
+.foot .try{margin-left:auto;font-weight:700}
+@media (max-width:599px){.foot .wrap{flex-direction:column;align-items:flex-start}.foot .try{margin-left:0}}
+</style>
+</head>
+<body>
+<header class="wrap top"><a class="brand" href="/">MADA Lessons</a></header>
+
+<main>
+<section class="wrap hero" aria-labelledby="h1">
+  <h1 id="h1">Join the MADA Lessons free pilot</h1>
+  <p class="dates">January 4 – March 31, 2027</p>
+  <p class="lede">Free for the whole pilot. No card, no contract. Your marchers learn to read the field, find their step sizes and hit every checkpoint.</p>
+  <a class="btn primary" href="#signup">Sign up for the pilot</a>
+</section>
+
+<section class="wrap" aria-label="Pilot timeline" style="padding-bottom:56px">
+  <ol class="tl">
+    <li class="start"><svg class="mk" viewBox="0 0 22 22" aria-hidden="true"><path class="xo" d="M5,5L17,17M5,17L17,5"/><path class="xc" d="M5,5L17,17M5,17L17,5"/></svg>
+      <span class="when">January 4</span><span class="what">Pilot starts</span></li>
+    <li class="cp"><svg class="mk" viewBox="0 0 22 22" aria-hidden="true"><path class="xo" d="M5,5L17,17M5,17L17,5"/><path class="xc" d="M5,5L17,17M5,17L17,5"/></svg>
+      <span class="when">Late January</span><span class="what">Feedback call 1 (about 15 min)</span></li>
+    <li class="cp"><svg class="mk" viewBox="0 0 22 22" aria-hidden="true"><path class="xo" d="M5,5L17,17M5,17L17,5"/><path class="xc" d="M5,5L17,17M5,17L17,5"/></svg>
+      <span class="when">March</span><span class="what">Feedback call 2 (about 15 min)</span></li>
+    <li class="end"><svg class="mk" viewBox="0 0 22 22" aria-hidden="true"><path class="xo" d="M5,5L17,17M5,17L17,5"/><path class="xc" d="M5,5L17,17M5,17L17,5"/></svg>
+      <span class="when">March 31</span><span class="what">Pilot ends. Nothing renews.</span></li>
+  </ol>
+</section>
+
+<section class="sec" id="terms" aria-labelledby="terms-h">
+  <div class="wrap">
+    <h2 id="terms-h">Pilot terms</h2>
+    <div class="terms">
+      <div class="term">
+        <h3>What you get</h3>
+        <ul>
+          <li>Every active lesson level, plus any new lessons released during the pilot.</li>
+          <li>Your own class and roster.</li>
+          <li>A join link for each student. No student accounts or emails.</li>
+          <li>A private dashboard and weekly email reports.</li>
+          <li>Direct support from Miguel, with a reply within two school days.</li>
+          <li>Early input on what gets built next.</li>
+        </ul>
+      </div>
+      <div class="term">
+        <h3>What we ask</h3>
+        <p class="sub">About 30 minutes in total.</p>
+        <ul>
+          <li>Use it with at least one group.</li>
+          <li>Two feedback calls of about 15 minutes each, in late January and in March.</li>
+          <li>Permission to quote you. We'll show you the exact quote and get your OK first.</li>
+        </ul>
+      </div>
+      <div class="term">
+        <h3>Student privacy</h3>
+        <ul>
+          <li>Students are listed by first name and last initial only.</li>
+          <li>No student emails, accounts, photos or birthdates.</li>
+          <li>Results are used only to show you progress and to improve the lessons.</li>
+          <li>Results are never sold.</li>
+          <li>Only you see your class.</li>
+          <li>After the pilot, we delete your class data if you ask.</li>
+        </ul>
+        <p class="note">Please follow your school's policy for online learning tools. We're happy to answer questions from your administration or parents.</p>
+      </div>
+      <div class="term">
+        <h3>After the pilot</h3>
+        <ul>
+          <li>Nothing renews and nothing is charged.</li>
+          <li>If you continue, you get a founding price, locked in for the first year.</li>
+          <li>If you don't continue, your class closes and you can download your results first.</li>
+          <li>Either side can end the pilot early with an email, no reason needed.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="fine">This is a good-faith pilot, not a legal contract. MADA Lessons is provided as is during the pilot.</p>
+  </div>
+</section>
+
+<section class="sec" id="signup" aria-labelledby="signup-h">
+  <div class="wrap join">
+    <div class="join-intro">
+      <h2 id="signup-h">Sign up for the pilot</h2>
+      <p>Tell us about your group. I'll confirm your spot and send your class link, usually within a day or two.</p>
+      <p class="muted">Questions first? Email <a href="mailto:contact@mprstudios.com">contact@mprstudios.com</a>.</p>
+    </div>
+
+    <form class="report" id="form" novalidate>
+      <div class="fb" id="formErr" role="alert" hidden></div>
+
+      <div class="two">
+        <div class="fld">
+          <label for="coachName">Your name</label>
+          <input type="text" id="coachName" name="coachName" autocomplete="name" maxlength="100" required>
+          <p class="err" id="coachName-err"></p>
+        </div>
+        <div class="fld">
+          <label for="title">Title / role</label>
+          <input type="text" id="title" name="title" autocomplete="organization-title" maxlength="80" placeholder="Director of bands" required>
+          <p class="err" id="title-err"></p>
+        </div>
+      </div>
+      <div class="fld">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" autocomplete="email" inputmode="email" maxlength="200" required>
+        <p class="err" id="email-err"></p>
+      </div>
+      <div class="fld">
+        <label for="groupName">School or group name</label>
+        <input type="text" id="groupName" name="groupName" autocomplete="organization" maxlength="120" placeholder="Golden Valley High School" required>
+        <p class="err" id="groupName-err"></p>
+      </div>
+      <div class="fld">
+        <label for="section">Section</label>
+        <select id="section" name="section" required>
+          <option value="">Choose one…</option>
+          <option value="Visual">Visual</option>
+          <option value="Brass">Brass</option>
+          <option value="Percussion">Percussion</option>
+          <option value="Guard">Guard</option>
+          <option value="Full band">Full band</option>
+        </select>
+        <p class="err" id="section-err"></p>
+      </div>
+      <div class="two">
+        <div class="fld">
+          <label for="location">City / state</label>
+          <input type="text" id="location" name="location" autocomplete="address-level2" maxlength="100" required>
+          <p class="err" id="location-err"></p>
+        </div>
+        <div class="fld">
+          <label for="estStudents">About how many students?</label>
+          <input type="number" id="estStudents" name="estStudents" min="1" max="1000" step="1" inputmode="numeric" required>
+          <p class="err" id="estStudents-err"></p>
+        </div>
+      </div>
+
+      <fieldset class="fld" id="access">
+        <legend>How do you want to see results?</legend>
+        <label class="choice">
+          <input type="radio" name="access" value="google" required>
+          <span>A Google Sheet shared with my email (needs a Google account for this email)</span>
+          <span class="hint">School Google account or Gmail works. Don't have one? You can make a free Google account using this same email, no Gmail needed: <a href="https://accounts.google.com/signup" target="_blank" rel="noopener">accounts.google.com/signup</a></span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="access" value="email">
+          <span>Weekly email reports (no Google account needed)</span>
+          <span class="hint">Every Monday you'll get a progress summary. With this option, list your students below and we'll set them up for you.</span>
+        </label>
+        <p class="err" id="access-err"></p>
+      </fieldset>
+
+      <div class="fld">
+        <label for="students">Student names <span class="req">(optional)</span><span class="tag" id="recTag" hidden>recommended</span></label>
+        <textarea id="students" name="students" maxlength="10000" aria-describedby="students-hint"></textarea>
+        <p class="hint" id="students-hint">One per line. First name + last initial is plenty. Please don't include emails or student ID numbers.</p>
+      </div>
+      <div class="fld">
+        <label for="notes">Anything else? <span class="req">(optional)</span></label>
+        <textarea id="notes" name="notes" maxlength="2000"></textarea>
+      </div>
+
+      <div class="hp" aria-hidden="true">
+        <label for="website">Website</label>
+        <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+      </div>
+
+      <div class="fld agree">
+        <label class="check"><input type="checkbox" id="agreed" required> I've read the pilot terms above and I'm in.</label>
+        <p class="err" id="agreed-err"></p>
+      </div>
+
+      <div class="btn-row"><button class="btn primary" type="submit" id="submitBtn">Send my pilot sign-up</button></div>
+    </form>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>MPR Studios</span>
+    <a href="mailto:contact@mprstudios.com">contact@mprstudios.com</a>
+    <a class="try" href="/lessons/field-reading/">Try the lesson</a>
+  </div>
+</footer>
+
+<script>
+const SIGNUP_URL = 'https://script.google.com/macros/s/AKfycbz615SkdpqE7nBRc185t21znFZLjKnR7_vadW_L_WEXDEohgY9ZHUJEyO7nbOvOt4swzQ/exec';
+const BTN_LABEL = 'Send my pilot sign-up';
+
+const $ = id => document.getElementById(id);
+const form = $('form'), btn = $('submitBtn'), formErr = $('formErr');
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MSG_INVALID = 'Please check your name, title, email, and group name.';
+const MSG_LATER = "Couldn't send right now. Please try again in a few minutes.";
+const FIELDS = ['coachName','title','email','groupName','section','location','estStudents','access','agreed'];
+
+const val = id => $(id).value.trim();
+const access = () => (form.querySelector('input[name=access]:checked') || {}).value || '';
+
+function setErr(id, msg){
+  const el = $(id + '-err');
+  if (el) el.textContent = msg || '';
+  const input = id === 'access' ? null : $(id);
+  if (input) {
+    if (msg) { input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-errormessage', id + '-err'); }
+    else input.removeAttribute('aria-invalid');
+  }
+}
+
+function validate(){
+  const errs = {};
+  if (!val('coachName')) errs.coachName = 'Please enter your name.';
+  if (!val('title')) errs.title = 'Please enter your title or role.';
+  if (!val('email')) errs.email = 'Please enter your email.';
+  else if (!EMAIL_RE.test(val('email'))) errs.email = 'That email doesn\'t look right.';
+  if (!val('groupName')) errs.groupName = 'Please enter your school or group name.';
+  if (!val('section')) errs.section = 'Please choose a section.';
+  if (!val('location')) errs.location = 'Please enter your city and state.';
+  const n = val('estStudents');
+  if (!n) errs.estStudents = 'Please enter about how many students.';
+  else if (!(/^\d+$/.test(n) && +n >= 1 && +n <= 1000)) errs.estStudents = 'Enter a number from 1 to 1000.';
+  if (!access()) errs.access = 'Please choose how you want to see results.';
+  if (!$('agreed').checked) errs.agreed = 'Please read the pilot terms and check the box to join.';
+  FIELDS.forEach(k => setErr(k, errs[k]));
+  const first = FIELDS.find(k => errs[k]);
+  if (first) {
+    const target = first === 'access' ? form.querySelector('input[name=access]') : $(first);
+    target.focus();
+  }
+  return !first;
+}
+
+function showFormErr(msg){
+  formErr.textContent = msg;
+  formErr.hidden = !msg;
+  if (msg) formErr.scrollIntoView({block:'nearest', behavior:'smooth'});
+}
+
+// clear a field's error as soon as it's fixed
+form.addEventListener('input', e => {
+  const id = e.target.name === 'access' ? 'access' : e.target.id;
+  if ($(id + '-err') && $(id + '-err').textContent) setErr(id, '');
+});
+form.addEventListener('change', e => {
+  $('recTag').hidden = access() !== 'email';
+  if (e.target.id === 'agreed' && e.target.checked) setErr('agreed', '');
+});
+
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  showFormErr('');
+  if (!validate()) return;
+
+  const payload = {
+    type: 'signup', pilot: true, agreed: true,
+    coachName: val('coachName'), title: val('title'), email: val('email'), groupName: val('groupName'),
+    section: val('section'), location: val('location'), estStudents: val('estStudents'),
+    access: access(), students: $('students').value.trim(), notes: val('notes'),
+    website: $('website').value,
+  };
+
+  btn.disabled = true;
+  btn.textContent = 'Sending…';
+  try {
+    const res = await fetch(SIGNUP_URL, {
+      method: 'POST',
+      headers: {'Content-Type': 'text/plain;charset=utf-8'},
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (data && data.ok) return showThanks();
+    showFormErr(data && data.error === 'invalid' ? MSG_INVALID : MSG_LATER);
+  } catch (err) {
+    showFormErr(MSG_LATER);
+  }
+  btn.disabled = false;
+  btn.textContent = BTN_LABEL;
+});
+
+function showThanks(){
+  const card = document.createElement('section');
+  card.className = 'report thanks';
+  card.setAttribute('role', 'status');
+  card.tabIndex = -1;
+  card.innerHTML = '<h3>We got your pilot sign-up.</h3>' +
+    '<p>I\'ll confirm your spot and send your class link, usually within a day or two.</p>' +
+    '<p class="muted">Don\'t see an email from us? Check your spam or junk folder.</p>';
+  form.replaceWith(card);
+  card.focus();
+}
+</script>
+</body>
+</html>
