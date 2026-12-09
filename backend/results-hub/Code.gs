@@ -244,7 +244,8 @@ function signup_(b) {
     coachName: s(b.coachName, 80), email: s(b.email, 120).toLowerCase(), groupName: s(b.groupName, 100),
     section: SECTIONS[b.section] ? b.section : 'Other', location: s(b.location, 100),
     estStudents: Math.max(0, Math.min(1000, parseInt(b.estStudents, 10) || 0)),
-    access: b.access === 'email' ? ACCESS.EMAIL : ACCESS.GOOGLE,
+    // pilot sign-ups send no access choice -> email reports (dashboard + Monday email, no Google account needed)
+    access: b.access === 'email' || (b.pilot === true && !b.access) ? ACCESS.EMAIL : ACCESS.GOOGLE,
     students: String(b.students || '').split(/\r?\n/).map(x => s(x, 60)).filter(Boolean).slice(0, 300),
     notes: s(b.notes, 1000),
     title: s(b.title, 80), pilot: b.pilot === true, agreed: b.agreed === true,
@@ -321,10 +322,7 @@ function pilotSignupEmails_(r, code) {
     '<p>Hi ' + esc_(r.coachName.split(' ')[0]) + ',</p>' +
     '<p>Thanks for signing up <b>' + esc_(r.groupName) + '</b> for the MADA Lessons free pilot (January 4 – March 31, 2027). ' +
     'I\'ll confirm your spot and send your class link, usually within a day or two.</p>' +
-    (r.access === ACCESS.GOOGLE ? '<p>Your class sheet will be shared with this email address, so it needs to be a Google account ' +
-      '(Gmail, or a school Google account). Not sure? You can make a free Google account with this same email, no Gmail needed: ' +
-      '<a href="' + CONFIG.GOOGLE_SIGNUP_URL + '">accounts.google.com/signup</a> → "Use your existing email."</p>' :
-      '<p>You chose email reports, so you\'ll get a progress summary for your students every Monday morning.</p>') +
+    '<p>Once you\'re approved, reply with your students\' first names and last initials and I\'ll set up your roster.</p>' +
     '<p>Here\'s a summary of the pilot terms you agreed to:</p>' + terms +
     '<p>Questions? Just reply to this email.</p>' +
     '<p>Miguel Rodriquez<br>Founder, MPR Studios</p>');

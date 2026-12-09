@@ -126,20 +126,11 @@ p{margin:.6em 0}
   width:100%;min-height:44px;border:1.5px solid var(--line);background:var(--paper);border-radius:6px;padding:10px 12px;font-size:1rem}
 .fld textarea{min-height:96px;resize:vertical}
 .fld [aria-invalid="true"]{border-color:var(--bad)}
-.hint{color:var(--muted);font-size:.88rem;margin:0}
-.hint a{color:var(--focus)}
 .req{color:var(--muted);font-weight:400}
-.tag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--signal);color:#132139;font-size:.75rem;font-weight:700;vertical-align:1px}
-.tag[hidden]{display:none}
 .err{color:var(--bad);font-size:.88rem;margin:0}
 .err:empty{display:none}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 @media (max-width:560px){.two{grid-template-columns:1fr}}
-fieldset.fld{border:0;margin:0 0 16px;padding:0;min-width:0}
-.choice{display:grid;grid-template-columns:22px 1fr;gap:2px 10px;align-items:start;border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:8px;cursor:pointer}
-.choice:has(input:checked){border-color:var(--ink)}
-.choice input{margin:4px 0 0;width:18px;height:18px;accent-color:var(--turf)}
-.choice .hint{grid-column:2}
 .agree{border-top:1px solid var(--line);padding-top:16px}
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:700;cursor:pointer;min-height:44px}
 .check input{margin:4px 0 0;width:20px;height:20px;flex:none;accent-color:var(--turf)}
@@ -291,26 +282,6 @@ fieldset.fld{border:0;margin:0 0 16px;padding:0;min-width:0}
         </div>
       </div>
 
-      <fieldset class="fld" id="access">
-        <legend>How do you want to see results?</legend>
-        <label class="choice">
-          <input type="radio" name="access" value="google" required>
-          <span>A Google Sheet shared with my email (needs a Google account for this email)</span>
-          <span class="hint">School Google account or Gmail works. Don't have one? You can make a free Google account using this same email, no Gmail needed: <a href="https://accounts.google.com/signup" target="_blank" rel="noopener">accounts.google.com/signup</a></span>
-        </label>
-        <label class="choice">
-          <input type="radio" name="access" value="email">
-          <span>Weekly email reports (no Google account needed)</span>
-          <span class="hint">Every Monday you'll get a progress summary. With this option, list your students below and we'll set them up for you.</span>
-        </label>
-        <p class="err" id="access-err"></p>
-      </fieldset>
-
-      <div class="fld">
-        <label for="students">Student names <span class="req">(optional)</span><span class="tag" id="recTag" hidden>recommended</span></label>
-        <textarea id="students" name="students" maxlength="10000" aria-describedby="students-hint"></textarea>
-        <p class="hint" id="students-hint">One per line. First name + last initial is plenty. Please don't include emails or student ID numbers.</p>
-      </div>
       <div class="fld">
         <label for="notes">Anything else? <span class="req">(optional)</span></label>
         <textarea id="notes" name="notes" maxlength="2000"></textarea>
@@ -336,7 +307,7 @@ fieldset.fld{border:0;margin:0 0 16px;padding:0;min-width:0}
   <div class="wrap">
     <span>MPR Studios</span>
     <a href="mailto:contact@mprstudios.com">contact@mprstudios.com</a>
-    <a class="try" href="/lessons/field-reading/">Try the lesson</a>
+    <a class="try" href="/try/">Try Demo</a>
   </div>
 </footer>
 
@@ -349,15 +320,14 @@ const form = $('form'), btn = $('submitBtn'), formErr = $('formErr');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MSG_INVALID = 'Please check your name, title, email, and group name.';
 const MSG_LATER = "Couldn't send right now. Please try again in a few minutes.";
-const FIELDS = ['coachName','title','email','groupName','section','location','estStudents','access','agreed'];
+const FIELDS = ['coachName','title','email','groupName','section','location','estStudents','agreed'];
 
 const val = id => $(id).value.trim();
-const access = () => (form.querySelector('input[name=access]:checked') || {}).value || '';
 
 function setErr(id, msg){
   const el = $(id + '-err');
   if (el) el.textContent = msg || '';
-  const input = id === 'access' ? null : $(id);
+  const input = $(id);
   if (input) {
     if (msg) { input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-errormessage', id + '-err'); }
     else input.removeAttribute('aria-invalid');
@@ -376,13 +346,11 @@ function validate(){
   const n = val('estStudents');
   if (!n) errs.estStudents = 'Please enter about how many students.';
   else if (!(/^\d+$/.test(n) && +n >= 1 && +n <= 1000)) errs.estStudents = 'Enter a number from 1 to 1000.';
-  if (!access()) errs.access = 'Please choose how you want to see results.';
   if (!$('agreed').checked) errs.agreed = 'Please read the pilot terms and check the box to join.';
   FIELDS.forEach(k => setErr(k, errs[k]));
   const first = FIELDS.find(k => errs[k]);
   if (first) {
-    const target = first === 'access' ? form.querySelector('input[name=access]') : $(first);
-    target.focus();
+    $(first).focus();
   }
   return !first;
 }
@@ -395,11 +363,10 @@ function showFormErr(msg){
 
 // clear a field's error as soon as it's fixed
 form.addEventListener('input', e => {
-  const id = e.target.name === 'access' ? 'access' : e.target.id;
+  const id = e.target.id;
   if ($(id + '-err') && $(id + '-err').textContent) setErr(id, '');
 });
 form.addEventListener('change', e => {
-  $('recTag').hidden = access() !== 'email';
   if (e.target.id === 'agreed' && e.target.checked) setErr('agreed', '');
 });
 
@@ -412,7 +379,7 @@ form.addEventListener('submit', async e => {
     type: 'signup', pilot: true, agreed: true,
     coachName: val('coachName'), title: val('title'), email: val('email'), groupName: val('groupName'),
     section: val('section'), location: val('location'), estStudents: val('estStudents'),
-    access: access(), students: $('students').value.trim(), notes: val('notes'),
+    notes: val('notes'),
     website: $('website').value,
   };
 

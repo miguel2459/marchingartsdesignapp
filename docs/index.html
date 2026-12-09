@@ -178,8 +178,6 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
   .lp-n{grid-row:auto;margin-bottom:18px}
   .path h3{padding-top:0}
 }
-.more{margin:28px 0 0}
-.more a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
 
 .dir{display:grid;gap:8px 56px}
 .dir ul{margin:0;padding-left:1.2em;max-width:52ch}
@@ -242,7 +240,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
     <h1 id="h1">Read the field. Hit every checkpoint.</h1>
     <p class="lede">Short, interactive lessons that teach marchers to find their spot, work out their step size and know where their dot is on every count.</p>
     <div class="btn-row">
-      <a class="btn primary" href="/lessons/field-reading/">Try Level 1 (5 min)</a>
+      <a class="btn primary" href="/try/">Try Demo</a>
       <a class="btn" href="/directors/">For directors</a>
     </div>
   </div>
@@ -294,7 +292,6 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
       <li><span class="lp-n" aria-hidden="true">3</span><h3><span class="sr-only">Level 3: </span>Diagonal step size</h3><p>Find A and B, solve for C, then find your step size.</p></li>
       <li><span class="lp-n" aria-hidden="true">4</span><h3><span class="sr-only">Level 4: </span>Checkpoints</h3><p>Where should you be on count X?</p></li>
     </ol>
-    <p class="more"><a href="/lessons/">See all lessons</a></p>
   </div>
 </section>
 
@@ -353,7 +350,8 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
         <li>Shows are saved to your account in the cloud.</li>
       </ul>
       <a class="btn" href="/app/">Open MADA (beta)</a>
-      <p class="app-note">Built mobile-first, with desktop support. First load is large.</p>
+      <p class="app-note">Built mobile-first, with desktop support. Demo build size: about 75&nbsp;MB.</p>
+      <!-- Build size = total of docs/app/Build (76.8 MB on the Nov 9 build). Update this when the build changes. -->
     </div>
   </div>
 </section>
@@ -458,7 +456,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
     if(choice===null){fb.innerHTML='';return;}
     var ok=choice===CORRECT;
     fb.innerHTML='<div class="fb '+(ok?'ok':'no')+'"><p class="fb-h">'+(ok?'Nailed it.':'Not quite. Let\'s walk it.')+'</p><p>'+EXPLAIN+'</p></div>'+
-      '<div class="fb-acts"><button type="button" class="btn" id="ph-again">Try again</button><a href="/lessons/field-reading/">Do the full lesson</a></div>';
+      '<div class="fb-acts"><button type="button" class="btn" id="ph-again">Try again</button><a href="/try/">Try Demo</a></div>';
   }
   opts.addEventListener('click',function(e){var b=e.target.closest('button[data-i]');if(!b||b.disabled)return;
     render(+b.dataset.i);document.getElementById('ph-again').focus({preventScroll:true});});
