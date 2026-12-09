@@ -68,6 +68,8 @@ img,svg{max-width:100%}
 .trk-n{font-family:var(--display);font-weight:700;font-size:1.05rem;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);line-height:1}
 .trk-t{font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .trk.passed .trk-n{background:var(--turf);border-color:var(--turf);color:#fff}
+.trk.missed .trk-n{border-color:var(--bad);color:var(--bad);background:var(--bad-bg)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .trk.cur{border-bottom-color:var(--signal)}
 .trk.cur .trk-t{color:var(--ink)}
 @media (max-width:600px){.trk-t{display:none}}
@@ -344,7 +346,7 @@ function fieldSVG(spec){
   const tris=triSpecs.map((t,i)=>triSVG(t,id+'t'+i));tris.forEach(t=>s+=t.under);
   (spec.paths||[]).forEach((pa,i)=>{s+=gradPath(pa.pts,id+'p'+i,pa.cls);});
   placeLabels(spec.pts||[],{x0:vbX,x1:vbX+vbW,y0:0,y1:top},spec.place,
-    spec.place?[{x0:v.x0,x1:v.x0+8,y0:h+0.5,y1:h+2.6},...(spec.marcher?[{x0:spec.marcher.x-0.9,x1:spec.marcher.x+0.9,y0:spec.marcher.y-0.9,y1:spec.marcher.y+0.9}]:[])]:null); // avoid Front hash label + marcher
+    [{x0:vbX,x1:vbX+vbW,y0:h-0.55,y1:h+0.55},{x0:vbX,x1:vbX+vbW,y0:0,y1:0.75},...(spec.place?[{x0:v.x0,x1:v.x0+8,y0:h+0.5,y1:h+2.6},...(spec.marcher?[{x0:spec.marcher.x-0.9,x1:spec.marcher.x+0.9,y0:spec.marcher.y-0.9,y1:spec.marcher.y+0.9}]:[])]:[])]); // avoid hash + sideline ticks, Front hash label, marcher
   (spec.pts||[]).forEach(p=>{s+=xDot(p);});
   if(spec.marcher)s+=`<g class="marcher" id="${id}m" data-y="${-spec.marcher.y}" transform="translate(${spec.marcher.x},${-spec.marcher.y})"><circle class="mo" r=".75"/><circle class="mr" r=".75"/><circle class="mc" r=".17"/></g>`;
   tris.forEach(t=>s+=t.over);
@@ -1026,10 +1028,13 @@ const fbHeader=(n,ok)=>n<2?(ok?'Correct.':'Not quite.'):(ok?pick(FB_RIGHT):pick(
 
 let view='start', run=null; // run: {i, q, answered, choice, score, fbh}
 function newQ(){const d=DEMO[run.i];run.q=d.gen();run.answered=false;run.choice=null;run.fbh='';}
-function start(){run={i:0,score:0};newQ();view='q';}
+function start(){run={i:0,score:0,res:[]};newQ();view='q';}
 
+// Green only for a right answer; a miss gets its own outlined style.
 function trackHTML(){const cur=view==='q'?run.i:view==='end'?4:-1;
-  return DEMO.map((d,i)=>`<li class="trk${run&&i<cur?' passed':''}${i===cur?' cur':''}"${i===cur?' aria-current="step"':''}><span class="trk-n">${d.n}</span><span class="trk-t">${d.title}</span></li>`).join('')+
+  const st=i=>!run||run.res[i]===undefined?'':run.res[i]?' passed':' missed';
+  const sr=i=>!run||run.res[i]===undefined?'':`<span class="vh">${run.res[i]?', correct':', missed'}</span>`;
+  return DEMO.map((d,i)=>`<li class="trk${st(i)}${i===cur?' cur':''}"${i===cur?' aria-current="step"':''}><span class="trk-n">${d.n}</span><span class="trk-t">${d.title}</span>${sr(i)}</li>`).join('')+
     `<li class="trk${view==='end'?' cur':''}"${view==='end'?' aria-current="step"':''}><span class="trk-n">✓</span><span class="trk-t">Score</span></li>`;}
 
 function heroFig(){const h=H();const a={x:37,y:h},b={x:58,y:h};
@@ -1075,7 +1080,7 @@ function go(v){view=v;render();window.scrollTo(0,0);}
 
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
   if(a==='start'||a==='again'){start();render();window.scrollTo(0,0);return;}
-  if(a==='answer'&&run&&!run.answered){run.answered=true;run.choice=+el.dataset.i;const ok=run.choice===run.q.correct;if(ok)run.score++;
+  if(a==='answer'&&run&&!run.answered){run.answered=true;run.choice=+el.dataset.i;const ok=run.choice===run.q.correct;if(ok)run.score++;run.res[run.i]=ok;
     run.fbh=fbHeader(DEMO[run.i].n,ok);render();const nb=document.getElementById('nextBtn');if(nb)nb.focus({preventScroll:true});return;}
   if(a==='next'&&run&&run.answered){if(run.i===3){best=Math.max(best||0,run.score);save();return go('end');}
     run.i++;newQ();render();window.scrollTo(0,0);return;}
