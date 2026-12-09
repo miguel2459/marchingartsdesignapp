@@ -58,7 +58,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);f
 img,svg{max-width:100%}
 a{color:inherit}
 h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.05;margin:0}
-h2{font-size:1.9rem;margin-bottom:20px}
+h2{font-size:clamp(2.25rem,5vw,3rem);margin-bottom:20px} /* section title, same as the hub */
 h3{font-size:1.4rem;font-weight:600}
 p{margin:.6em 0}
 
@@ -70,7 +70,6 @@ p{margin:.6em 0}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border:1.5px solid var(--ink);border-radius:8px;
   background:transparent;color:var(--ink);font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
 .btn.primary{background:var(--ink);color:var(--paper)}
-.btn.small{min-height:44px;padding:8px 14px;font-size:.95rem;border-color:var(--line)}
 
 /* hero */
 .hero{display:grid;gap:24px;padding-top:20px;padding-bottom:56px;align-items:center}
@@ -79,8 +78,7 @@ p{margin:.6em 0}
 .hero-fig{margin:0}
 .fieldbox{position:relative}
 svg.field{display:block;width:100%;height:auto;border-radius:6px}
-.fig-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px}
-.fig-foot p{margin:0;font-size:.95rem;color:var(--muted)}
+.fig-foot{margin:8px 0 0;font-size:.95rem;color:var(--muted)}
 @media (max-width:599px){
   .hero .btn.primary{width:100%;min-height:48px}
   .hero-fig{margin:0 -16px}
@@ -114,14 +112,9 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .field .marcher .mo{fill:none;stroke:#0B1526;stroke-width:.4}
 .field .marcher .mr{fill:none;stroke:var(--signal);stroke-width:.2}
 .field .marcher .mc{fill:var(--signal);stroke:#0B1526;stroke-width:.08}
-.field .answer{transition:opacity .4s ease}
-.field .answer.off{opacity:0}
 .field .ans-h{fill:var(--signal);font-family:var(--display);font-weight:700;font-size:2.6px;paint-order:stroke;stroke:#132139;stroke-width:.45}
 .field .ans{fill:#fff;font-family:var(--display);font-weight:700;font-size:2.1px;paint-order:stroke;stroke:#132139;stroke-width:.4}
 .field .leader{stroke:var(--signal);stroke-width:.15}
-.field .ring{fill:none;stroke:var(--signal);stroke-width:.25;opacity:0;transform-box:fill-box;transform-origin:center}
-.field .ring.go{animation:ring .9s ease-out 1}
-@keyframes ring{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(4)}}
 
 /* sections */
 .sec{padding:56px 0;border-top:1px solid var(--line)}
@@ -173,10 +166,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
   </div>
   <figure class="hero-fig">
     <div class="fieldbox" id="fieldbox"></div>
-    <div class="fig-foot">
-      <p>16 counts from Start to End, with checkpoints on 4, 8 and 12.</p>
-      <button class="btn small" id="replay" type="button" hidden>Replay</button>
-    </div>
+    <p class="fig-foot">16 counts from Start to End, with checkpoints on 4, 8 and 12.</p>
   </figure>
 </section>
 
@@ -251,7 +241,6 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
   var CPS=[4,8,12];
   var X0=56, X1=104, Y1=46, PADX=4.5, PADY=1.5, BAND=5; // PADX: room for the S1 35 / S2 35 numbers
   var vbX=X0-PADX, vbW=(X1-X0)+2*PADX, top=Y1+PADY, vbY=-top;
-  var reduced=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   function xDot(p,cls,label,lx,ly,anchor){
     var d=0.6/Math.SQRT2,x=p.x,y=-p.y;
@@ -283,45 +272,19 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
   s+='<text class="ref-label" x="'+(X0+0.7)+'" y="'+(-H-1)+'">Front hash</text>'; // sits between the S1 35 and S1 40
   // path: gradient laid along the real direction of travel
   s+='<linearGradient id="dl-g" gradientUnits="userSpaceOnUse" x1="'+A.x+'" y1="'+(-A.y)+'" x2="'+B.x+'" y2="'+(-B.y)+'"><stop offset="0" stop-color="#6EC8FF"/><stop offset="1" stop-color="#C77DFF"/></linearGradient>';
-  s+='<polyline id="dl-path" class="path" pathLength="1" points="'+A.x+','+(-A.y)+' '+B.x+','+(-B.y)+'" style="stroke:url(#dl-g)"/>';
+  s+='<polyline class="path" points="'+A.x+','+(-A.y)+' '+B.x+','+(-B.y)+'" style="stroke:url(#dl-g)"/>';
   // answer callout, front right (between the sideline and the front hash)
-  s+='<g class="answer" id="dl-ans"><line class="leader" x1="'+c12.x+'" y1="'+(-c12.y+1.1)+'" x2="'+c12.x+'" y2="-29.4"/>'+
+  s+='<g class="answer"><line class="leader" x1="'+c12.x+'" y1="'+(-c12.y+1.1)+'" x2="'+c12.x+'" y2="-29.4"/>'+
      '<text class="ans-h" x="'+c12.x+'" y="-26.6" text-anchor="middle">Count 12</text>'+
      '<text class="ans" x="'+c12.x+'" y="-23.9" text-anchor="middle">4 steps off the 50 toward Side 2</text>'+
      '<text class="ans" x="'+c12.x+'" y="-21.4" text-anchor="middle">6 steps behind the front hash</text></g>';
   s+=xDot(A,'start','Start',-1.3,1.2,'end');
   s+=xDot(B,'end','End',1.3,1.2,'start');
   CPS.forEach(function(c){s+=xDot(pos(c),'cp',String(c),-0.9,0.9,'end');});
-  s+='<circle class="ring" id="dl-ring" cx="'+c12.x+'" cy="'+(-c12.y)+'" r=".75"/>';
-  s+='<g class="marcher" id="dl-m" transform="translate('+c12.x+','+(-c12.y)+')"><circle class="mo" r=".75"/><circle class="mr" r=".75"/><circle class="mc" r=".17"/></g>';
+  s+='<g class="marcher" transform="translate('+c12.x+','+(-c12.y)+')"><circle class="mo" r=".75"/><circle class="mr" r=".75"/><circle class="mc" r=".17"/></g>';
   s+='</svg>';
 
-  var box=document.getElementById('fieldbox');
-  box.innerHTML=s;
-  if(reduced)return; // static final state: marcher on count 12, answer showing
-
-  var path=document.getElementById('dl-path'), m=document.getElementById('dl-m'),
-      ans=document.getElementById('dl-ans'), ring=document.getElementById('dl-ring'),
-      replay=document.getElementById('replay');
-  var DRAW=900, BEAT=500, raf=0;
-  function place(c){var p=pos(c);m.setAttribute('transform','translate('+p.x+','+(-p.y)+')');}
-  function reset(){cancelAnimationFrame(raf);path.style.strokeDasharray='1';path.style.strokeDashoffset='1';
-    ans.classList.add('off');ring.classList.remove('go');place(0);m.style.opacity='0';}
-  function play(){reset();var t0=null;
-    function step(ts){if(t0===null)t0=ts;var e=ts-t0;
-      if(e<DRAW){path.style.strokeDashoffset=String(1-e/DRAW);raf=requestAnimationFrame(step);return;}
-      path.style.strokeDashoffset='0';m.style.opacity='1';
-      var c=Math.min(STOP,(e-DRAW)/BEAT);place(c);
-      if(c<STOP){raf=requestAnimationFrame(step);return;}
-      void ring.getBBox();ring.classList.add('go');ans.classList.remove('off');}
-    raf=requestAnimationFrame(step);}
-  reset();
-  replay.hidden=false;
-  replay.addEventListener('click',play);
-  if('IntersectionObserver' in window){
-    var io=new IntersectionObserver(function(es){if(es.some(function(e){return e.isIntersecting;})){io.disconnect();play();}},{threshold:0.4});
-    io.observe(box);
-  }else play();
+  document.getElementById('fieldbox').innerHTML=s; // finished state: path drawn, marcher on count 12, answer showing
 })();
 </script>
 </body>
