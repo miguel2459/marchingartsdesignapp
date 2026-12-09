@@ -18,6 +18,7 @@ const CONFIG = {
   SENDER_NAME: 'MPR Studios',
   LESSON_ID: 'field-reading',
   LESSON_URL: 'https://mada.mprstudios.com/lessons/field-reading/',
+  DEMO_URL: 'https://mada.mprstudios.com/try/', // public demo; the full lesson opens only with a class join link
   SIGNUP_URL: 'https://mada.mprstudios.com/pilot/',
   DASHBOARD_URL: 'https://mada.mprstudios.com/coach/dashboard/',
   DASHBOARD_LIMIT_PER_CLASS_PER_10_MIN: 120,
@@ -639,7 +640,7 @@ function coachLinksHtml_(cls) {
   return '<p><b>Your coach links</b> (private — don\'t share with students):</p><ul>' +
     '<li><a href="' + l.dashboard + '">Your class dashboard</a>: see every student\'s progress from any device, no Google account needed.</li>' +
     '<li><a href="' + l.preview + '">Coach preview of the lesson</a>: all levels unlocked so you can try it yourself. Nothing you do there is recorded.</li>' +
-    '</ul><p>Student lesson link (no class attached): <a href="' + CONFIG.LESSON_URL + '">' + CONFIG.LESSON_URL + '</a></p>';
+    '</ul><p>Demo (no class needed): <a href="' + CONFIG.DEMO_URL + '">' + CONFIG.DEMO_URL + '</a></p>';
 }
 
 /** "Start here" tab at the front of the coach sheet with the coach's links. */
@@ -655,7 +656,7 @@ function writeStartHere_(cls) {
     ['', ''],
     ['Your dashboard', l.dashboard],
     ['Coach preview of the lesson', l.preview],
-    ['Student lesson (no class)', CONFIG.LESSON_URL],
+    ['Demo (no class needed)', CONFIG.DEMO_URL],
     ['', ''],
     ['How it works', '1. Type student names on the Roster tab.  2. Join codes + links appear within ~5 minutes.  ' +
       '3. Send each student their own join link.  4. Results fill the Summary and Results tabs automatically.'],

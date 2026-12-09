@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
 <title>Field Reading &amp; Step Size</title>
 <meta name="description" content="Learn to read the field, find your step size, and hit every checkpoint. Practice for auditions, camps, and rehearsals.">
 <meta property="og:type" content="website">
@@ -104,6 +105,7 @@ p{margin:.6em 0}
 .tab{background:none;border:0;border-bottom:3px solid transparent;padding:8px 14px;cursor:pointer;font-weight:700;color:var(--muted);margin-bottom:-1px}
 .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--signal)}
 
+/* demo-sync:css:start  Shared with /try/. Edit here, then run: node tools/demo-sync.mjs */
 .fig{margin:16px 0;max-width:620px}
 .fig figcaption{font-size:.95rem;color:var(--muted);margin-top:6px}
 table.t{border-collapse:collapse;margin:10px 0;font-size:.95rem;min-width:100%}
@@ -177,6 +179,8 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .score .big{font-family:var(--display);font-weight:700;font-size:5rem;line-height:1}
 .score .of{font-family:var(--display);font-size:2rem;color:var(--muted)}
 
+/* demo-sync:css:end */
+
 /* player */
 .player{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;margin:16px 0;max-width:660px}
 .seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden;margin-bottom:10px}
@@ -201,6 +205,12 @@ table.t tr.on td{background:rgba(242,194,48,.28)}
 .field .dot.on .dot-label{font-size:2.6px}
 
 .report{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;max-width:620px}
+/* locked screen (no class joined) */
+.locked .lede{font-size:1.15rem;max-width:44ch}
+.locked a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none;color:var(--ink)}
+.locked a.btn.primary{color:var(--paper)}
+.locked .alt{margin-top:18px}
+@media (max-width:520px){.locked a.btn{width:100%}}
 .foot{max-width:880px;margin:0 auto;padding:18px 16px 30px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;font-size:.9rem;color:var(--muted)}
 .foot label{display:flex;align-items:center;gap:6px}
 .foot select{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 6px}
@@ -253,15 +263,19 @@ function load(){try{const r=localStorage.getItem(KEY);if(r)Object.assign(S,JSON.
   if(S.unlocked>calcUnlocked()){S.unlocked=calcUnlocked();save();}} // also undoes old saved coach unlocks
 // 1 + consecutive passed levels from Level 1, capped at ACTIVE_LEVELS.
 function calcUnlocked(){let u=1;while(u<ACTIVE_LEVELS&&(S.best[u]||0)>=passFor(u))u++;return u;}
-let COACH=false; // ?coach= unlock; session only, never saved
-let PREVIEW=false; // #coachclass=&coachkey= coach preview: COACH plus no class join, no results, nothing saved
+let PREVIEW=false; // #coachclass=&coachkey= coach preview: all levels open, no class join, no results, nothing saved
 let DASH=''; // dashboard link, set only once the hub verifies the coach preview
-const levelOpen=n=>n<=ACTIVE_LEVELS&&(n<=S.unlocked||COACH);
+const levelOpen=n=>n<=ACTIVE_LEVELS&&(n<=S.unlocked||PREVIEW);
+// The lesson opens only for a hub-verified coach preview or a joined class (mpr-class-v1 is written only after the hub accepts a join).
+const OPEN=()=>PREVIEW||!!CLS;
+let CHECKING=false; // a join or coach link is being checked with the hub (capped by CHECK_MS)
+const CHECK_MS=8000;
 function save(){if(PREVIEW)return;try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 const H=()=>S.hash==='hs'?28:32;
 const hashName=()=>S.hash==='hs'?'a high school field':'a college field';
 const reduced=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 
+/* demo-sync:js:start  Shared with /try/ (helpers, field drawing, question building, Levels 1-4). Edit here, then run: node tools/demo-sync.mjs */
 /* ---------- helpers ---------- */
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -381,11 +395,11 @@ function fieldSVG(spec){
   triSpecs.forEach(t=>triBounds(t).forEach(p=>all.push(p)));
   if(!all.length)all.push({x:80,y:h});
   const v=computeView(all,spec.minW||40);
-  const pad=1.5,band=5;const vbX=v.x0-pad,vbY=-v.y1-pad,vbW=(v.x1-v.x0)+2*pad,top=v.y1+pad;
+  const pad=1.5,padX=3.2,band=5;const vbX=v.x0-padX,vbY=-v.y1-pad,vbW=(v.x1-v.x0)+2*padX,top=v.y1+pad; // padX: room for the edge yard numbers
   const grid=spec.grid===undefined?true:spec.grid;
   let s=`<svg class="field" id="${id}" viewBox="${vbX} ${vbY} ${vbW} ${top+band}" role="img" aria-label="${esc(spec.aria||'Top-down view of the field')}" preserveAspectRatio="xMidYMid meet">`;
   s+=`<rect x="${vbX}" y="${vbY}" width="${vbW}" height="${top}" fill="var(--turf)"/>`;
-  for(let k=Math.floor(vbX/8);k*8<vbX+vbW;k++){if(k%2===0)s+=`<rect x="${Math.max(vbX,8*k)}" y="${vbY}" width="${Math.min(8,vbX+vbW-8*k)}" height="${top}" fill="var(--turf-2)"/>`;}
+  for(let k=Math.floor(vbX/8);k*8<vbX+vbW;k++){if(k%2===0){const rx=Math.max(vbX,8*k);s+=`<rect x="${rx}" y="${vbY}" width="${Math.min(8*k+8,vbX+vbW)-rx}" height="${top}" fill="var(--turf-2)"/>`;}}
   s+=`<rect x="${vbX}" y="0" width="${vbW}" height="${band}" fill="var(--apron)"/>`;
   if(grid){let g='';for(let x=Math.ceil(vbX);x<=vbX+vbW;x++){if(x%8===0)continue;g+=`<line x1="${x}" y1="0" x2="${x}" y2="${vbY}" class="${x%4===0?'g4':'g1'}"/>`;}
     for(let y=1;y<=top;y++){g+=`<line x1="${vbX}" y1="${-y}" x2="${vbX+vbW}" y2="${-y}" class="${y%4===0?'g4':'g1'}"/>`;}s+=`<g>${g}</g>`;}
@@ -397,12 +411,12 @@ function fieldSVG(spec){
     s+=`<text class="yl-label" x="${8*k}" y="3.3">${lab}</text>`;
   }
   s+=`<line class="sideline" x1="${vbX}" y1="0" x2="${vbX+vbW}" y2="0"/>`;
-  s+=`<text class="ref-label" x="${vbX+0.6}" y="${-h-1}">Front hash</text>`;
+  s+=`<text class="ref-label" x="${v.x0+0.6}" y="${-h-1}">Front hash</text>`; // inside the first 8-step gap, clear of the yard lines
   (spec.legs||[]).forEach(l=>{s+=`<line class="leg" x1="${l.x1}" y1="${-l.y1}" x2="${l.x2}" y2="${-l.y2}"/><text class="leg-label" x="${l.tx}" y="${-l.ty}" text-anchor="${l.anchor||'middle'}">${esc(l.label)}</text>`;});
   const tris=triSpecs.map((t,i)=>triSVG(t,id+'t'+i));tris.forEach(t=>s+=t.under);
   (spec.paths||[]).forEach((pa,i)=>{s+=gradPath(pa.pts,id+'p'+i,pa.cls);});
   placeLabels(spec.pts||[],{x0:vbX,x1:vbX+vbW,y0:0,y1:top},spec.place,
-    spec.place?[{x0:vbX,x1:vbX+9.5,y0:h+0.5,y1:h+2.6},...(spec.marcher?[{x0:spec.marcher.x-0.9,x1:spec.marcher.x+0.9,y0:spec.marcher.y-0.9,y1:spec.marcher.y+0.9}]:[])]:null); // avoid Front hash label + marcher
+    [{x0:vbX,x1:vbX+vbW,y0:h-0.55,y1:h+0.55},{x0:vbX,x1:vbX+vbW,y0:0,y1:0.75},...(spec.place?[{x0:v.x0,x1:v.x0+8,y0:h+0.5,y1:h+2.6},...(spec.marcher?[{x0:spec.marcher.x-0.9,x1:spec.marcher.x+0.9,y0:spec.marcher.y-0.9,y1:spec.marcher.y+0.9}]:[])]:[])]); // avoid hash + sideline ticks, Front hash label, marcher
   (spec.pts||[]).forEach(p=>{s+=xDot(p);});
   if(spec.marcher)s+=`<g class="marcher" id="${id}m" data-y="${-spec.marcher.y}" transform="translate(${spec.marcher.x},${-spec.marcher.y})"><circle class="mo" r=".75"/><circle class="mr" r=".75"/><circle class="mc" r=".17"/></g>`;
   tris.forEach(t=>s+=t.over);
@@ -1065,6 +1079,8 @@ const P4=['half','quarter','fraction','diag','depth','cross','odd','recover'];
 const GEN4={half:gen4_half,quarter:gen4_quarter,fraction:gen4_fraction,diag:gen4_diag,depth:gen4_depth,cross:gen4_cross,odd:gen4_odd,recover:gen4_recover};
 function gen4(qz){return (GEN4[P4[qz.i]]||gen4_half)();}
 
+/* demo-sync:js:end */
+
 /* ---------- level 5: Charlie Brown ---------- */
 const C5=[
  ()=>cq('At the point (count 8), what changes?','Depth flips from forward to back. Lateral keeps going at the same rate.',['Both directions flip','Lateral pauses for one count','Your step gets bigger for the next leg'],'Only the depth reverses at the point. The lateral rate never changes on Charlie Brown, so counting your lateral steps is the easiest way to stay on time.'),
@@ -1510,10 +1526,13 @@ function sendStatus(){const pending=queuePending(),checks=pending||!!CLS.lastSen
 
 function render(){
   playerStop();playerStop(cpPlayer);cancelAnimationFrame(hero);
-  document.getElementById('track').innerHTML=trackHTML();
+  if(!OPEN())view={name:'intro'};
+  document.getElementById('track').innerHTML=OPEN()&&!CHECKING?trackHTML():'';
+  document.getElementById('resetBtn').hidden=!OPEN();
   document.getElementById('who').textContent=S.name?S.name:'';
   document.getElementById('hashSel').value=S.hash;
   const app=document.getElementById('app');
+  if(CHECKING||!OPEN()){app.innerHTML=lockedHTML();return;}
   app.innerHTML=view.name==='intro'?introHTML():view.name==='results'?resultsHTML():levelHTML();
   if(view.name==='intro')heroAnim();
   if(view.name==='level'&&view.tab==='learn'&&view.n===5){player.shown=-1;playerDraw();}
@@ -1524,7 +1543,9 @@ function heroAnim(){const m=document.getElementById('herom');if(!m)return;let t=
   const loop=now=>{t+=(now-last)/1000*2;last=now;if(t>L+4)t=0;moveMarcher(m,HERO.x1+Math.min(L,t),+m.dataset.y);hero=requestAnimationFrame(loop);};hero=requestAnimationFrame(loop);}
 function go(v){view=v;render();window.scrollTo(0,0);}
 
+const LOCKED_ACTS=['start','goto','results','tab','begin','answer','next','reset'];
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
+  if(!OPEN()&&LOCKED_ACTS.includes(a))return;
   if(a==='home')return go({name:'intro'});
   if(a==='start')return go({name:'level',n:Math.min(ACTIVE_LEVELS,S.unlocked),tab:'learn'});
   if(a==='goto'){const n=+el.dataset.n;if(!levelOpen(n))return;return go({name:'level',n,tab:'learn'});}
@@ -1579,7 +1600,8 @@ async function classProgress(){if(!CLS)return;const sid=CLS.studentId;
   const u=RESULTS_URL+'?'+new URLSearchParams({action:'progress',class:CLS.classCode,student:sid});
   let d;try{const r=await fetch(u);d=await r.json();}catch(e){return;}
   if(!d||!CLS||CLS.studentId!==sid)return;
-  if(!d.ok){if(d.error==='unknown_student'){classLeave();toast('Your coach removed this join. Ask for a new link.');classRender();progressRender();}return;}
+  // Only a definitive answer locks: unknown_student (removed) or not_found (class deleted or inactive). Errors, try_later and no answer keep the class.
+  if(!d.ok){if(d.error==='unknown_student'||d.error==='not_found'){classLeave();toast(d.error==='not_found'?MSG_CLASS_GONE:'Your coach removed this join. Ask for a new link.');classRender();progressRender();}return;}
   const qb={};queueLoad().forEach(r=>{if(r.studentId===sid&&r.type==='result')qb[r.level]=Math.max(qb[r.level]||0,r.score||0);});
   const best=d.best||{},att=d.attempts||{};
   new Set([...Object.keys(best),...Object.keys(S.best),...Object.keys(qb)].map(Number).filter(n=>n>0)).forEach(L=>{
@@ -1617,6 +1639,7 @@ async function classJoin(cls,code){
   return d&&d.error==='not_found'?'not_found':'try_later';}
 const MSG_NOT_FOUND="That join link didn't work. Ask your coach for a new one.";
 const MSG_TRY_LATER="Couldn't reach the class right now. Your link will work later.";
+const MSG_CLASS_GONE="Your class isn't active anymore. Ask your coach for a new link.";
 async function classSubmit(){if(joining)return;const ci=document.getElementById('clsClass'),ji=document.getElementById('clsCode');if(!ci||!ji)return;
   const cls=ci.value.trim().toUpperCase(),code=ji.value.trim().toUpperCase();
   if(!cls||code.length!==5){toast('Enter your class code and your 5-character join code.');return;}
@@ -1671,13 +1694,21 @@ async function classBoot(){classLoad();classRender();let u;try{u=new URL(locatio
   else if(res==='not_found')toast(MSG_NOT_FOUND);
   else toast(MSG_TRY_LATER);}
 
-const COACH_WORD='EUROPE2015'; // ?coach=<this> unlocks all levels for this page load only
-function coachUnlock(){let u;try{u=new URL(location.href);}catch(e){return;}
-  if(!u.searchParams.has('coach'))return;
-  const ok=u.searchParams.get('coach')===COACH_WORD;
-  if(!ok)return;
-  COACH=true;document.getElementById('coachNote').hidden=false;
-  u.searchParams.delete('coach');history.replaceState(null,'',u.pathname+u.search+u.hash);}
+// ---- Lock. Without a joined class or a coach preview the lesson shows this screen instead.
+function lockedHTML(){const h=H();const a={x:HERO.x1,y:h},b={x:HERO.x2,y:h};
+  const fig=fieldSVG({id:'lockfig',paths:[{pts:[a,b]}],pts:[{...a,label:'Start'},{...b,cls:'end',label:'End'}],ruler:{x1:a.x,x2:b.x,y:h},minW:48,grid:false,aria:'A marcher path from 3 outside the S1 25 to 2 inside the S1 35 on the front hash, 21 steps'});
+  if(CHECKING)return `<section class="locked"><figure class="hero-fig">${fig}</figure><h1>Field Reading &amp; Step Size</h1><p class="lede" role="status">Checking your link…</p></section>`;
+  return `<section class="locked"><figure class="hero-fig">${fig}</figure><h1>Field Reading &amp; Step Size</h1>
+<p class="lede">This lesson is for students in a MADA Lessons class. Open the join link from your coach.</p>
+<div class="btn-row"><a class="btn primary" href="/try/">Try Demo</a><a class="btn" href="/pilot/">Directors: join the free pilot</a></div>
+<p class="muted alt">Have a class code and join code? <button class="linkbtn" data-act="clsopen">Join a class</button></p></section>`;}
+// "Checking your link…" while a coach link, or a join link on a device with no class yet, is checked. Never longer than CHECK_MS.
+function checkStart(){let u;try{u=new URL(location.href);}catch(e){return;}
+  const hp=new URLSearchParams(location.hash.slice(1));
+  const coach=hp.get('coachclass')&&hp.get('coachkey'),join=u.searchParams.get('class')&&u.searchParams.get('code');
+  if(!coach&&!(join&&!CLS))return;
+  CHECKING=true;setTimeout(checkDone,CHECK_MS);}
+function checkDone(){if(!CHECKING)return;CHECKING=false;render();}
 // Coach preview link (#coachclass=CODE&coachkey=KEY): checked with the hub; the hash stays so a reload stays in preview.
 // A student join on this device is ignored for this page load only (mpr-class-v1 is left alone).
 async function coachPreview(){const h=new URLSearchParams(location.hash.slice(1));
@@ -1685,7 +1716,7 @@ async function coachPreview(){const h=new URLSearchParams(location.hash.slice(1)
   if(!cls||!key)return false;
   classRender();
   let d;try{const r=await fetch(RESULTS_URL+'?'+new URLSearchParams({action:'coachcheck',class:cls,key}),{referrerPolicy:'no-referrer'});d=await r.json();}catch(e){d=null;}
-  if(d&&d.ok){PREVIEW=COACH=true;CLS=null;quiz=null;Object.assign(S,{best:{},unlocked:1,name:''});
+  if(d&&d.ok){PREVIEW=true;CLS=null;quiz=null;Object.assign(S,{best:{},unlocked:1,name:''});
     DASH=DASHBOARD_URL+'#'+new URLSearchParams({class:cls,key});
     const n=document.getElementById('coachNote'),t=n.firstElementChild,a=document.createElement('a');
     t.textContent='Coach preview: all levels unlocked. Nothing here is recorded. ';a.className='linkbtn';a.href=DASH;a.textContent='← Back to dashboard';t.append(a);n.hidden=false;
@@ -1693,8 +1724,8 @@ async function coachPreview(){const h=new URLSearchParams(location.hash.slice(1)
   if(d&&d.error==='not_found'){toast("That coach link isn't valid anymore.");history.replaceState(null,'',location.pathname+location.search);}
   else toast("Couldn't check the coach link. Reload to try again.");
   return false;}
-load();classLoad();classOwn();classSyncName();coachUnlock();render();
-coachPreview().then(on=>{if(!on){classBoot();flushQueue();}});
+load();classLoad();classOwn();classSyncName();checkStart();render();
+coachPreview().then(on=>{if(on){checkDone();return;}classBoot().finally(checkDone);flushQueue();});
 window.__CB={GEN,S,posDesc,cbPos};
 </script>
 </body>
