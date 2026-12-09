@@ -37,10 +37,12 @@ docs/                          ← GitHub Pages root (Unity6_Dev branch, /docs f
 │   ├── StreamingAssets/       config.json is gitignored here
 │   ├── logo.png
 │   └── style.css
+├── try/
+│   └── index.html             Public demo: 4 questions, one per level (shares code with the lesson)
 └── lessons/
-    ├── index.html
+    ├── index.html             Redirect to /lessons/field-reading/
     ├── field-reading/
-    │   └── index.html         "Field Reading & Step Size" lesson (Levels 1–4 active)
+    │   └── index.html         "Field Reading & Step Size" lesson (Levels 1–4 active; locked until a class join or coach preview)
     └── charlie-brown/
         └── index.html         Redirect to /lessons/field-reading/ (old URL)
 
@@ -49,6 +51,11 @@ docs/                          ← GitHub Pages root (Unity6_Dev branch, /docs f
 The lesson keeps the localStorage key `cb-lesson-v1` so saved progress from the old Charlie Brown URL carries over. Levels 5–6 (Charlie Brown exercise) are hidden via `ACTIVE_LEVELS` but their code remains.
 
 **Config file** (`Assets/StreamingAssets/config.json`) contains `googleApiKey` and `backendURL`. All copies under `**/StreamingAssets/config.json` are gitignored. In WebGL builds, config is fetched from a Cloud Function endpoint and stored in `PlayerPrefs` — the file is not read at runtime.
+
+### Lesson ↔ demo shared code
+
+`docs/try/index.html` contains copies of the lesson's shared CSS and JS (between `demo-sync` markers).
+After editing the lesson's shared code, run node tools/demo-sync.mjs (and --check before committing).
 
 ## Scene Architecture
 
