@@ -1024,14 +1024,19 @@ function progress_(p) {
   return { ok: true, best: best, attempts: attempts, lastSent: last ? last.toISOString() : null };
 }
 
-/** JSON body sent as Content-Type: text/plain. type = 'result' (lesson), 'signup' (pilot page) or 'roster' (dashboard). */
+/**
+ * JSON body sent as Content-Type: text/plain. type = 'result' (lesson), 'signup' (pilot page) or 'roster' (dashboard).
+ * A missing type is treated as a result (older lesson builds); any other type is refused and nothing from the body is logged.
+ */
 function doPost(e) {
   let body;
   try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'bad_json' }); }
   try {
-    if (body && body.type === 'signup') return json_(signup_(body));
-    if (body && body.type === 'roster') return json_(roster_(body));
-    return json_(recordResult_(body));
+    const type = body && typeof body === 'object' ? body.type : undefined;
+    if (type === 'signup') return json_(signup_(body));
+    if (type === 'roster') return json_(roster_(body));
+    if (type === 'result' || type === undefined) return json_(recordResult_(body));
+    return json_({ ok: false, error: 'unknown_type' });
   } catch (err) {
     log_('error', 'doPost: ' + err);
     return json_({ ok: false, error: 'server_error', retry: true });
@@ -1040,7 +1045,12 @@ function doPost(e) {
 
 function recordResult_(b) {
   const v = validate_(b);
-  if (!v.ok) { log_('rejected', v.error + ' ' + JSON.stringify(b).slice(0, 300)); return v; }
+  if (!v.ok) {
+    // never log the body: it can hold names or, from a misrouted request, a coach key
+    const code = normCode_(b && typeof b === 'object' ? b.classCode : '');
+    log_('rejected', v.error + (/^[A-Z0-9-]{3,20}$/.test(code) ? ' ' + code : ''));
+    return v;
+  }
   const r = v.result;
 
   const cls = findClass_(r.classCode);
