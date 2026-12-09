@@ -79,8 +79,9 @@ p{margin:.6em 0}
 .fieldbox{position:relative}
 svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .fig-foot{margin:8px 0 0;font-size:.95rem;color:var(--muted)}
+.btn-row{display:flex;flex-wrap:wrap;gap:10px}
 @media (max-width:599px){
-  .hero .btn.primary{width:100%;min-height:48px}
+  .hero .btn{width:100%;min-height:48px}
   .hero-fig{margin:0 -16px}
   svg.field{border-radius:0}
   .fig-foot{padding:0 16px}
@@ -162,7 +163,10 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
   <div>
     <h1 id="h1">Where's your dot on count&nbsp;12?</h1>
     <p class="lede">MADA Lessons are interactive lessons that teach your marchers to read the field, find their step sizes and hit every checkpoint.</p>
-    <a class="btn primary" href="/pilot/">Join the free pilot</a>
+    <div class="btn-row">
+      <a class="btn primary" href="/pilot/">Join the free pilot</a>
+      <a class="btn" href="/try/">Try Demo</a>
+    </div>
   </div>
   <figure class="hero-fig">
     <div class="fieldbox" id="fieldbox"></div>
@@ -227,7 +231,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
   <div class="wrap">
     <span>MPR Studios</span>
     <a href="mailto:contact@mprstudios.com">contact@mprstudios.com</a>
-    <a class="try" href="/lessons/field-reading/">Try the lesson</a>
+    <a class="try" href="/try/">Try Demo</a>
   </div>
 </footer>
 
