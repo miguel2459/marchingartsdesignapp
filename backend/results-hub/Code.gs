@@ -6,7 +6,8 @@
  *    (Old coach sign-up payloads without pilot:true still work.)
  *  - Approval (or MPR > Add class…) creates the coach's class sheet, shares it, and emails the coach.
  *  - Coaches without a Google account get weekly emailed progress reports instead of a shared sheet.
- *  - Coaches type student names on their Roster tab; the hub assigns join codes + links (every 5 min).
+ *  - Coaches add students on their dashboard (POST type:'roster', op:'add'; links come back at once)
+ *    or type names on their Roster tab; the hub assigns join codes + links (every 5 min).
  *  - The lesson joins with class code + join code (GET ?action=join) and POSTs finished practice checks.
  *
  * Hub tabs:   Requests, Classes, Students, Results, Log     (never share this file)
@@ -22,6 +23,9 @@ const CONFIG = {
   SIGNUP_URL: 'https://mada.mprstudios.com/pilot/',
   DASHBOARD_URL: 'https://mada.mprstudios.com/coach/dashboard/',
   DASHBOARD_LIMIT_PER_CLASS_PER_10_MIN: 120,
+  ROSTER_ADD_LIMIT_PER_CLASS_PER_10_MIN: 20, // dashboard "Add students" calls
+  ROSTER_ADD_MAX: 50,                         // names per add
+  ROSTER_MAX: 300,                            // students per class (active + inactive)
   GOOGLE_SIGNUP_URL: 'https://accounts.google.com/signup',
   SCHEMA_VERSION: 1,
   ACTIVE_LEVELS: 4,
@@ -185,7 +189,7 @@ function createClass_(classCode, coachName, coachEmail, access, studentNames) {
 
   if (studentNames && studentNames.length) {
     const roster = SpreadsheetApp.openById(sheet.id).getSheetByName(COACH.ROSTER);
-    roster.getRange(2, 1, studentNames.length, 1).setValues(studentNames.map(n => [n]));
+    roster.getRange(2, 1, studentNames.length, 1).setValues(studentNames.map(n => [sheetText_(n)]));
     syncRosters();
   }
   const cls = findClass_(classCode);
@@ -201,8 +205,8 @@ function createCoachSheet_(classCode, coachEmail, shareWithCoach) {
 
   const roster = ss.getSheets()[0].setName(COACH.ROSTER);
   writeHeaders_(roster, COACH.ROSTER_HEADERS);
-  roster.getRange('A1').setNote('Type one student per row in this column (first name + last initial is enough). ' +
-    'Join codes and links appear within about 5 minutes. Uncheck Active to turn a student off.');
+  roster.getRange('A1').setNote('Add students on your dashboard (their links appear right away), or type one student per row ' +
+    'in this column (first name + last initial is enough; links appear within about 5 minutes). Uncheck Active to turn a student off.');
   roster.setColumnWidth(1, 200).setColumnWidth(3, 380);
   roster.hideColumns(5);
 
@@ -323,7 +327,7 @@ function pilotSignupEmails_(r, code) {
     '<p>Hi ' + esc_(r.coachName.split(' ')[0]) + ',</p>' +
     '<p>Thanks for signing up <b>' + esc_(r.groupName) + '</b> for the MADA Lessons free pilot (January 4 – March 31, 2027). ' +
     'I\'ll confirm your spot and send your class link, usually within a day or two.</p>' +
-    '<p>Once you\'re approved, reply with your students\' first names and last initials and I\'ll set up your roster.</p>' +
+    '<p>Once you\'re approved, add your students from your dashboard. Each one gets their own join link right away.</p>' +
     '<p>Here\'s a summary of the pilot terms you agreed to:</p>' + terms +
     '<p>Questions? Just reply to this email.</p>' +
     '<p>Miguel Rodriquez<br>Founder, MPR Studios</p>');
@@ -387,14 +391,17 @@ function sendWelcome_(cls, shareNote) {
   const steps = cls.access === ACCESS.GOOGLE ?
     '<p>Your class sheet is ready:<br><a href="' + cls.url + '"><b>' + esc_(cls.code) + ' — Field Reading Results</b></a></p>' +
     '<ol><li>Open the sheet while signed in to Google as <b>' + esc_(cls.coachEmail) + '</b>.</li>' +
-    '<li>On the <b>Roster</b> tab, type one student per row (first name + last initial is enough).</li>' +
-    '<li>Within about 5 minutes, each student gets a <b>join code</b> and a personal <b>join link</b>. Send each student their link.</li>' +
+    '<li>Add your students from your <b>dashboard</b> (link below), or type one student per row on the <b>Roster</b> tab ' +
+    '(first name + last initial is enough).</li>' +
+    '<li>Each student gets a <b>join code</b> and a personal <b>join link</b>: right away on the dashboard, or within about 5 minutes ' +
+    'for names typed on the sheet. Send each student their link.</li>' +
     '<li>Students open their link once and practice. Results show up on your <b>Summary</b> and <b>Results</b> tabs automatically.</li></ol>' +
     '<p>Can\'t open the sheet? It needs a Google account for this email address. You can make one free with this same email, ' +
     'no Gmail needed: <a href="' + CONFIG.GOOGLE_SIGNUP_URL + '">accounts.google.com/signup</a> → "Use your existing email." ' +
     'Or reply to this email and we\'ll switch you to weekly email reports.</p>' :
     '<p>You\'ll get a progress report for your students every Monday morning.</p>' + rosterLinksHtml_(cls) +
-    '<p>To add or remove students, just reply to this email with the changes.</p>';
+    '<p>Add students from your <b>dashboard</b> (link below): type their names and each one gets a join link right away. ' +
+    'To remove a student, reply to this email.</p>';
   mail_(cls.coachEmail, 'Your MPR Studios Lessons class is ready (' + cls.code + ')',
     '<p>Hi ' + esc_(first) + ',</p><p>Welcome to MPR Studios Lessons! Your class code is <b>' + esc_(cls.code) + '</b>.</p>' + steps +
     coachLinksHtml_(cls) + '<p>— MPR Studios</p>');
@@ -658,7 +665,8 @@ function writeStartHere_(cls) {
     ['Coach preview of the lesson', l.preview],
     ['Demo (no class needed)', CONFIG.DEMO_URL],
     ['', ''],
-    ['How it works', '1. Type student names on the Roster tab.  2. Join codes + links appear within ~5 minutes.  ' +
+    ['How it works', '1. Add students on your dashboard (or type names on the Roster tab).  ' +
+      '2. Join links appear right away on the dashboard (within ~5 minutes for names typed here).  ' +
       '3. Send each student their own join link.  4. Results fill the Summary and Results tabs automatically.'],
     ['Keep private', 'The dashboard and preview links are for coaches only. Students should only get their own join link.'],
   ];
@@ -717,14 +725,15 @@ function sendCoachLinks_(cls, isReset) {
     coachLinksHtml_(cls) + '<p>— MPR Studios</p>');
 }
 
-function coachAuth_(p) {
+/** Class + coach key check shared by coachcheck, dashboard and roster adds. bucket/limit pick the rate-limit counter. */
+function coachAuth_(p, bucket, limit) {
   const code = normCode_(p.class);
   const key = String(p.key || '').trim();
   if (!/^[A-Z0-9-]{3,20}$/.test(code) || !/^[a-f0-9]{40}$/.test(key)) return null;
-  const cache = CacheService.getScriptCache(), ck = 'd:' + code;
+  const cache = CacheService.getScriptCache(), ck = (bucket || 'd:') + code;
   const tries = Number(cache.get(ck) || 0) + 1;
   cache.put(ck, String(tries), 600);
-  if (tries > CONFIG.DASHBOARD_LIMIT_PER_CLASS_PER_10_MIN) return 'limited';
+  if (tries > (limit || CONFIG.DASHBOARD_LIMIT_PER_CLASS_PER_10_MIN)) return 'limited';
   const cls = findClass_(code);
   if (!cls || !cls.active || !cls.key || cls.key !== key) { log_('coach_auth_failed', code); return null; }
   return cls;
@@ -781,27 +790,9 @@ function syncRosters() {
     getClasses_().filter(c => c.active && c.sheetId).forEach(cls => {
       let ss;
       try { ss = SpreadsheetApp.openById(cls.sheetId); } catch (e) { log_('sync_error', cls.code + ': ' + e); return; }
-      const sh = ss.getSheetByName(COACH.ROSTER);
-      const rows = readRoster_(sh);
-      const taken = new Set(rows.map(r => r.code).filter(Boolean));
-      let changed = false;
-      rows.forEach(r => {
-        if (!r.name) return;
-        if (!r.id) {
-          r.id = 'S' + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
-          r.code = newCode_(taken); taken.add(r.code);
-          r.active = true; r.dirty = true; added++;
-        }
-        const link = CONFIG.LESSON_URL + '?class=' + encodeURIComponent(cls.code) + '&code=' + r.code;
-        if (r.link !== link) { r.link = link; r.dirty = true; }
-        if (r.dirty) {
-          changed = true;
-          sh.getRange(r.row, 2, 1, 4).setValues([[r.code, r.link, r.active, r.id]]);
-          sh.getRange(r.row, 4).insertCheckboxes();
-        }
-        all.push([r.id, cls.code, r.name, r.code, r.active, new Date()]);
-      });
-      if (changed) { try { rebuildSummary_(cls, ss); } catch (e) { log_('summary_error', cls.code + ': ' + e); } }
+      const res = syncClassRoster_(cls, ss);
+      added += res.added;
+      res.students.forEach(s => all.push(s));
     });
     const st = hub_().getSheetByName(TABS.STUDENTS);
     if (st.getLastRow() > 1) st.getRange(2, 1, st.getLastRow() - 1, HUB_HEADERS.Students.length).clearContent();
@@ -809,6 +800,147 @@ function syncRosters() {
     CacheService.getScriptCache().remove('students');
   } finally { lock.releaseLock(); }
   return added;
+}
+
+/**
+ * One class: gives new roster names an ID + join code, refreshes links, rebuilds the Summary if anything changed.
+ * Caller holds the script lock. Returns { added, rows (named roster rows), students (rows for the hub Students tab) }.
+ */
+function syncClassRoster_(cls, ss) {
+  const sh = ss.getSheetByName(COACH.ROSTER);
+  const rows = readRoster_(sh);
+  const taken = new Set(rows.map(r => r.code).filter(Boolean));
+  const students = [];
+  let changed = false, added = 0;
+  rows.forEach(r => {
+    if (!r.name) return;
+    if (!r.id) {
+      r.id = 'S' + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+      r.code = newCode_(taken); taken.add(r.code);
+      r.active = true; r.dirty = true; added++;
+    }
+    const link = CONFIG.LESSON_URL + '?class=' + encodeURIComponent(cls.code) + '&code=' + r.code;
+    if (r.link !== link) { r.link = link; r.dirty = true; }
+    if (r.dirty) {
+      changed = true;
+      sh.getRange(r.row, 2, 1, 4).setValues([[r.code, r.link, r.active, r.id]]);
+      sh.getRange(r.row, 4).insertCheckboxes();
+    }
+    students.push([r.id, cls.code, sheetText_(r.name), r.code, r.active, new Date()]);
+  });
+  if (changed) { try { rebuildSummary_(cls, ss); } catch (e) { log_('summary_error', cls.code + ': ' + e); } }
+  return { added: added, rows: rows.filter(r => r.name), students: students };
+}
+
+/** Swaps one class's rows on the hub Students tab (other classes' rows are kept as they are). Caller holds the lock. */
+function replaceClassStudents_(classCode, rows) {
+  const st = hub_().getSheetByName(TABS.STUDENTS);
+  const w = HUB_HEADERS.Students.length;
+  const n = st.getLastRow() - 1;
+  const keep = n > 0 ? st.getRange(2, 1, n, w).getValues()
+    .filter(v => String(v[0]).trim() && normCode_(v[1]) !== classCode)
+    .map(v => { v[2] = sheetText_(v[2]); return v; }) : [];
+  const out = keep.concat(rows);
+  if (n > 0) st.getRange(2, 1, n, w).clearContent();
+  if (out.length) st.getRange(2, 1, out.length, w).setValues(out);
+  CacheService.getScriptCache().remove('students');
+}
+
+/* ---- Student names: keep these rules in sync with docs/coach/dashboard/index.html (search "roster-names") ---- */
+
+/** Trim, NFC-normalize, turn control/invisible characters into spaces, collapse runs of spaces. */
+function cleanName_(s) {
+  return String(s == null ? '' : s).normalize('NFC')
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+
+/** '' if the (cleaned) name is fine, otherwise a reason: length | formula | email | url | number | start | chars | hyphen. */
+function nameProblem_(n) {
+  if (n.length < 1 || n.length > 60) return 'length';
+  if (/^[=+\-@]/.test(n)) return 'formula';
+  if (n.indexOf('@') >= 0) return 'email';
+  if (/:\/\/|www\.|\.(com|net|org|edu|gov|io|co|us|me|app|ly|info|biz|xyz)\b/i.test(n)) return 'url';
+  if (/\d{4,}/.test(n)) return 'number';
+  if (!/^\p{L}/u.test(n)) return 'start';
+  if (!/^[\p{L}\p{M}0-9 .'\u2019-]+$/u.test(n)) return 'chars';
+  if (/(^|[^\p{L}\p{M}])-|-([^\p{L}\p{M}]|$)/u.test(n)) return 'hyphen';
+  return '';
+}
+
+/** Duplicate key: case-insensitive, extra spaces collapsed. */
+function nameKey_(n) { return cleanName_(n).toLowerCase(); }
+
+/** Anything written to a sheet cell that could start a formula gets a leading apostrophe (stored as plain text). */
+function sheetText_(s) {
+  const t = String(s == null ? '' : s);
+  return /^[=+\-@]/.test(t) ? "'" + t : t;
+}
+
+/** POST type:'roster'. Only op:'add' for now. */
+function roster_(b) {
+  if (b.op === 'add') return rosterAdd_(b);
+  return { ok: false, error: 'unknown_op' };
+}
+
+/**
+ * Dashboard "Add students": {class, key, names[]} -> appends to the class's Roster tab, syncs this class only,
+ * returns { ok, classCode, added:[{name, code, link}], skipped:[{name, reason:'duplicate'|'on_roster'}], rosterSize }.
+ * Any invalid name rejects the whole add (nothing is written), so the coach can fix the list and resend.
+ */
+function rosterAdd_(b) {
+  const cls = coachAuth_(b, 'ra:', CONFIG.ROSTER_ADD_LIMIT_PER_CLASS_PER_10_MIN);
+  if (cls === 'limited') return { ok: false, error: 'try_later' };
+  if (!cls) return { ok: false, error: 'not_found' };
+  if (!Array.isArray(b.names)) return { ok: false, error: 'invalid', problems: [] };
+  if (b.names.length > 500) return { ok: false, error: 'too_many', max: CONFIG.ROSTER_ADD_MAX };
+
+  const seen = new Set(), list = [], skipped = [], problems = [];
+  b.names.forEach(raw => {
+    const n = cleanName_(raw);
+    if (!n) return;
+    const why = nameProblem_(n);
+    if (why) { problems.push({ line: n.slice(0, 80), reason: why }); return; }
+    const k = nameKey_(n);
+    if (seen.has(k)) { skipped.push({ name: n, reason: 'duplicate' }); return; }
+    seen.add(k);
+    list.push(n);
+  });
+  if (problems.length) return { ok: false, error: 'invalid', problems: problems.slice(0, 50) };
+  if (list.length > CONFIG.ROSTER_ADD_MAX) return { ok: false, error: 'too_many', max: CONFIG.ROSTER_ADD_MAX, count: list.length };
+  if (!list.length) return { ok: false, error: 'empty' };
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, error: 'busy' };
+  try {
+    const ss = SpreadsheetApp.openById(cls.sheetId);
+    const sh = ss.getSheetByName(COACH.ROSTER);
+    const existing = readRoster_(sh).filter(r => r.name);
+    const onRoster = new Set(existing.map(r => nameKey_(r.name)));
+    const fresh = list.filter(n => {
+      if (!onRoster.has(nameKey_(n))) return true;
+      skipped.push({ name: n, reason: 'on_roster' });
+      return false;
+    });
+    if (existing.length + fresh.length > CONFIG.ROSTER_MAX) {
+      return { ok: false, error: 'roster_full', max: CONFIG.ROSTER_MAX, current: existing.length,
+               room: Math.max(0, CONFIG.ROSTER_MAX - existing.length) };
+    }
+    let added = [];
+    if (fresh.length) {
+      // below every used row (not just column A), so a new name never lands beside an old student's code/ID
+      const start = Math.max(sh.getLastRow() + 1, 2);
+      const range = sh.getRange(start, 1, fresh.length, 1);
+      range.setNumberFormat('@');
+      range.setValues(fresh.map(n => [sheetText_(n)]));
+      const res = syncClassRoster_(cls, ss);
+      replaceClassStudents_(cls.code, res.students);
+      added = res.rows.filter(r => r.row >= start && r.row < start + fresh.length)
+        .map(r => ({ name: r.name, code: r.code, link: r.link }));
+    }
+    log_('roster_add', cls.code + ': ' + added.length + ' added, ' + skipped.length + ' skipped');
+    return { ok: true, classCode: cls.code, added: added, skipped: skipped, rosterSize: existing.length + added.length };
+  } finally { lock.releaseLock(); }
 }
 
 function readRoster_(sh) {
@@ -892,13 +1024,19 @@ function progress_(p) {
   return { ok: true, best: best, attempts: attempts, lastSent: last ? last.toISOString() : null };
 }
 
-/** JSON body sent as Content-Type: text/plain. type = 'result' (lesson) or 'signup' (coach page). */
+/**
+ * JSON body sent as Content-Type: text/plain. type = 'result' (lesson), 'signup' (pilot page) or 'roster' (dashboard).
+ * A missing type is treated as a result (older lesson builds); any other type is refused and nothing from the body is logged.
+ */
 function doPost(e) {
   let body;
   try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'bad_json' }); }
   try {
-    if (body && body.type === 'signup') return json_(signup_(body));
-    return json_(recordResult_(body));
+    const type = body && typeof body === 'object' ? body.type : undefined;
+    if (type === 'signup') return json_(signup_(body));
+    if (type === 'roster') return json_(roster_(body));
+    if (type === 'result' || type === undefined) return json_(recordResult_(body));
+    return json_({ ok: false, error: 'unknown_type' });
   } catch (err) {
     log_('error', 'doPost: ' + err);
     return json_({ ok: false, error: 'server_error', retry: true });
@@ -907,7 +1045,12 @@ function doPost(e) {
 
 function recordResult_(b) {
   const v = validate_(b);
-  if (!v.ok) { log_('rejected', v.error + ' ' + JSON.stringify(b).slice(0, 300)); return v; }
+  if (!v.ok) {
+    // never log the body: it can hold names or, from a misrouted request, a coach key
+    const code = normCode_(b && typeof b === 'object' ? b.classCode : '');
+    log_('rejected', v.error + (/^[A-Z0-9-]{3,20}$/.test(code) ? ' ' + code : ''));
+    return v;
+  }
   const r = v.result;
 
   const cls = findClass_(r.classCode);
@@ -921,12 +1064,12 @@ function recordResult_(b) {
     if (isDuplicate_(r.resultId)) return { ok: true, duplicate: true };
     const now = new Date();
     const missed = r.missed.join(', ');
-    hub_().getSheetByName(TABS.RESULTS).appendRow([now, r.resultId, CONFIG.SCHEMA_VERSION, r.lesson, r.classCode, st.id, st.name,
+    hub_().getSheetByName(TABS.RESULTS).appendRow([now, r.resultId, CONFIG.SCHEMA_VERSION, r.lesson, r.classCode, st.id, sheetText_(st.name),
       r.level, r.score, r.total, r.passed ? 'Yes' : 'No', r.attempt, missed, r.field, r.clientTime, r.appVersion]);
     CacheService.getScriptCache().put('r:' + r.resultId, '1', 21600);
 
     const coach = SpreadsheetApp.openById(cls.sheetId);
-    coach.getSheetByName(COACH.RESULTS).appendRow([now, st.name, r.level, r.score, r.total, r.passed ? 'Yes' : 'No',
+    coach.getSheetByName(COACH.RESULTS).appendRow([now, sheetText_(st.name), r.level, r.score, r.total, r.passed ? 'Yes' : 'No',
       r.attempt, missed, r.field === 'hs' ? 'High school' : 'College', st.id]);
     rebuildSummary_(cls, coach);
   } finally { lock.releaseLock(); }
@@ -997,7 +1140,7 @@ function rebuildSummary_(cls, coach) {
       String(r[7]).split(',').map(s => s.trim()).filter(Boolean).forEach(s => { counts[s] = (counts[s] || 0) + 1; }));
     const weak = Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 2)
       .map(s => s + ' (' + counts[s] + ')').join(', ');
-    return [st.name, passed.length ? passed.join(', ') : 'None yet', ...best, list.length,
+    return [sheetText_(st.name), passed.length ? passed.join(', ') : 'None yet', ...best, list.length,
       weak || (list.length ? 'No misses' : ''), list.length ? list[list.length - 1][0] : 'Not started'];
   });
 

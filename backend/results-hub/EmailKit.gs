@@ -270,7 +270,7 @@ const EK = (() => {
         p('Can\'t open it? It needs a Google account for this email. You can make one free with this same email, no Gmail needed: ' +
           link('accounts.google.com/signup', o.googleSignupUrl || 'https://accounts.google.com/signup') + '. Or reply and I\'ll switch you to weekly email reports.', { html: true, size: 13, lh: 1.5, color: C.muted, mb: 0 }))
       : step(1, 'Send each student their join link', 'They open it once on their phone. No account, no email, no name box.',
-        rosterTable || p('No students yet. Reply with their names (first name and last initial) and I\'ll send you their links.', { size: 15, mb: 0 }));
+        rosterTable || p('No students yet. Add them from your dashboard (first name and last initial) and each one gets a join link right away.', { size: 15, mb: 0 }));
     const body =
       row(h1('Your class is ready') + p('Hi ' + firstName(o.coachName) + ', I approved your class' + (o.program ? ' for ' + o.program + (o.section ? ' · ' + o.section : '') : '') +
         '. Three steps and your students can start.', { mb: 6 }), '22px 36px 8px') +
@@ -280,14 +280,14 @@ const EK = (() => {
       row(step(3, 'Try the lesson as a coach', 'Every level is open in preview, and nothing you do is recorded.',
         button('Preview the lesson', o.previewUrl, 'outline')), '14px 36px 16px') +
       row(note('Keep your dashboard and preview links to yourself. They open your class\'s results. Students only ever need their own join link.'), '10px 36px 6px') +
-      row(p(google ? 'Questions? Just reply; it comes straight to me.' : 'Need to add or remove students? Reply with the names and I\'ll update your roster.', { mb: 8 }) + signoff(), '14px 36px 28px');
+      row(p(google ? 'Questions? Just reply; it comes straight to me.' : 'Add students any time from your dashboard. Need to remove one? Reply and I\'ll update your roster.', { mb: 8 }) + signoff(), '14px 36px 28px');
     return {
       subject: subject,
       html: shell({ subject: subject, preheader: 'Three steps and your students can start: join links, your dashboard, and a coach preview.',
         label: codeChip, body: body, headerPadBottom: 0, footer: footer('product', { reason: 'You\'re getting this because you signed up for a MADA Lessons class.' }) }),
       text: text(['Hi ' + firstName(o.coachName) + ',', 'Your MADA Lessons class ' + o.code + ' is ready. Three steps and your students can start.',
         google ? '1. Add your students in the class sheet: ' + o.sheetUrl + '\nOn the Roster tab, type one student per row. Each gets a join code and link within about 5 minutes.'
-          : '1. Send each student their join link:\n' + (roster.length ? roster.map((s) => s.name + ' (' + s.code + '): ' + s.link).join('\n') : 'No students yet. Reply with their names.'),
+          : '1. Send each student their join link:\n' + (roster.length ? roster.map((s) => s.name + ' (' + s.code + '): ' + s.link).join('\n') : 'No students yet. Add them from your dashboard.'),
         '2. Bookmark your dashboard: ' + o.dashboardUrl, '3. Try the lesson as a coach: ' + o.previewUrl,
         'Keep your dashboard and preview links to yourself. Students only ever need their own join link.', 'Miguel · MPR Studios', textFooter('product')]),
     };
