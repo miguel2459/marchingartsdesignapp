@@ -81,71 +81,108 @@ p{margin:.6em 0}
 .nav a:hover{color:var(--ink);text-decoration:underline}
 
 /* hero */
-.hero{display:grid;gap:36px;padding-top:28px;padding-bottom:64px;align-items:start}
+.hero{padding-top:28px;padding-bottom:48px}
+.hero-grid{display:grid;gap:0 64px;align-items:end}
 .product{font-family:var(--display);font-weight:600;font-size:1.6rem;line-height:1.05;color:var(--num);margin:0 0 10px}
-.hero h1{font-size:clamp(2.8rem,8vw,5.2rem);letter-spacing:-.005em;text-wrap:balance}
+.hero h1{font-size:clamp(2.8rem,8vw,5.5rem);letter-spacing:-.005em;text-wrap:balance}
 .lede{font-size:1.15rem;max-width:46ch;margin:20px 0 26px}
 @media (min-width:900px){
-  .hero{grid-template-columns:minmax(0,1fr) 340px;gap:64px;padding-top:44px;padding-bottom:88px}
-  .hero-copy{align-self:center;padding-bottom:40px}
+  .hero{padding-top:64px;padding-bottom:64px}
+  .hero-grid{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+  .hero-side .lede{margin-top:0}
+  .hero-side .btn-row{margin-bottom:6px}
 }
-.try{justify-self:center;width:100%;max-width:340px}
-.try-h{font-family:var(--display);font-weight:600;font-size:1.15rem;color:var(--muted);margin:0 0 10px;text-align:center}
 
-/* phone frame */
-.phone{border:10px solid #132139;border-top-width:18px;border-bottom-width:18px;border-radius:34px;overflow:hidden;background:var(--paper);box-shadow:0 0 0 1px var(--line)}
+/* hero count strip: 16 counts from Start to End, checkpoints on 4, 8 and 12 (static) */
+.counts{margin:44px 0 0;padding:0 16px}
+.ct{position:relative;height:96px}
+.ct>*{position:absolute;left:calc(var(--i) * 100% / 16)}
+.ct-line{left:0;right:0;top:44px;height:4px;border-radius:2px;background:linear-gradient(90deg,#6EC8FF,#C77DFF)}
+.ct-tick{top:39px;width:2px;height:14px;margin-left:-1px;border-radius:1px;background:var(--muted)}
+.ct-cp{top:33px;width:10px;height:26px;margin-left:-5px;border-radius:3px;background:var(--signal);border:1.5px solid #0B1526}
+.ct-disc{top:30px;width:32px;height:32px;margin-left:-16px;border-radius:50%;background:var(--signal);border:2px solid #0B1526}
+.ct-x{top:30px;width:32px;height:32px;margin-left:-16px}
+.ct-x path{fill:none;stroke-linecap:round}
+.ct-x .xo{stroke:#0B1526;stroke-width:.5}
+.ct-x .xc{stroke:var(--dc);stroke-width:.24}
+.ct-lab{top:66px;transform:translateX(-50%);font-family:var(--display);font-weight:700;font-size:1.35rem;line-height:1.2}
+.ct-name{top:0;font-family:var(--display);font-weight:700;font-size:1.35rem;line-height:1.2}
+.ct-name.s{margin-left:-14px;color:var(--start-ink)}
+.ct-name.e{transform:translateX(-100%);margin-left:14px;color:var(--end-ink)}
+.ct-lab.cnt{transform:none;margin-left:-14px;color:var(--muted);font-family:var(--body);font-weight:400;font-size:.95rem;top:70px}
+.ct-lab.end{transform:translateX(-100%);margin-left:14px}
 
-/* phone screen: the lesson's own CSS, scaled to a 14px base */
-.ph{font-size:14px;line-height:1.5;color:var(--ink);background:var(--paper)}
-.ph-top{background:var(--surface);border-bottom:1px solid var(--line);padding:9px 12px 0}
-.ph-brand{font-family:var(--display);font-weight:700;font-size:1.15em;letter-spacing:.01em;margin:0}
-.ph-track{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:6px}
-.ph-trk{display:flex;justify-content:center;padding:3px 1px 6px;border-bottom:3px solid transparent}
-.ph-trk.cur{border-bottom-color:var(--signal)}
-.ph-n{font-family:var(--display);font-weight:700;font-size:.95em;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);line-height:1}
-.ph-trk.passed .ph-n{background:var(--turf);border-color:var(--turf);color:#fff}
-.ph-body{padding:14px 12px 16px}
-.ph .qmeta{display:flex;justify-content:space-between;color:var(--muted);font-size:.95em;margin-bottom:8px}
-.ph .qbar{height:4px;background:var(--line);border-radius:2px;margin-bottom:14px;overflow:hidden}
-.ph .qbar span{display:block;height:100%;background:var(--turf)}
-.ph .givens{list-style:disc;margin:0 0 8px;padding-left:1.25em;font-size:1.05em;line-height:1.45}
-.ph .givens li{margin:2px 0}
-.ph .givens li::marker{color:var(--muted)}
-.ph .gl{font-weight:700}
-.ph .gl.start{color:var(--start-ink)}
-.ph .prompt{font-size:1.15em;font-weight:700;border-left:3px solid var(--signal);padding:2px 0 2px 10px;margin:0 0 6px}
-.ph .fcard{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 8px;margin:10px 0;font-size:.95em}
-.ph .fcard p{margin:2px 0;padding:2px 6px;border-left:3px solid transparent}
-.ph .fcard .hint{display:block;color:var(--muted);font-size:.85em}
-.ph .fig{margin:12px 0}
-.ph .opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
-.ph .opt{background:var(--surface);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:6px;min-height:44px;cursor:pointer;
-  font-family:var(--display);font-weight:700;font-size:1.3em;line-height:1.2}
-.ph .opt:hover:not(:disabled){border-color:var(--ink)}
-.ph .opt:disabled{cursor:default}
-.ph .opt.right{background:var(--good-bg);border-color:var(--good)}
-.ph .opt.wrong{background:var(--bad-bg);border-color:var(--bad)}
-.ph .fb{border-left:4px solid var(--good);background:var(--surface);padding:9px 12px;border-radius:0 8px 8px 0}
-.ph .fb.no{border-left-color:var(--bad)}
-.ph .fb p{margin:0 0 4px}
-.ph .fb-h{font-weight:700}
-.ph .fb.ok .fb-h{color:var(--good)}
-.ph .fb.no .fb-h{color:var(--bad)}
-.ph .fb-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px}
-.ph .fb-acts .btn{min-height:44px;padding:8px 14px}
-.ph .fb-acts a{font-weight:700}
-.ph .fb-wrap:empty{display:none}
+/* sample question: a lesson card */
+.lc{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.lc-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.lc-top p{margin:0}
+.lc-brand{font-family:var(--display);font-weight:700;font-size:1.2rem;letter-spacing:.01em}
+.lc-track{display:flex;gap:4px}
+.lc-trk{display:flex;justify-content:center;padding:2px 2px 5px;border-bottom:3px solid transparent}
+.lc-trk.cur{border-bottom-color:var(--signal)}
+.lc-n{font-family:var(--display);font-weight:700;font-size:.95rem;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);line-height:1}
+.lc-trk.passed .lc-n{background:var(--turf);border-color:var(--turf);color:#fff}
+.lc-lv{font-weight:700}
+.lc-q{margin-left:auto !important;color:var(--muted)}
+@media (max-width:599px){.lc-brand,.lc-track{display:none}}
+
+.lc-body{display:grid;grid-template-columns:minmax(0,1fr);padding:14px 14px 18px;font-size:1rem;line-height:1.5}
+.lc .givens{list-style:disc;margin:0 0 10px;padding-left:1.25em;line-height:1.45}
+.lc .givens li{margin:2px 0}
+.lc .givens li::marker{color:var(--muted)}
+.lc .gl{font-weight:700}
+.lc .gl.start{color:var(--start-ink)}
+.lc .prompt{font-size:1.15rem;font-weight:700;border-left:3px solid var(--signal);padding:2px 0 2px 10px;margin:0}
+.lc .fcard{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px;margin:14px 0 0;font-size:.95rem}
+.lc .fcard p{margin:2px 0;padding:2px 6px}
+.lc .fcard .hint{display:block;color:var(--muted);font-size:.88em}
+.how{display:none}
+@media (max-width:699px){
+  .how{display:flex;justify-content:space-between;width:100%;margin:12px 0 0;font-size:1rem}
+  .how::after{content:"";width:8px;height:8px;margin:0 4px 4px 0;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+  .how[aria-expanded="true"]::after{transform:rotate(-135deg);margin-bottom:-4px}
+  .lc .fcard.closed{display:none}
+  .lc .fcard{margin-top:8px}
+}
+.lc-fig{margin:14px 0 0}
+.lc .fig{margin:0}
+.ruler{position:relative;height:22px;margin-top:4px}
+.ruler span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-family:var(--display);font-weight:700;font-size:1rem;line-height:1.3;color:var(--muted)}
+.ruler small{font-size:.75em}
+.fnote{margin:2px 0 0;color:var(--muted);font-size:.85rem;line-height:1.35}
+.lc .opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 0}
+.lc .opt{background:var(--surface);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:6px;min-height:48px;cursor:pointer;
+  font-family:var(--display);font-weight:700;font-size:1.4rem;line-height:1.2}
+.lc .opt:hover:not(:disabled){border-color:var(--ink)}
+.lc .opt:disabled{cursor:default}
+.lc .opt.right{background:var(--good-bg);border-color:var(--good)}
+.lc .opt.wrong{background:var(--bad-bg);border-color:var(--bad)}
+.lc .fb-wrap{margin-top:14px}
+.lc .fb-wrap:empty{display:none}
+.lc .fb{border-left:4px solid var(--good);background:var(--paper);padding:10px 12px;border-radius:0 8px 8px 0}
+.lc .fb.no{border-left-color:var(--bad)}
+.lc .fb p{margin:0 0 4px}
+.lc .fb-h{font-weight:700}
+.lc .fb.ok .fb-h{color:var(--good)}
+.lc .fb.no .fb-h{color:var(--bad)}
+.lc .fb-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:12px}
+.lc .fb-acts a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+@media (max-width:599px){.sample .sec-lede{margin-bottom:18px}}
+@media (min-width:860px){
+  .lc-top{padding:12px 28px}
+  .lc-body{grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto auto auto 1fr;column-gap:44px;padding:24px 28px 28px;font-size:1.05rem}
+  .lc-body>*{grid-column:1}
+  .lc-body>.lc-fig{grid-column:2;grid-row:1/-1;align-self:start;margin:0}
+  .lc-body>.fb-wrap{align-self:start}
+}
 
 /* field (lesson fieldSVG strokes) */
 svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .field .g1{stroke:#fff;stroke-opacity:.09;stroke-width:.06}
 .field .g4{stroke:#fff;stroke-opacity:.2;stroke-width:.08}
 .field .yl{stroke:#fff;stroke-width:.32}
-.field .sideline{stroke:#fff;stroke-width:.6}
 .field .ticks line{stroke:#fff;stroke-width:.2}
 .field .hashline{stroke:#fff;stroke-opacity:.22;stroke-width:.1;stroke-dasharray:.6 .6}
-.field .yl-label{fill:#fff;font-family:var(--display);font-weight:700;font-size:2.3px;text-anchor:middle}
-.field .yl-label .sd{font-size:1.4px;fill-opacity:.75}
 .field .ref-label{fill:#fff;fill-opacity:.85;font-family:var(--body);font-size:1.5px}
 .field .path{fill:none;stroke-width:.45;stroke-linejoin:round;stroke-linecap:round}
 .field .dot{--dc:#6EC8FF}
@@ -235,51 +272,76 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 
 <main>
 <section class="wrap hero" aria-labelledby="h1">
-  <div class="hero-copy">
-    <p class="product">MADA Lessons</p>
-    <h1 id="h1">Read the field. Hit every checkpoint.</h1>
-    <p class="lede">Short, interactive lessons that teach marchers to find their spot, work out their step size and know where their dot is on every count.</p>
-    <div class="btn-row">
-      <a class="btn primary" href="/try/">Try Demo</a>
-      <a class="btn" href="/directors/">For directors</a>
+  <div class="hero-grid">
+    <div class="hero-head">
+      <p class="product">MADA Lessons</p>
+      <h1 id="h1">Read the field. Hit every checkpoint.</h1>
+    </div>
+    <div class="hero-side">
+      <p class="lede">Short, interactive lessons that teach marchers to find their spot, work out their step size and know where their dot is on every count.</p>
+      <div class="btn-row">
+        <a class="btn primary" href="/try/">Try Demo</a>
+        <a class="btn" href="/directors/">For directors</a>
+      </div>
     </div>
   </div>
+  <figure class="counts" role="img" aria-label="A 16-count move from your Start dot to your End dot, with checkpoints on counts 4, 8 and 12. The marcher is at End.">
+    <div class="ct">
+      <span class="ct-line"></span>
+      <span class="ct-tick" style="--i:1"></span><span class="ct-tick" style="--i:2"></span><span class="ct-tick" style="--i:3"></span><span class="ct-tick" style="--i:5"></span><span class="ct-tick" style="--i:6"></span><span class="ct-tick" style="--i:7"></span><span class="ct-tick" style="--i:9"></span><span class="ct-tick" style="--i:10"></span><span class="ct-tick" style="--i:11"></span><span class="ct-tick" style="--i:13"></span><span class="ct-tick" style="--i:14"></span><span class="ct-tick" style="--i:15"></span>
+      <span class="ct-cp" style="--i:4"></span><span class="ct-cp" style="--i:8"></span><span class="ct-cp" style="--i:12"></span>
+      <svg class="ct-x" style="--i:0;--dc:#6EC8FF" viewBox="-1 -1 2 2"><path class="xo" d="M-.6,-.6L.6,.6M-.6,.6L.6,-.6"/><path class="xc" d="M-.6,-.6L.6,.6M-.6,.6L.6,-.6"/></svg>
+      <span class="ct-disc" style="--i:16"></span>
+      <svg class="ct-x" style="--i:16;--dc:#C77DFF" viewBox="-1 -1 2 2"><path class="xo" d="M-.6,-.6L.6,.6M-.6,.6L.6,-.6"/><path class="xc" d="M-.6,-.6L.6,.6M-.6,.6L.6,-.6"/></svg>
+      <span class="ct-name s" style="--i:0">Start</span><span class="ct-name e" style="--i:16">End</span>
+      <span class="ct-lab cnt" style="--i:0">Count</span>
+      <span class="ct-lab" style="--i:4">4</span><span class="ct-lab" style="--i:8">8</span><span class="ct-lab" style="--i:12">12</span>
+      <span class="ct-lab end" style="--i:16">16</span>
+    </div>
+  </figure>
+</section>
 
-  <section class="try" aria-labelledby="try-h">
-    <h2 class="try-h" id="try-h">Try a Level 4 question</h2>
-    <div class="phone">
-      <div class="ph">
-        <div class="ph-top" aria-hidden="true">
-          <p class="ph-brand">Field Reading &amp; Step Size</p>
-          <div class="ph-track">
-            <span class="ph-trk passed"><span class="ph-n">1</span></span>
-            <span class="ph-trk passed"><span class="ph-n">2</span></span>
-            <span class="ph-trk passed"><span class="ph-n">3</span></span>
-            <span class="ph-trk cur"><span class="ph-n">4</span></span>
-            <span class="ph-trk"><span class="ph-n">✓</span></span>
-          </div>
+<section class="sec sample" id="try-it" aria-labelledby="try-h">
+  <div class="wrap">
+    <h2 class="sec-title" id="try-h">Try a Level 4 question</h2>
+    <p class="sec-lede">A real question from the lesson. Nothing is saved or sent.</p>
+    <div class="lc">
+      <div class="lc-top">
+        <p class="lc-brand">Field Reading &amp; Step Size</p>
+        <div class="lc-track" aria-hidden="true">
+          <span class="lc-trk passed"><span class="lc-n">1</span></span>
+          <span class="lc-trk passed"><span class="lc-n">2</span></span>
+          <span class="lc-trk passed"><span class="lc-n">3</span></span>
+          <span class="lc-trk cur"><span class="lc-n">4</span></span>
+          <span class="lc-trk"><span class="lc-n">✓</span></span>
         </div>
-        <div class="ph-body">
-          <p class="sr-only">Level 4 of 4, Checkpoints. Practice check.</p>
-          <div class="qmeta"><span>Question 2 of 8</span><span>1 correct</span></div>
-          <div class="qbar"><span style="width:12.5%"></span></div>
+        <p class="lc-lv">Level 4: Checkpoints</p>
+        <p class="lc-q">Question 2 of 8</p>
+      </div>
+      <div class="lc-body">
+        <div class="lc-ask">
           <ul class="givens">
             <li><span class="gl start">Start:</span> On the S1 30, on the front hash</li>
             <li><span class="gl">Lateral:</span> 12 steps toward Side 2</li>
             <li><span class="gl">Counts:</span> 16</li>
           </ul>
           <p class="prompt" id="ph-q">Where should you be on count 4?</p>
-          <div class="fcard" aria-label="Formula reference"><p><b>Where's my dot on count ___?</b></p>
-            <p>1. How far through the counts am I? <span class="hint">count ÷ total counts</span></p>
-            <p>2. How far through the move is that? <span class="hint">× the steps, lateral and depth separately</span></p>
-            <p>3. Where does that put me? <span class="hint">count it off from my start dot</span></p></div>
-          <figure class="fig" id="ph-field"></figure>
-          <div class="opts" role="group" aria-labelledby="ph-q" id="ph-opts"></div>
-          <div class="fb-wrap" id="ph-fb" role="status" aria-live="polite"></div>
         </div>
+        <button type="button" class="btn how" id="ph-how" aria-expanded="false" aria-controls="ph-card">How to solve it</button>
+        <div class="fcard closed" id="ph-card" role="group" aria-label="How to solve it"><p><b>Where's my dot on count ___?</b></p>
+          <p>1. How far through the counts am I? <span class="hint">count ÷ total counts</span></p>
+          <p>2. How far through the move is that? <span class="hint">× the steps, lateral and depth separately</span></p>
+          <p>3. Where does that put me? <span class="hint">count it off from my start dot</span></p></div>
+        <div class="lc-fig">
+          <figure class="fig" id="ph-field"></figure>
+          <div class="ruler" id="ph-ruler" aria-hidden="true"></div>
+          <p class="fnote">Front sideline: 32 steps in front of the hash (not shown).</p>
+        </div>
+        <div class="opts" role="group" aria-labelledby="ph-q" id="ph-opts"></div>
+        <div class="fb-wrap" id="ph-fb" role="status" aria-live="polite"></div>
       </div>
     </div>
-  </section>
+  </div>
 </section>
 
 <section class="sec" id="lessons" aria-labelledby="lessons-h">
@@ -384,12 +446,11 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
   var EXPLAIN='1. Count 4 of 16: 4 ÷ 16 = <b>1/4</b> of the way through the counts.<br>'+
     '2. That\'s 1/4 of the way through the move. Lateral: 1/4 of 12 steps = <b>3 steps</b> toward Side 2.<br>'+
     '3. Count that off from your start dot, on the S1 30, on the front hash: <b>3 steps inside the S1 30, on the front hash</b>.';
-  // Tight crop S1 25 – S1 40, depth to 44 (lesson computeView depth), apron band 5; side pad 2.5 so S1 25 / S1 40 aren't clipped
-  var X0=40, X1=64, Y1=44, pad=1.5, padX=2.5, band=5;
-  var vbX=X0-padX, vbW=(X1-X0)+2*padX, top=Y1+pad, vbY=-top;
-  // "Front hash" sits behind the move's far end: below the hash, between the S1 35 and S1 40, clear of every X and label
-  var REF={x:X1-0.7,y:H-2.4}, REF_BOX={x0:X1-7.5,x1:X1-0.5,y0:H-2.8,y1:H-1.1};
-
+  /* Depth is cropped to the hash area (the lesson always draws from the sideline; this crop is the hub's only difference).
+     The front sideline is not in view, so no apron or sideline is drawn: yard lines are named on a ruler under the figure.
+     Same scale on both: about 12 px per step; the field sits at the top of its column so feedback never moves it. y0/y1 = depth from the front sideline. */
+  var VIEWS={wide:{x0:32,x1:72,y0:22,y1:44},narrow:{x0:40,x1:64,y0:27,y1:41}}, padX=2.5;
+  var mq=window.matchMedia('(min-width:860px)');
   // Port of the lesson's placeLabels(): answer letters first (default above the X), then Start/End around everything.
   function placeLabels(pts,v,more){
     var isOpt=function(p){return (p.cls||'').indexOf('opt')>=0;};
@@ -415,27 +476,31 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
   }
   var PTS=[{x:START.x,y:START.y,label:'Start',cls:'start'},{x:END.x,y:END.y,label:'End',cls:'end'}]
     .concat(OPTS.map(function(o,i){return {x:o.x,y:o.y,label:L[i],cls:'opt',i:i};}));
-  placeLabels(PTS,{x0:vbX,x1:vbX+vbW,y0:0,y1:top},[REF_BOX]);
-  function fieldSVG(choice){
-    var s='<svg class="field" viewBox="'+vbX+' '+vbY+' '+vbW+' '+(top+band)+'" role="img" aria-label="Top-down view of the field from the S1 25 to the S1 40. Start is on the S1 30 on the front hash; End is 12 steps toward Side 2, 4 steps inside the S1 35. Dots: '+
+  function yardName(k){var yd=5*k;return yd===50?'50':yd===0||yd===100?'G':(yd<50?'S1 ':'S2 ')+(yd<50?yd:100-yd);}
+  function steps(n){return n+(n===1?' step':' steps');}
+  function view(){
+    var v=mq.matches?VIEWS.wide:VIEWS.narrow;
+    return {x0:v.x0,x1:v.x1,y0:v.y0,y1:v.y1,vbX:v.x0-padX,vbW:(v.x1-v.x0)+2*padX,
+      ref:{x:v.x1-0.7,y:H-2.4},refBox:{x0:v.x1-7.5,x1:v.x1-0.5,y0:H-2.8,y1:H-1.1}}; // "Front hash": below the hash, right of every X and label
+  }
+  function fieldSVG(v,choice){
+    var vbX=v.vbX,vbW=v.vbW,vbY=-v.y1,vbH=v.y1-v.y0;
+    placeLabels(PTS,{x0:vbX,x1:vbX+vbW,y0:v.y0,y1:v.y1},[v.refBox,{x0:vbX,x1:vbX+vbW,y0:H-0.55,y1:H+0.55}]); // avoid the hash ticks too
+    var s='<svg class="field" viewBox="'+vbX+' '+vbY+' '+vbW+' '+vbH+'" role="img" aria-label="Top-down view of the field from the '+yardName(v.x0/8)+' to the '+yardName(v.x1/8)+
+      ', from '+steps(H-v.y0)+' in front of the front hash to '+steps(v.y1-H)+' behind it. Start is on the S1 30 on the front hash; End is 12 steps toward Side 2, 4 steps inside the S1 35. Dots: '+
       OPTS.map(function(o,i){return L[i]+', '+o.d;}).join('; ')+'." preserveAspectRatio="xMidYMid meet">';
-    s+='<rect x="'+vbX+'" y="'+vbY+'" width="'+vbW+'" height="'+top+'" fill="var(--turf)"/>';
-    for(var k=Math.floor(vbX/8);k*8<vbX+vbW;k++){if(k%2===0){var rx=Math.max(vbX,8*k);s+='<rect x="'+rx+'" y="'+vbY+'" width="'+(Math.min(8*k+8,vbX+vbW)-rx)+'" height="'+top+'" fill="var(--turf-2)"/>';}}
-    s+='<rect x="'+vbX+'" y="0" width="'+vbW+'" height="'+band+'" fill="var(--apron)"/>';
+    s+='<rect x="'+vbX+'" y="'+vbY+'" width="'+vbW+'" height="'+vbH+'" fill="var(--turf)"/>';
+    for(var k=Math.floor(vbX/8);k*8<vbX+vbW;k++){if(k%2===0){var rx=Math.max(vbX,8*k);s+='<rect x="'+rx+'" y="'+vbY+'" width="'+(Math.min(8*k+8,vbX+vbW)-rx)+'" height="'+vbH+'" fill="var(--turf-2)"/>';}}
     var g='',x,y;
-    for(x=Math.ceil(vbX);x<=vbX+vbW;x++){if(x%8===0)continue;g+='<line x1="'+x+'" y1="0" x2="'+x+'" y2="'+vbY+'" class="'+(x%4===0?'g4':'g1')+'"/>';}
-    for(y=1;y<=top;y++){g+='<line x1="'+vbX+'" y1="'+(-y)+'" x2="'+(vbX+vbW)+'" y2="'+(-y)+'" class="'+(y%4===0?'g4':'g1')+'"/>';}
+    for(x=Math.ceil(vbX);x<=vbX+vbW;x++){if(x%8===0)continue;g+='<line x1="'+x+'" y1="'+(-v.y0)+'" x2="'+x+'" y2="'+vbY+'" class="'+(x%4===0?'g4':'g1')+'"/>';}
+    for(y=v.y0+1;y<v.y1;y++){g+='<line x1="'+vbX+'" y1="'+(-y)+'" x2="'+(vbX+vbW)+'" y2="'+(-y)+'" class="'+(y%4===0?'g4':'g1')+'"/>';}
     s+='<g>'+g+'</g>';
     var t='';
     for(var yd=0;yd<=100;yd++){x=yd*1.6;if(x<vbX||x>vbX+vbW||yd%5===0)continue;
-      t+='<line x1="'+x+'" y1="'+(-H-0.6)+'" x2="'+x+'" y2="'+(-H+0.6)+'"/><line x1="'+x+'" y1="0" x2="'+x+'" y2="-0.8"/>';}
+      t+='<line x1="'+x+'" y1="'+(-H-0.6)+'" x2="'+x+'" y2="'+(-H+0.6)+'"/>';}
     s+='<line class="hashline" x1="'+vbX+'" y1="'+(-H)+'" x2="'+(vbX+vbW)+'" y2="'+(-H)+'"/><g class="ticks">'+t+'</g>';
-    for(k=X0/8;k<=X1/8;k++){
-      s+='<line class="yl" x1="'+(8*k)+'" y1="0" x2="'+(8*k)+'" y2="'+vbY+'"/>';
-      s+='<text class="yl-label" x="'+(8*k)+'" y="3.3"><tspan class="sd">S1 </tspan>'+(5*k)+'</text>';
-    }
-    s+='<line class="sideline" x1="'+vbX+'" y1="0" x2="'+(vbX+vbW)+'" y2="0"/>';
-    s+='<text class="ref-label" x="'+REF.x+'" y="'+(-REF.y)+'" text-anchor="end">Front hash</text>';
+    for(k=Math.ceil(v.x0/8);k<=Math.floor(v.x1/8);k++){s+='<line class="yl" x1="'+(8*k)+'" y1="'+(-v.y0)+'" x2="'+(8*k)+'" y2="'+vbY+'"/>';}
+    s+='<text class="ref-label" x="'+v.ref.x+'" y="'+(-v.ref.y)+'" text-anchor="end">Front hash</text>';
     s+='<linearGradient id="ph-g" gradientUnits="userSpaceOnUse" x1="'+START.x+'" y1="'+(-START.y)+'" x2="'+END.x+'" y2="'+(-END.y)+'"><stop offset="0" stop-color="#6EC8FF"/><stop offset="1" stop-color="#C77DFF"/></linearGradient>';
     s+='<polyline class="path" points="'+START.x+','+(-START.y)+' '+END.x+','+(-END.y)+'" style="stroke:url(#ph-g)"/>';
     PTS.forEach(function(p){
@@ -445,10 +510,21 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
     });
     return s+'</svg>';
   }
+  function rulerHTML(v){ // yard-line names under the figure, centred on each line
+    var r='';
+    for(var k=Math.ceil(v.x0/8);k<=Math.floor(v.x1/8);k++){
+      var n=yardName(k),sp=n.indexOf(' ');
+      r+='<span style="left:'+((8*k-v.vbX)/v.vbW*100).toFixed(3)+'%">'+(sp>0?'<small>'+n.slice(0,sp)+'</small> '+n.slice(sp+1):n)+'</span>';
+    }
+    return r;
+  }
 
-  var fig=document.getElementById('ph-field'), opts=document.getElementById('ph-opts'), fb=document.getElementById('ph-fb');
+  var fig=document.getElementById('ph-field'), ruler=document.getElementById('ph-ruler'), opts=document.getElementById('ph-opts'), fb=document.getElementById('ph-fb');
+  var how=document.getElementById('ph-how'), card=document.getElementById('ph-card'), chosen=null;
+  function drawField(){var v=view();fig.innerHTML=fieldSVG(v,chosen);ruler.innerHTML=rulerHTML(v);}
   function render(choice){
-    fig.innerHTML=fieldSVG(choice);
+    chosen=choice;
+    drawField();
     opts.innerHTML=OPTS.map(function(o,i){
       var c='opt';if(choice!==null){if(i===CORRECT)c+=' right';else if(i===choice)c+=' wrong';}
       return '<button type="button" class="'+c+'" data-i="'+i+'" aria-label="'+L[i]+': '+o.d+'"'+(choice!==null?' disabled':'')+'>'+L[i]+'</button>';
@@ -462,6 +538,10 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
     render(+b.dataset.i);document.getElementById('ph-again').focus({preventScroll:true});});
   fb.addEventListener('click',function(e){if(e.target.id!=='ph-again')return;
     render(null);opts.querySelector('button').focus({preventScroll:true});});
+  how.addEventListener('click',function(){ // phones only; from 700px wide the card is always open
+    var open=how.getAttribute('aria-expanded')!=='true';
+    how.setAttribute('aria-expanded',String(open));card.classList.toggle('closed',!open);});
+  if(mq.addEventListener)mq.addEventListener('change',drawField);else mq.addListener(drawField);
   render(null);
 })();
 </script>
