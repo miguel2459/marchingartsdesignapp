@@ -410,16 +410,32 @@ function placeLabels(pts,v,force,more){
   pts.forEach(p=>{if(p.label&&!isOpt(p)&&p.lx===undefined&&p.ly===undefined)place(p,C,0.9*p.label.length,2,1);});}
 function moveMarcher(m,x,y){m.setAttribute('transform',`translate(${x},${y})`);}
 let svgSeq=0;
+// Box around the "Front hash" label: [x, anchor, baseline y] in field coords.
+const fhBoxOf=([x,a,y])=>({x0:a==='start'?x-0.2:x-7.8,x1:a==='start'?x+7.8:x+0.2,y0:y-0.4,y1:y+1.3});
 function fieldSVG(spec){
   const h=H();const id=spec.id||('f'+(++svgSeq));
   const all=[];(spec.pts||[]).forEach(p=>all.push(p));(spec.paths||[]).forEach(pa=>pa.pts.forEach(p=>all.push(p)));if(spec.marcher)all.push(spec.marcher);(spec.extra||[]).forEach(p=>all.push(p));(spec.rulers||[]).forEach(r=>all.push({x:r.x2+(r.x2>r.x1?12:-12),y:r.y})); // room for "= N steps"
   const triSpecs=[spec.triangle,...(spec.triangles||[])].filter(Boolean); // spec.triangles: extra triangles (compare)
   triSpecs.forEach(t=>triBounds(t).forEach(p=>all.push(p)));
+  // Cropped figures: boxes around the triangle's A, B and C labels, kept clear by "Front hash" and the dot labels.
+  const triBoxes=spec.crop?triSpecs.flatMap(t=>{const g=triGeom(t),out=[];
+    if(g.A>0)out.push({x0:g.m.x-3.2,x1:g.m.x+3.2,y0:g.aBelow?t.y1-2.9:t.y1+0.4,y1:g.aBelow?t.y1-0.5:t.y1+2.7});
+    if(g.B>0)out.push({x0:g.sx<0?t.x2-7.4:t.x2+0.8,x1:g.sx<0?t.x2-0.8:t.x2+7.4,y0:g.m.y-1.4,y1:g.m.y+1.6});
+    out.push({x0:g.cl.x-4.2,x1:g.cl.x+4.2,y0:g.cl.y-1.8,y1:g.cl.y+1.8});return out;}):[];
   if(!all.length)all.push({x:80,y:h});
   const v=computeView(all,spec.minW||40);
-  const pad=1.5,padX=3.2,band=5;const vbX=v.x0-padX,vbY=-v.y1-pad,vbW=(v.x1-v.x0)+2*padX,top=v.y1+pad; // padX: room for the edge yard numbers
+  const pad=1.5,padX=3.2,band=5;const vbX=v.x0-padX,vbW=(v.x1-v.x0)+2*padX; // padX: room for the edge yard numbers
+  let vbY=-v.y1-pad,top=v.y1+pad,vbH=top+band,lo=0;
+  // spec.crop {aspect, ys}: depth trimmed to the content and padded to width ÷ height = aspect. The depth reference stays in view:
+  // the front hash, or the front sideline when every dot is named off the sideline. Step rulers and extra crop.ys stay in view too.
+  // No yard numbers in front of the sideline: the page names the yard lines under the figure instead.
+  if(spec.crop){let ys=all.map(p=>p.y).concat(...[spec.ruler,...(spec.rulers||[])].filter(Boolean).map(r=>r.y-6),...(spec.crop.ys||[]));
+    ys=ys.concat(ys.every(y=>y<h/2)?0:h);let a=Math.min(...ys)-3.2,b=Math.max(...ys)+4.2;const need=vbW/spec.crop.aspect;
+    if(b-a<need){const c=(need-(b-a))/2;a-=c;b+=c;}
+    if(a<0.8){b+=Math.max(0,-0.6-a);a=-0.6;}if(b>DEPTH){a-=b-DEPTH;b=DEPTH;}
+    lo=Math.max(0,a);vbY=-round2(b);top=round2(b);vbH=round2(b-a);}
   const grid=spec.grid===undefined?true:spec.grid;
-  let s=`<svg class="field" id="${id}" viewBox="${vbX} ${vbY} ${vbW} ${top+band}" role="img" aria-label="${esc(spec.aria||'Top-down view of the field')}" preserveAspectRatio="xMidYMid meet">`;
+  let s=`<svg class="field" id="${id}" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" role="img" aria-label="${esc(spec.aria||'Top-down view of the field')}" preserveAspectRatio="xMidYMid meet">`;
   s+=`<rect x="${vbX}" y="${vbY}" width="${vbW}" height="${top}" fill="var(--turf)"/>`;
   for(let k=Math.floor(vbX/8);k*8<vbX+vbW;k++){if(k%2===0){const rx=Math.max(vbX,8*k);s+=`<rect x="${rx}" y="${vbY}" width="${Math.min(8*k+8,vbX+vbW)-rx}" height="${top}" fill="var(--turf-2)"/>`;}}
   s+=`<rect x="${vbX}" y="0" width="${vbW}" height="${band}" fill="var(--apron)"/>`;
@@ -430,15 +446,24 @@ function fieldSVG(spec){
   for(let k=Math.max(0,Math.ceil(vbX/8));k<=Math.min(20,Math.floor((vbX+vbW)/8));k++){
     s+=`<line class="yl${k===0||k===20?' goal':''}" x1="${8*k}" y1="0" x2="${8*k}" y2="${vbY}"/>`;
     const lab=k===0||k===20?'G':k===10?'50':`<tspan class="sd">${k<10?'S1 ':'S2 '}</tspan>${k<10?5*k:5*(20-k)}`;
-    s+=`<text class="yl-label" x="${8*k}" y="3.3">${lab}</text>`;
+    if(!spec.crop)s+=`<text class="yl-label" x="${8*k}" y="3.3">${lab}</text>`;
   }
   s+=`<line class="sideline" x1="${vbX}" y1="0" x2="${vbX+vbW}" y2="0"/>`;
-  s+=`<text class="ref-label" x="${v.x0+0.6}" y="${-h-1}">Front hash</text>`; // inside the first 8-step gap, clear of the yard lines
+  // "Front hash" sits inside the first 8-step gap, clear of the yard lines; cropped figures use whichever end has fewer dots near the hash.
+  // "Front hash" sits inside the first 8-step gap, clear of the yard lines. Cropped figures try both ends, above and below the hash,
+  // and take the spot with the least overlap with dots, fixed labels and triangle labels; it's left out when the hash is out of view.
+  let fh=[v.x0+0.6,'start',h+1];
+  if(spec.crop){const ob=[...all.map(p=>({x0:p.x-1,x1:p.x+1,y0:p.y-1,y1:p.y+1})),...(spec.pts||[]).filter(p=>p.label&&p.lx!==undefined).map(p=>{const w=0.9*p.label.length,x=p.x+p.lx,an=p.anchor||'start',x0=an==='start'?x:an==='end'?x-w:x-w/2;return {x0,x1:x0+w,y0:p.y+p.ly-0.4,y1:p.y+p.ly+2};}),
+      ...triBoxes];
+    const ovl=(a,c)=>Math.max(0,Math.min(a.x1,c.x1)-Math.max(a.x0,c.x0))*Math.max(0,Math.min(a.y1,c.y1)-Math.max(a.y0,c.y0));let bestA=Infinity;
+    for(const c of [[v.x0+0.6,'start',h+1],[v.x1-0.6,'end',h+1],[v.x0+0.6,'start',h-2],[v.x1-0.6,'end',h-2]]){const bx=fhBoxOf(c);const o=ob.reduce((t,q)=>t+ovl(bx,q),0);if(o<bestA-1e-9){bestA=o;fh=c;}}}
+  const fhBox=spec.crop?fhBoxOf(fh):{x0:v.x0,x1:v.x0+8,y0:h+0.5,y1:h+2.6},fhShow=!spec.crop||(fhBox.y0>=lo&&fhBox.y1<=top);
+  if(fhShow)s+=`<text class="ref-label" x="${fh[0]}" y="${-fh[2]}"${fh[1]==='end'?' text-anchor="end"':''}>Front hash</text>`;
   (spec.legs||[]).forEach(l=>{s+=`<line class="leg" x1="${l.x1}" y1="${-l.y1}" x2="${l.x2}" y2="${-l.y2}"/><text class="leg-label" x="${l.tx}" y="${-l.ty}" text-anchor="${l.anchor||'middle'}">${esc(l.label)}</text>`;});
   const tris=triSpecs.map((t,i)=>triSVG(t,id+'t'+i));tris.forEach(t=>s+=t.under);
   (spec.paths||[]).forEach((pa,i)=>{s+=gradPath(pa.pts,id+'p'+i,pa.cls);});
-  placeLabels(spec.pts||[],{x0:vbX,x1:vbX+vbW,y0:0,y1:top},spec.place,
-    [{x0:vbX,x1:vbX+vbW,y0:h-0.55,y1:h+0.55},{x0:vbX,x1:vbX+vbW,y0:0,y1:0.75},...(spec.place?[{x0:v.x0,x1:v.x0+8,y0:h+0.5,y1:h+2.6},...(spec.marcher?[{x0:spec.marcher.x-0.9,x1:spec.marcher.x+0.9,y0:spec.marcher.y-0.9,y1:spec.marcher.y+0.9}]:[])]:[])]); // avoid hash + sideline ticks, Front hash label, marcher
+  placeLabels(spec.pts||[],{x0:vbX,x1:vbX+vbW,y0:lo,y1:top},spec.place||!!spec.crop,
+    [{x0:vbX,x1:vbX+vbW,y0:h-0.55,y1:h+0.55},{x0:vbX,x1:vbX+vbW,y0:0,y1:0.75},...triBoxes,...(spec.place||spec.crop?[fhBox,...(spec.marcher?[{x0:spec.marcher.x-0.9,x1:spec.marcher.x+0.9,y0:spec.marcher.y-0.9,y1:spec.marcher.y+0.9}]:[])]:[])]); // avoid hash + sideline ticks, Front hash label, marcher
   (spec.pts||[]).forEach(p=>{s+=xDot(p);});
   if(spec.marcher)s+=`<g class="marcher" id="${id}m" data-y="${-spec.marcher.y}" transform="translate(${spec.marcher.x},${-spec.marcher.y})"><circle class="mo" r=".75"/><circle class="mr" r=".75"/><circle class="mc" r=".17"/></g>`;
   tris.forEach(t=>s+=t.over);
