@@ -101,6 +101,18 @@ p{margin:.6em 0}
 .ct-tick{top:39px;width:2px;height:14px;margin-left:-1px;border-radius:1px;background:var(--muted)}
 .ct-cp{top:33px;width:10px;height:26px;margin-left:-5px;border-radius:3px;background:var(--signal);border:1.5px solid #0B1526}
 .ct-disc{top:30px;width:32px;height:32px;margin-left:-16px;border-radius:50%;background:var(--signal);border:2px solid #0B1526}
+/* Plays once when the strip first scrolls into view (JS adds .armed, then .go). Left is keyed to time, so the pace is even;
+   the disc swells once as it crosses counts 4, 8 and 12. Without JS, or with reduced motion, it simply rests at End. */
+@keyframes ct-go{
+  0%{left:0;transform:scale(1)}
+  22%{left:22%;transform:scale(1)} 25%{left:25%;transform:scale(1.4)} 28%{left:28%;transform:scale(1)}
+  47%{left:47%;transform:scale(1)} 50%{left:50%;transform:scale(1.4)} 53%{left:53%;transform:scale(1)}
+  72%{left:72%;transform:scale(1)} 75%{left:75%;transform:scale(1.4)} 78%{left:78%;transform:scale(1)}
+  100%{left:100%;transform:scale(1)}
+}
+.counts.armed .ct-disc{left:0}
+.counts.go .ct-disc{animation:ct-go 3s linear .3s 1 both}
+@media (prefers-reduced-motion: reduce){.counts .ct-disc{left:100% !important;animation:none !important}}
 .ct-x{top:30px;width:32px;height:32px;margin-left:-16px}
 .ct-x path{fill:none;stroke-linecap:round}
 .ct-x .xo{stroke:#0B1526;stroke-width:.5}
@@ -123,7 +135,6 @@ p{margin:.6em 0}
 .lc-n{font-family:var(--display);font-weight:700;font-size:.95rem;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);line-height:1}
 .lc-trk.passed .lc-n{background:var(--turf);border-color:var(--turf);color:#fff}
 .lc-lv{font-weight:700}
-.lc-q{margin-left:auto !important;color:var(--muted)}
 @media (max-width:599px){.lc-brand,.lc-track{display:none}}
 
 .lc-body{display:grid;grid-template-columns:minmax(0,1fr);padding:14px 14px 18px;font-size:1rem;line-height:1.5}
@@ -150,11 +161,12 @@ p{margin:.6em 0}
 .ruler span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-family:var(--display);font-weight:700;font-size:1rem;line-height:1.3;color:var(--muted)}
 .ruler small{font-size:.75em}
 .fnote{margin:2px 0 0;color:var(--muted);font-size:.85rem;line-height:1.35}
-.lc .opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 0}
-.lc .opt{background:var(--surface);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:6px;min-height:48px;cursor:pointer;
-  font-family:var(--display);font-weight:700;font-size:1.4rem;line-height:1.2}
+.lc .opts{display:grid;gap:8px;margin:14px 0 0}
+.lc .opt{text-align:left;background:var(--surface);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px;cursor:pointer;
+  font-family:var(--body);font-size:.95rem;line-height:1.3}
 .lc .opt:hover:not(:disabled){border-color:var(--ink)}
 .lc .opt:disabled{cursor:default}
+@media (min-width:600px){.lc .opt{padding:12px 14px;font-size:1rem;line-height:1.35}}
 .lc .opt.right{background:var(--good-bg);border-color:var(--good)}
 .lc .opt.wrong{background:var(--bad-bg);border-color:var(--bad)}
 .lc .fb-wrap{margin-top:14px}
@@ -170,10 +182,10 @@ p{margin:.6em 0}
 @media (max-width:599px){.sample .sec-lede{margin-bottom:18px}}
 @media (min-width:860px){
   .lc-top{padding:12px 28px}
-  .lc-body{grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto auto auto 1fr;column-gap:44px;padding:24px 28px 28px;font-size:1.05rem}
-  .lc-body>*{grid-column:1}
-  .lc-body>.lc-fig{grid-column:2;grid-row:1/-1;align-self:start;margin:0}
-  .lc-body>.fb-wrap{align-self:start}
+  .lc-body{grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:44px;padding:24px 28px 28px;font-size:1.05rem}
+  .lc-body{align-items:start}
+  .lc-play>.lc-fig{margin:0}
+  .lc .opts{grid-template-columns:1fr 1fr}
 }
 
 /* field (lesson fieldSVG strokes) */
@@ -191,6 +203,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .field .dot.opt.right{--dc:#62D99A}
 .field .dot.opt.wrong{--dc:#FF3B3B}
 .field .dot.opt.dim{opacity:.4}
+.field .dot.reveal{--dc:var(--signal)}
 .field .dot .xo{fill:none;stroke:#0B1526;stroke-width:.46;stroke-linecap:round}
 .field .dot .xc{fill:none;stroke:var(--dc);stroke-width:.22;stroke-linecap:round}
 .field .dot-label{fill:#fff;font-family:var(--display);font-weight:700;font-size:2px;paint-order:stroke;stroke:#132139;stroke-width:.4}
@@ -304,7 +317,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 <section class="sec sample" id="try-it" aria-labelledby="try-h">
   <div class="wrap">
     <h2 class="sec-title" id="try-h">Try a Level 4 question</h2>
-    <p class="sec-lede">A real question from the lesson. Nothing is saved or sent.</p>
+    <p class="sec-lede">A real question from the lesson.</p>
     <div class="lc">
       <div class="lc-top">
         <p class="lc-brand">Field Reading &amp; Step Size</p>
@@ -316,13 +329,14 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
           <span class="lc-trk"><span class="lc-n">✓</span></span>
         </div>
         <p class="lc-lv">Level 4: Checkpoints</p>
-        <p class="lc-q">Question 2 of 8</p>
       </div>
       <div class="lc-body">
+        <div class="lc-side">
         <div class="lc-ask">
           <ul class="givens">
-            <li><span class="gl start">Start:</span> On the S1 30, on the front hash</li>
+            <li><span class="gl start">Start:</span> 2 steps inside the S1 30, 4 steps in front of the front hash</li>
             <li><span class="gl">Lateral:</span> 12 steps toward Side 2</li>
+            <li><span class="gl">Depth:</span> 8 steps back</li>
             <li><span class="gl">Counts:</span> 16</li>
           </ul>
           <p class="prompt" id="ph-q">Where should you be on count 4?</p>
@@ -332,6 +346,8 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
           <p>1. How far through the counts am I? <span class="hint">count ÷ total counts</span></p>
           <p>2. How far through the move is that? <span class="hint">× the steps, lateral and depth separately</span></p>
           <p>3. Where does that put me? <span class="hint">count it off from my start dot</span></p></div>
+        </div>
+        <div class="lc-play">
         <div class="lc-fig">
           <figure class="fig" id="ph-field"></figure>
           <div class="ruler" id="ph-ruler" aria-hidden="true"></div>
@@ -339,6 +355,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
         </div>
         <div class="opts" role="group" aria-labelledby="ph-q" id="ph-opts"></div>
         <div class="fb-wrap" id="ph-fb" role="status" aria-live="polite"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -433,23 +450,24 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 <script>
 'use strict';
 (function(){
-  /* One fixed Level 4 question, as the lesson's gen4_quarter() renders it (question 2 of 8: pick the dot).
-     Nothing is saved and nothing is sent anywhere. */
+  /* One fixed Level 4 question, as the lesson's gen4_diag() renders it (practice slot 4: a diagonal, text answers).
+     Built with cpMove({L:12,D:8,C:16}) from the S1 30 + 2, 4 in front of the hash; count 4 of 16.
+     Distractors are the first three cpExtra() mistakes, as posDistractors() takes them. Nothing is saved or sent. */
   var H=32; // college front hash, the lesson default
-  var START={x:48,y:32}, END={x:60,y:32};
-  var OPTS=[ // shuffled A–D, as pickPosQ() would
-    {x:57,y:32,d:'1 step inside the S1 35, on the front hash'},
-    {x:45,y:32,d:'3 steps outside the S1 30, on the front hash'},
-    {x:51,y:32,d:'3 steps inside the S1 30, on the front hash'},
-    {x:55,y:36,d:'1 step outside the S1 35, 4 steps behind the front hash'}];
-  var CORRECT=2, L='ABCD';
+  var START={x:50,y:28}, END={x:62,y:36}, SPOT={x:53,y:30};
+  var OPTS=[
+    '3 steps inside the S1 35, 2 steps in front of the front hash',  // measured from the End dot
+    '3 steps outside the S1 35, 2 steps in front of the front hash', // correct
+    '2 steps outside the S1 35, 2 steps in front of the front hash', // counts used as steps (4, not 3)
+    '1 step outside the S1 30, 2 steps in front of the front hash']; // wrong direction (toward Side 1)
+  var CORRECT=1;
   var EXPLAIN='1. Count 4 of 16: 4 ÷ 16 = <b>1/4</b> of the way through the counts.<br>'+
-    '2. That\'s 1/4 of the way through the move. Lateral: 1/4 of 12 steps = <b>3 steps</b> toward Side 2.<br>'+
-    '3. Count that off from your start dot, on the S1 30, on the front hash: <b>3 steps inside the S1 30, on the front hash</b>.';
+    '2. That\'s 1/4 of the way through the move. Lateral: 1/4 of 12 steps = <b>3 steps</b> toward Side 2. Depth: 1/4 of 8 steps = <b>2 steps</b> back.<br>'+
+    '3. Count that off from your start dot, 2 steps inside the S1 30, 4 steps in front of the front hash: <b>3 steps outside the S1 35, 2 steps in front of the front hash</b>.';
   /* Depth is cropped to the hash area (the lesson always draws from the sideline; this crop is the hub's only difference).
      The front sideline is not in view, so no apron or sideline is drawn: yard lines are named on a ruler under the figure.
      Same scale on both: about 12 px per step; the field sits at the top of its column so feedback never moves it. y0/y1 = depth from the front sideline. */
-  var VIEWS={wide:{x0:32,x1:72,y0:22,y1:44},narrow:{x0:40,x1:64,y0:27,y1:41}}, padX=2.5;
+  var VIEWS={wide:{x0:32,x1:72,y0:21,y1:43},narrow:{x0:40,x1:64,y0:25,y1:40}}, padX=2.5;
   var mq=window.matchMedia('(min-width:860px)');
   // Port of the lesson's placeLabels(): answer letters first (default above the X), then Start/End around everything.
   function placeLabels(pts,v,more){
@@ -474,8 +492,8 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
     return '<g class="dot '+p.cls+'"><path class="xo" d="'+xp+'"/><path class="xc" d="'+xp+'"/>'+
       '<text class="dot-label'+(opt?' opt':'')+'" x="'+(x+p.lx)+'" y="'+(y-p.ly)+'" text-anchor="'+p.anchor+'">'+p.label+'</text></g>';
   }
-  var PTS=[{x:START.x,y:START.y,label:'Start',cls:'start'},{x:END.x,y:END.y,label:'End',cls:'end'}]
-    .concat(OPTS.map(function(o,i){return {x:o.x,y:o.y,label:L[i],cls:'opt',i:i};}));
+  // After an answer the lesson adds the count's spot (cpReveal). Its label is placed from the start, so Start/End labels never jump.
+  var PTS=[{x:START.x,y:START.y,label:'Start',cls:'start'},{x:END.x,y:END.y,label:'End',cls:'end'},{x:SPOT.x,y:SPOT.y,label:'Count 4',cls:'reveal'}];
   function yardName(k){var yd=5*k;return yd===50?'50':yd===0||yd===100?'G':(yd<50?'S1 ':'S2 ')+(yd<50?yd:100-yd);}
   function steps(n){return n+(n===1?' step':' steps');}
   function view(){
@@ -487,8 +505,8 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
     var vbX=v.vbX,vbW=v.vbW,vbY=-v.y1,vbH=v.y1-v.y0;
     placeLabels(PTS,{x0:vbX,x1:vbX+vbW,y0:v.y0,y1:v.y1},[v.refBox,{x0:vbX,x1:vbX+vbW,y0:H-0.55,y1:H+0.55}]); // avoid the hash ticks too
     var s='<svg class="field" viewBox="'+vbX+' '+vbY+' '+vbW+' '+vbH+'" role="img" aria-label="Top-down view of the field from the '+yardName(v.x0/8)+' to the '+yardName(v.x1/8)+
-      ', from '+steps(H-v.y0)+' in front of the front hash to '+steps(v.y1-H)+' behind it. Start is on the S1 30 on the front hash; End is 12 steps toward Side 2, 4 steps inside the S1 35. Dots: '+
-      OPTS.map(function(o,i){return L[i]+', '+o.d;}).join('; ')+'." preserveAspectRatio="xMidYMid meet">';
+      ', from '+steps(H-v.y0)+' in front of the front hash to '+steps(v.y1-H)+' behind it. Start is 2 steps inside the S1 30, 4 steps in front of the front hash. End is 12 steps toward Side 2 and 8 steps back: 2 steps outside the S1 40, 4 steps behind the front hash.'+
+      (choice!==null?' The yellow X marks count 4: '+OPTS[CORRECT]+'.':'')+'" preserveAspectRatio="xMidYMid meet">';
     s+='<rect x="'+vbX+'" y="'+vbY+'" width="'+vbW+'" height="'+vbH+'" fill="var(--turf)"/>';
     for(var k=Math.floor(vbX/8);k*8<vbX+vbW;k++){if(k%2===0){var rx=Math.max(vbX,8*k);s+='<rect x="'+rx+'" y="'+vbY+'" width="'+(Math.min(8*k+8,vbX+vbW)-rx)+'" height="'+vbH+'" fill="var(--turf-2)"/>';}}
     var g='',x,y;
@@ -503,11 +521,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
     s+='<text class="ref-label" x="'+v.ref.x+'" y="'+(-v.ref.y)+'" text-anchor="end">Front hash</text>';
     s+='<linearGradient id="ph-g" gradientUnits="userSpaceOnUse" x1="'+START.x+'" y1="'+(-START.y)+'" x2="'+END.x+'" y2="'+(-END.y)+'"><stop offset="0" stop-color="#6EC8FF"/><stop offset="1" stop-color="#C77DFF"/></linearGradient>';
     s+='<polyline class="path" points="'+START.x+','+(-START.y)+' '+END.x+','+(-END.y)+'" style="stroke:url(#ph-g)"/>';
-    PTS.forEach(function(p){
-      var q=p;
-      if(p.i!==undefined&&choice!==null){q=Object.assign({},p,{cls:'opt'+(p.i===CORRECT?' right':p.i===choice?' wrong':' dim')});}
-      s+=xDot(q);
-    });
+    PTS.forEach(function(p){if(p.cls!=='reveal'||choice!==null)s+=xDot(p);});
     return s+'</svg>';
   }
   function rulerHTML(v){ // yard-line names under the figure, centred on each line
@@ -527,7 +541,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
     drawField();
     opts.innerHTML=OPTS.map(function(o,i){
       var c='opt';if(choice!==null){if(i===CORRECT)c+=' right';else if(i===choice)c+=' wrong';}
-      return '<button type="button" class="'+c+'" data-i="'+i+'" aria-label="'+L[i]+': '+o.d+'"'+(choice!==null?' disabled':'')+'>'+L[i]+'</button>';
+      return '<button type="button" class="'+c+'" data-i="'+i+'"'+(choice!==null?' disabled':'')+'>'+o+'</button>';
     }).join('');
     if(choice===null){fb.innerHTML='';return;}
     var ok=choice===CORRECT;
@@ -543,6 +557,13 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
     how.setAttribute('aria-expanded',String(open));card.classList.toggle('closed',!open);});
   if(mq.addEventListener)mq.addEventListener('change',drawField);else mq.addListener(drawField);
   render(null);
+})();
+(function(){ // hero count strip: play once when it first comes into view
+  var c=document.querySelector('.counts');
+  if(!c||!('IntersectionObserver' in window)||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  c.classList.add('armed');
+  var io=new IntersectionObserver(function(es){if(es.some(function(e){return e.isIntersecting;})){c.classList.add('go');io.disconnect();}},{threshold:0.6});
+  io.observe(c);
 })();
 </script>
 </body>
