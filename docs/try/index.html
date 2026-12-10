@@ -99,6 +99,8 @@ p{margin:.6em 0}
 .ruler{position:relative;height:22px;margin-top:3px}
 .ruler span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-family:var(--display);font-weight:700;font-size:1rem;line-height:1.3;color:var(--muted)}
 .ruler small{font-size:.78em}
+.fig svg[style] .dot-label{font-size:calc(2px * var(--ls));stroke-width:calc(.4px * var(--ls))}
+.fig svg[style] .dot-label.opt{font-size:calc(2.4px * var(--ls))}
 .fnote{margin:0;color:var(--muted);font-size:.8rem;line-height:1.3}
 
 /* start + end */
@@ -1150,12 +1152,8 @@ function demo4_diag(){const h=H(),L=30,D=12,C=24,X=8,path=Math.hypot(L,D),f=frac
     [at(X/(C-X)),q=>`That dot, ${lc(posDesc(q))}, is ${X} ÷ ${C-X} = ${fracTxt(X,C-X)} of the way: count ÷ counts left. Divide by the total counts: ${X} ÷ ${C} = ${f}.`]];
   const all=shuffle([{p,c:1},...wrong.map(([q,w])=>({p:q,w:w(q)}))]),P='PQRS',why={};
   all.forEach((it,i)=>{if(it.w)why[P[i]]=it.w;});
-  // Labels placed, not searched: Start and End sit beyond the ends of the path, the letters all on its upper side.
-  const ux=m.s*L/path,uy=m.dd*D/path,f2=ux>=0?1:-1,nx=-uy*f2,ny=ux*f2; // u: direction of travel; n: unit normal pointing back up the field
-  const field=cpField(m);field.place=false;
-  field.pts[0]={...field.pts[0],lx:-ux*1.5,ly:-uy*1.5-0.7,anchor:ux>0?'end':'start'};
-  field.pts[1]={...field.pts[1],lx:ux*1.5,ly:uy*1.5-0.7,anchor:ux>0?'start':'end'};
-  field.pts=field.pts.concat(all.map((it,i)=>({x:it.p.x,y:it.p.y,label:P[i],cls:'opt',opt:i,lx:nx*2,ly:ny*2-0.85,anchor:'middle'})));
+  const field=cpField(m);field.place=false; // labels are placed when drawn (l4Labels), at the size the screen needs
+  field.pts=field.pts.concat(all.map((it,i)=>({x:it.p.x,y:it.p.y,label:P[i],cls:'opt',opt:i})));
   return {cpCount:X,prompt:`Where should you be on count ${X}?`,givens:[gStart(posDesc(m.a)),G('A (lateral)',`${L} steps ${sideTxt(m.s)}`),G('B (depth)',`${D} steps ${dir}`),gCounts(C)],
     field,options:all.map((it,i)=>P[i]),correct:all.findIndex(it=>it.c),why,explain:cpExplain(m,X,p),pick:true,formula:'cp'};}
 const DEMO=[
@@ -1192,13 +1190,28 @@ const mode=()=>innerWidth>=860?'wide':innerWidth<700?'phone':'mid';
 // and when the crop leaves out the sideline a note says how far away it is.
 function figHTML(spec,o){o=o||{};const md=mode();
   spec.crop={aspect:md==='phone'?(o.phoneAspect||1.6):md==='mid'?2.2:2,ys:o.ys};spec.minW=md==='phone'?Math.min(spec.minW||40,32):(spec.minW||40);
-  const svg=fieldSVG(spec);const [vx,vy,vw,vh]=svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);let r='';
+  let svg=fieldSVG(spec);
+  if(o.labels){ // labels sized for the screen: on phones at least about 13px tall, though the field is scaled down
+    const W=md==='phone'?innerWidth-32:md==='mid'?Math.min(innerWidth,1120)-32:(Math.min(innerWidth,1120)-72)*7/12;
+    const ls=md==='phone'?Math.max(1,13.5/(2*W/+svg.match(/viewBox="([^"]+)"/)[1].split(' ')[2])):1;
+    o.labels(spec,ls);svg=fieldSVG(spec).replace('<svg class="field"',`<svg class="field" style="--ls:${ls.toFixed(3)}"`);}
+  const [vx,vy,vw,vh]=svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);let r='';
   for(let k=Math.max(0,Math.ceil(vx/8));k<=Math.min(20,Math.floor((vx+vw)/8));k++){
     const n=k===0||k===20?'G':k===10?'50':lineName(k);const sp=n.indexOf(' ');
     r+=`<span style="left:${((8*k-vx)/vw*100).toFixed(3)}%">${sp>0?`<small>${n.slice(0,sp)}</small> ${n.slice(sp+1)}`:n}</span>`;}
   const sideline=vy+vh>=-0.01,hash=-H()>=vy&&-H()<=vy+vh;
   const note=!sideline?`Front sideline: ${H()} steps in front of the hash (not shown).`:!hash?`Front hash: ${H()} steps from the front sideline (not shown).`:'';
   return `<div class="fig-wrap"><figure class="fig">${svg}</figure><div class="ruler" aria-hidden="true">${r}</div>${note?`<p class="fnote">${note}</p>`:''}</div>`;}
+
+// Level 4 labels, placed not searched. Start and End sit beyond the ends of the path. Each letter sits beside its dot at right
+// angles to the path, on the upper side, except that neighbours closer than 4 steps go on opposite sides. s scales the labels.
+function l4Labels(spec,s){const a=spec.pts[0],b=spec.pts[1],len=Math.hypot(b.x-a.x,b.y-a.y),ux=(b.x-a.x)/len,uy=(b.y-a.y)/len;
+  const f=ux>=0?1:-1,nx=-uy*f,ny=ux*f,g=1.3+0.2*s; // n: unit normal pointing back up the field
+  Object.assign(a,{lx:-ux*g,ly:-uy*g-0.7*s,anchor:ux>0?'end':'start'});Object.assign(b,{lx:ux*g,ly:uy*g-0.7*s,anchor:ux>0?'start':'end'});
+  const along=p=>(p.x-a.x)*ux+(p.y-a.y)*uy,d=0.9+1.1*s;let side=1,prev=null;
+  spec.pts.filter(p=>p.opt!==undefined).sort((p,q)=>along(p)-along(q)).forEach(p=>{
+    side=prev&&along(p)-along(prev)<4?-side:1;const k=side>0?d:d+0.7*s; // the text box rises higher above its baseline than it drops below
+    Object.assign(p,{lx:side*nx*k,ly:side*ny*k-0.85*s,anchor:'middle'});prev=p;});}
 
 function heroFig(){const h=H();const a={x:37,y:h},b={x:58,y:h};
   return figHTML({id:'demohero',paths:[{pts:[a,b]}],pts:[{...a,label:'Start'},{...b,cls:'end',label:'End'}],extra:[{x:b.x+12,y:h}],ruler:{x1:a.x,x2:b.x,y:h},minW:40,grid:false,
@@ -1218,7 +1231,7 @@ function fieldHTML(q){if(!q.field)return '';const spec=JSON.parse(JSON.stringify
   let ys;const r=spec.ruler;if(r){spec.extra.push({x:r.x2+(r.x2>r.x1?12:-12),y:r.y});if(r.after&&!run.answered){ys=[r.y-6];delete spec.ruler;}} // room for "= N steps"; same crop once the ruler appears
   if(run.answered){if(q.pick)spec.pts.forEach(p=>{if(p.opt!==undefined){p.cls+=p.opt===q.correct?' right':p.opt===run.choice?' wrong':' dim';}});
     if(q.reveal)spec.pts=spec.pts.concat(q.reveal);if(q.triAfter&&spec.triangle)Object.assign(spec.triangle,q.triAfter);}
-  return figHTML(spec,{ys,phoneAspect:DEMO[run.i].n===1?2.8:1.6});}
+  return figHTML(spec,{ys,phoneAspect:DEMO[run.i].n===1?2.8:1.6,labels:q.cpCount?l4Labels:null});}
 function qHTML(){const d=DEMO[run.i],q=run.q,ok=run.answered&&run.choice===q.correct;
   const kind=q.pick?'pick':q.options.every(o=>o.length<=12)?'short':'txt';
   const opts=q.options.map((o,i)=>{let c='opt';if(run.answered){if(i===q.correct)c+=' right';else if(i===run.choice)c+=' wrong';}
