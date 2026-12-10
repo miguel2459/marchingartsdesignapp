@@ -57,47 +57,116 @@ button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 img,svg{max-width:100%}
 
-/* header + demo track (not links: the demo never leads into the full lesson) */
+/* compact header: brand and track on one row (track items are not links: the demo never leads into the full lesson) */
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
-.top-in{max-width:880px;margin:0 auto;padding:10px 16px 0;display:flex;flex-direction:column;gap:8px}
-.brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.top-in{max-width:1120px;margin:0 auto;padding:0 16px;min-height:52px;display:flex;align-items:stretch;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:8px;flex:none}
 .brand-title{font-family:var(--display);font-weight:700;font-size:1.25rem;letter-spacing:.01em;color:inherit;text-decoration:none}
-.tag{border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:.8rem;color:var(--muted)}
-.track{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;list-style:none;margin:0;padding:0}
-.trk{border-bottom:3px solid transparent;padding:4px 2px 7px;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
-.trk-n{font-family:var(--display);font-weight:700;font-size:1.05rem;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);line-height:1}
-.trk-t{font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tag{border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:.78rem;color:var(--muted)}
+.track{display:flex;gap:2px;list-style:none;margin:0;padding:0}
+.trk{display:flex;align-items:center;gap:7px;padding:0 4px;border-top:3px solid transparent;border-bottom:3px solid transparent}
+.trk-n{font-family:var(--display);font-weight:700;font-size:1rem;width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);line-height:1}
+.trk-t{font-size:.82rem;color:var(--muted);white-space:nowrap}
 .trk.passed .trk-n{background:var(--turf);border-color:var(--turf);color:#fff}
 .trk.missed .trk-n{border-color:var(--bad);color:var(--bad);background:var(--bad-bg)}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .trk.cur{border-bottom-color:var(--signal)}
 .trk.cur .trk-t{color:var(--ink)}
-@media (max-width:600px){.trk-t{display:none}}
+.vh,.trk-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (min-width:860px){.trk{padding:0 8px}.trk-t{position:static;width:auto;height:auto;overflow:visible;clip:auto}}
 
-main{max-width:880px;margin:0 auto;padding:20px 16px 40px}
+main{max-width:1120px;margin:0 auto;padding:14px 16px 32px}
 h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.05;margin:0}
-h1{font-size:clamp(2.3rem,7vw,3.6rem);letter-spacing:-.005em}
-h2{font-size:1.9rem}
+h1{font-size:clamp(2.3rem,6vw,3.6rem);letter-spacing:-.005em}
+h2{font-size:1.75rem}
+h3{font-size:1.4rem}
 p{margin:.6em 0}
-.prose{max-width:66ch}
 .muted{color:var(--muted)}
-.lede{font-size:1.1rem;max-width:58ch}
-.hero-fig{margin:0 0 18px}
-.levels-list{list-style:none;padding:0;margin:18px 0;display:grid;gap:6px;max-width:58ch}
-.levels-list li{display:grid;grid-template-columns:34px 1fr;align-items:baseline;gap:8px}
-.levels-list .n{font-family:var(--display);font-weight:700;font-size:1.3rem;color:var(--turf)}
-:root:not([data-theme="light"]) .levels-list .n{color:inherit}
+.lede{font-size:1.1rem;max-width:52ch}
 
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border:1.5px solid var(--ink);background:transparent;border-radius:8px;padding:10px 16px;cursor:pointer;font-weight:700;color:var(--ink);text-decoration:none;text-align:center}
 .btn.primary{background:var(--ink);color:var(--paper)}
-.btn-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 @media (max-width:520px){.btn-row .btn{width:100%}}
 
-.lvl-head .num{color:var(--muted);font-size:.95rem;margin:0 0 4px}
-.intro{border-left:3px solid var(--signal);padding:2px 0 2px 12px;margin:12px 0 20px;max-width:62ch}
+/* every screen: question side + field side. Phones and tablets stack them; from 860px they sit side by side. */
+.two{display:flex;flex-direction:column}
+.side,.play{display:contents}
+@media (min-width:860px){
+  .two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:40px;align-items:start}
+  .side,.play{display:block}
+}
+.fig-wrap .fig{margin:0;max-width:none}
+.ruler{position:relative;height:22px;margin-top:3px}
+.ruler span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-family:var(--display);font-weight:700;font-size:1rem;line-height:1.3;color:var(--muted)}
+.ruler small{font-size:.78em}
+.fig svg[style] .dot-label{font-size:calc(2px * var(--ls));stroke-width:calc(.4px * var(--ls))}
+.fig svg[style] .dot-label.opt{font-size:calc(2.4px * var(--ls))}
+.fnote{margin:0;color:var(--muted);font-size:.8rem;line-height:1.3}
+
+/* start + end */
+.start .side{display:flex;flex-direction:column}
+.start h1{order:1}.start .lede{order:2}.start .levels-list{order:3}.start .best{order:4}.start .btn-row{order:5}.start .fig-wrap{order:6;margin-top:18px}
+.levels-list{list-style:none;padding:0;margin:14px 0 4px;display:grid;gap:4px}
+.levels-list li{display:grid;grid-template-columns:30px 1fr;align-items:baseline;gap:6px}
+.levels-list .n{font-family:var(--display);font-weight:700;font-size:1.3rem;color:var(--turf)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .levels-list .n{color:inherit}}
+:root[data-theme="dark"] .levels-list .n{color:inherit}
+@media (max-width:699px){.start .btn-row{order:3}.start .levels-list{order:4}.start .best{order:5}}
+@media (min-width:860px){.start{padding-top:20px}.start .fig-wrap{margin-top:8px}}
+.end .keep{font-weight:700;margin-top:16px}
+.recap{margin-top:22px}
+.recap-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.recap-list li{display:flex;align-items:center;gap:10px;font-size:1.05rem}
+.recap-list .mk{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:700;border:2px solid var(--line)}
+.recap-list .ok .mk{background:var(--turf);border-color:var(--turf);color:#fff}
+.recap-list .no .mk{border-color:var(--bad);color:var(--bad);background:var(--bad-bg)}
+.recap-list .n{font-family:var(--display);font-weight:700;color:var(--muted);min-width:1ch}
+@media (min-width:860px){.recap{margin-top:0;padding-top:6px}}
+
+/* question */
+.q .lvl-head{order:1;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.q .lvl-head .num{order:2;margin:0;color:var(--muted);font-size:.9rem;white-space:nowrap}
+.q .tg-row{order:2}.q .intro{order:3}.q .ask{order:4}.q .card-wrap{order:5}.q .fig-wrap{order:6}.q .opts{order:7}.q .fb-box{order:8}
+.intro{border-left:3px solid var(--signal);padding:1px 0 1px 12px;margin:10px 0 12px;max-width:62ch;font-size:.97rem;line-height:1.5}
 .intro p{margin:0}
-.end .keep{font-weight:700;margin-top:18px}
-.opt{min-height:44px}
+.q .givens{margin-bottom:6px}
+.q .fcard{margin:10px 0 0}
+.q .opts{max-width:none;margin:12px 0 0}
+.q .opts.txt .opt{padding:8px 12px;font-size:.95rem;line-height:1.3}
+.q .opts.short{grid-template-columns:1fr 1fr}
+.q .opts.short .opt{text-align:center}
+.fb-box{margin-top:14px}
+.fb-box .fb{max-width:none}
+.fb-box .btn-row{margin-top:12px}
+.tg-row{display:none;gap:8px;margin:8px 0 4px}
+.tg{flex:1;display:inline-flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer;font-weight:700;font-size:.9rem;text-align:left}
+.tg::after{content:"";width:7px;height:7px;flex:none;margin-bottom:3px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.tg[aria-expanded="true"]{border-color:var(--ink)}
+.tg[aria-expanded="true"]::after{transform:rotate(-135deg);margin:3px 0 0}
+@media (max-width:699px){
+  .tg-row{display:flex}
+  .q.intro-closed .intro,.q.card-closed .card-wrap{display:none}
+  .q .intro{margin:6px 0 8px}
+  .q .ask .prompt.ask{font-size:1.05rem}
+}
+@media (min-width:600px){.q .opts.short{grid-template-columns:repeat(4,1fr)}.q .opts.txt{grid-template-columns:1fr 1fr}.q .opts.txt .opt{padding:10px 14px;font-size:1rem}}
+@media (min-width:860px){
+  .q .lvl-head{display:block}
+  .q .lvl-head .num{margin:0 0 2px}
+  .q .intro{margin:8px 0 14px}
+  .q .fig-wrap{margin-top:4px}
+  .q.answered .card-wrap{display:none}
+  .q.answered .intro{display:none} /* after answering, the feedback needs the room */
+}
+@media (max-width:699px){
+  .top-in{gap:8px}.brand{gap:6px}.brand-title{font-size:1.1rem}.tag{font-size:.72rem;padding:0 7px}
+  .trk{padding:0 2px}.trk-n{width:26px;height:26px;font-size:.95rem}
+  main{padding-top:10px}
+  .q .opts{margin-top:10px}
+  .q .opts.txt .opt{padding:6px 12px;font-size:.92rem;line-height:1.25}
+  .q h2{font-size:1.55rem}
+  .tg-row{margin:6px 0 2px}
+}
 
 /* demo-sync:css:start  Copied from the lesson by tools/demo-sync.mjs. Do not edit here. */
 .fig{margin:16px 0;max-width:620px}
@@ -185,7 +254,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 
 /* demo-sync:css:end */
 
-.foot{max-width:880px;margin:0 auto;padding:18px 16px 30px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;font-size:.9rem;color:var(--muted)}
+.foot{max-width:1120px;margin:0 auto;padding:18px 16px 30px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;font-size:.9rem;color:var(--muted)}
 .foot a{color:var(--ink)}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
@@ -337,16 +406,32 @@ function placeLabels(pts,v,force,more){
   pts.forEach(p=>{if(p.label&&!isOpt(p)&&p.lx===undefined&&p.ly===undefined)place(p,C,0.9*p.label.length,2,1);});}
 function moveMarcher(m,x,y){m.setAttribute('transform',`translate(${x},${y})`);}
 let svgSeq=0;
+// Box around the "Front hash" label: [x, anchor, baseline y] in field coords.
+const fhBoxOf=([x,a,y])=>({x0:a==='start'?x-0.2:x-7.8,x1:a==='start'?x+7.8:x+0.2,y0:y-0.4,y1:y+1.3});
 function fieldSVG(spec){
   const h=H();const id=spec.id||('f'+(++svgSeq));
   const all=[];(spec.pts||[]).forEach(p=>all.push(p));(spec.paths||[]).forEach(pa=>pa.pts.forEach(p=>all.push(p)));if(spec.marcher)all.push(spec.marcher);(spec.extra||[]).forEach(p=>all.push(p));(spec.rulers||[]).forEach(r=>all.push({x:r.x2+(r.x2>r.x1?12:-12),y:r.y})); // room for "= N steps"
   const triSpecs=[spec.triangle,...(spec.triangles||[])].filter(Boolean); // spec.triangles: extra triangles (compare)
   triSpecs.forEach(t=>triBounds(t).forEach(p=>all.push(p)));
+  // Cropped figures: boxes around the triangle's A, B and C labels, kept clear by "Front hash" and the dot labels.
+  const triBoxes=spec.crop?triSpecs.flatMap(t=>{const g=triGeom(t),out=[];
+    if(g.A>0)out.push({x0:g.m.x-3.2,x1:g.m.x+3.2,y0:g.aBelow?t.y1-2.9:t.y1+0.4,y1:g.aBelow?t.y1-0.5:t.y1+2.7});
+    if(g.B>0)out.push({x0:g.sx<0?t.x2-7.4:t.x2+0.8,x1:g.sx<0?t.x2-0.8:t.x2+7.4,y0:g.m.y-1.4,y1:g.m.y+1.6});
+    out.push({x0:g.cl.x-4.2,x1:g.cl.x+4.2,y0:g.cl.y-1.8,y1:g.cl.y+1.8});return out;}):[];
   if(!all.length)all.push({x:80,y:h});
   const v=computeView(all,spec.minW||40);
-  const pad=1.5,padX=3.2,band=5;const vbX=v.x0-padX,vbY=-v.y1-pad,vbW=(v.x1-v.x0)+2*padX,top=v.y1+pad; // padX: room for the edge yard numbers
+  const pad=1.5,padX=3.2,band=5;const vbX=v.x0-padX,vbW=(v.x1-v.x0)+2*padX; // padX: room for the edge yard numbers
+  let vbY=-v.y1-pad,top=v.y1+pad,vbH=top+band,lo=0;
+  // spec.crop {aspect, ys}: depth trimmed to the content and padded to width ÷ height = aspect. The depth reference stays in view:
+  // the front hash, or the front sideline when every dot is named off the sideline. Step rulers and extra crop.ys stay in view too.
+  // No yard numbers in front of the sideline: the page names the yard lines under the figure instead.
+  if(spec.crop){let ys=all.map(p=>p.y).concat(...[spec.ruler,...(spec.rulers||[])].filter(Boolean).map(r=>r.y-6),...(spec.crop.ys||[]));
+    ys=ys.concat(ys.every(y=>y<h/2)?0:h);let a=Math.min(...ys)-3.2,b=Math.max(...ys)+4.2;const need=vbW/spec.crop.aspect;
+    if(b-a<need){const c=(need-(b-a))/2;a-=c;b+=c;}
+    if(a<0.8){b+=Math.max(0,-0.6-a);a=-0.6;}if(b>DEPTH){a-=b-DEPTH;b=DEPTH;}
+    lo=Math.max(0,a);vbY=-round2(b);top=round2(b);vbH=round2(b-a);}
   const grid=spec.grid===undefined?true:spec.grid;
-  let s=`<svg class="field" id="${id}" viewBox="${vbX} ${vbY} ${vbW} ${top+band}" role="img" aria-label="${esc(spec.aria||'Top-down view of the field')}" preserveAspectRatio="xMidYMid meet">`;
+  let s=`<svg class="field" id="${id}" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" role="img" aria-label="${esc(spec.aria||'Top-down view of the field')}" preserveAspectRatio="xMidYMid meet">`;
   s+=`<rect x="${vbX}" y="${vbY}" width="${vbW}" height="${top}" fill="var(--turf)"/>`;
   for(let k=Math.floor(vbX/8);k*8<vbX+vbW;k++){if(k%2===0){const rx=Math.max(vbX,8*k);s+=`<rect x="${rx}" y="${vbY}" width="${Math.min(8*k+8,vbX+vbW)-rx}" height="${top}" fill="var(--turf-2)"/>`;}}
   s+=`<rect x="${vbX}" y="0" width="${vbW}" height="${band}" fill="var(--apron)"/>`;
@@ -357,15 +442,24 @@ function fieldSVG(spec){
   for(let k=Math.max(0,Math.ceil(vbX/8));k<=Math.min(20,Math.floor((vbX+vbW)/8));k++){
     s+=`<line class="yl${k===0||k===20?' goal':''}" x1="${8*k}" y1="0" x2="${8*k}" y2="${vbY}"/>`;
     const lab=k===0||k===20?'G':k===10?'50':`<tspan class="sd">${k<10?'S1 ':'S2 '}</tspan>${k<10?5*k:5*(20-k)}`;
-    s+=`<text class="yl-label" x="${8*k}" y="3.3">${lab}</text>`;
+    if(!spec.crop)s+=`<text class="yl-label" x="${8*k}" y="3.3">${lab}</text>`;
   }
   s+=`<line class="sideline" x1="${vbX}" y1="0" x2="${vbX+vbW}" y2="0"/>`;
-  s+=`<text class="ref-label" x="${v.x0+0.6}" y="${-h-1}">Front hash</text>`; // inside the first 8-step gap, clear of the yard lines
+  // "Front hash" sits inside the first 8-step gap, clear of the yard lines; cropped figures use whichever end has fewer dots near the hash.
+  // "Front hash" sits inside the first 8-step gap, clear of the yard lines. Cropped figures try both ends, above and below the hash,
+  // and take the spot with the least overlap with dots, fixed labels and triangle labels; it's left out when the hash is out of view.
+  let fh=[v.x0+0.6,'start',h+1];
+  if(spec.crop){const ob=[...all.map(p=>({x0:p.x-1,x1:p.x+1,y0:p.y-1,y1:p.y+1})),...(spec.pts||[]).filter(p=>p.label&&p.lx!==undefined).map(p=>{const w=0.9*p.label.length,x=p.x+p.lx,an=p.anchor||'start',x0=an==='start'?x:an==='end'?x-w:x-w/2;return {x0,x1:x0+w,y0:p.y+p.ly-0.4,y1:p.y+p.ly+2};}),
+      ...triBoxes];
+    const ovl=(a,c)=>Math.max(0,Math.min(a.x1,c.x1)-Math.max(a.x0,c.x0))*Math.max(0,Math.min(a.y1,c.y1)-Math.max(a.y0,c.y0));let bestA=Infinity;
+    for(const c of [[v.x0+0.6,'start',h+1],[v.x1-0.6,'end',h+1],[v.x0+0.6,'start',h-2],[v.x1-0.6,'end',h-2]]){const bx=fhBoxOf(c);const o=ob.reduce((t,q)=>t+ovl(bx,q),0);if(o<bestA-1e-9){bestA=o;fh=c;}}}
+  const fhBox=spec.crop?fhBoxOf(fh):{x0:v.x0,x1:v.x0+8,y0:h+0.5,y1:h+2.6},fhShow=!spec.crop||(fhBox.y0>=lo&&fhBox.y1<=top);
+  if(fhShow)s+=`<text class="ref-label" x="${fh[0]}" y="${-fh[2]}"${fh[1]==='end'?' text-anchor="end"':''}>Front hash</text>`;
   (spec.legs||[]).forEach(l=>{s+=`<line class="leg" x1="${l.x1}" y1="${-l.y1}" x2="${l.x2}" y2="${-l.y2}"/><text class="leg-label" x="${l.tx}" y="${-l.ty}" text-anchor="${l.anchor||'middle'}">${esc(l.label)}</text>`;});
   const tris=triSpecs.map((t,i)=>triSVG(t,id+'t'+i));tris.forEach(t=>s+=t.under);
   (spec.paths||[]).forEach((pa,i)=>{s+=gradPath(pa.pts,id+'p'+i,pa.cls);});
-  placeLabels(spec.pts||[],{x0:vbX,x1:vbX+vbW,y0:0,y1:top},spec.place,
-    [{x0:vbX,x1:vbX+vbW,y0:h-0.55,y1:h+0.55},{x0:vbX,x1:vbX+vbW,y0:0,y1:0.75},...(spec.place?[{x0:v.x0,x1:v.x0+8,y0:h+0.5,y1:h+2.6},...(spec.marcher?[{x0:spec.marcher.x-0.9,x1:spec.marcher.x+0.9,y0:spec.marcher.y-0.9,y1:spec.marcher.y+0.9}]:[])]:[])]); // avoid hash + sideline ticks, Front hash label, marcher
+  placeLabels(spec.pts||[],{x0:vbX,x1:vbX+vbW,y0:lo,y1:top},spec.place||!!spec.crop,
+    [{x0:vbX,x1:vbX+vbW,y0:h-0.55,y1:h+0.55},{x0:vbX,x1:vbX+vbW,y0:0,y1:0.75},...triBoxes,...(spec.place||spec.crop?[fhBox,...(spec.marcher?[{x0:spec.marcher.x-0.9,x1:spec.marcher.x+0.9,y0:spec.marcher.y-0.9,y1:spec.marcher.y+0.9}]:[])]:[])]); // avoid hash + sideline ticks, Front hash label, marcher
   (spec.pts||[]).forEach(p=>{s+=xDot(p);});
   if(spec.marcher)s+=`<g class="marcher" id="${id}m" data-y="${-spec.marcher.y}" transform="translate(${spec.marcher.x},${-spec.marcher.y})"><circle class="mo" r=".75"/><circle class="mr" r=".75"/><circle class="mc" r=".17"/></g>`;
   tris.forEach(t=>s+=t.over);
@@ -1041,10 +1135,10 @@ function gen4(qz){return (GEN4[P4[qz.i]]||gen4_half)();}
 
 /* ---------- the demo ---------- */
 // Level 2: the lesson's gen2_sizeOffOff (step size, both dots off a line), kept only when the path crosses a yard line,
-// the step size isn't a whole number, and every wrong answer is a named mistake.
+// the step size isn't a whole number, every wrong answer is a named mistake, and the "= N steps" total fits on the field.
 function demo2_offOff(){let q;
-  for(let g=0;g<400;g++){q=gen2_sizeOffOff();const [a,b]=q.field.pts.map(p=>p.x);
-    if(q.why&&rulerSegments(a,b).length>=2&&!/^\d+-to-5$/.test(q.options[q.correct])&&q.options.every((o,i)=>i===q.correct||q.why[o]))return q;}
+  for(let g=0;g<400;g++){q=gen2_sizeOffOff();const [a,b]=q.field.pts.map(p=>p.x),e=b+(b>a?12:-12);
+    if(q.why&&e>=0&&e<=160&&rulerSegments(a,b).length>=2&&!/^\d+-to-5$/.test(q.options[q.correct])&&q.options.every((o,i)=>i===q.correct||q.why[o]))return q;}
   return q;}
 // Level 4: a diagonal checkpoint, pick the dot. Every option lies on the path: each wrong dot is a real mistake that
 // still lands on the line. Fixed move (30 over, 12 back, 24 counts, count 8) so the dots stay at least 2.5 steps apart;
@@ -1058,24 +1152,28 @@ function demo4_diag(){const h=H(),L=30,D=12,C=24,X=8,path=Math.hypot(L,D),f=frac
     [at(X/(C-X)),q=>`That dot, ${lc(posDesc(q))}, is ${X} ÷ ${C-X} = ${fracTxt(X,C-X)} of the way: count ÷ counts left. Divide by the total counts: ${X} ÷ ${C} = ${f}.`]];
   const all=shuffle([{p,c:1},...wrong.map(([q,w])=>({p:q,w:w(q)}))]),P='PQRS',why={};
   all.forEach((it,i)=>{if(it.w)why[P[i]]=it.w;});
-  const field=cpField(m);field.pts=field.pts.concat(all.map((it,i)=>({x:it.p.x,y:it.p.y,label:P[i],cls:'opt',opt:i})));
-  return {prompt:`Where should you be on count ${X}?`,givens:[gStart(posDesc(m.a)),G('A (lateral)',`${L} steps ${sideTxt(m.s)}`),G('B (depth)',`${D} steps ${dir}`),gCounts(C)],
+  const field=cpField(m);field.place=false; // labels are placed when drawn (l4Labels), at the size the screen needs
+  field.pts=field.pts.concat(all.map((it,i)=>({x:it.p.x,y:it.p.y,label:P[i],cls:'opt',opt:i})));
+  return {cpCount:X,prompt:`Where should you be on count ${X}?`,givens:[gStart(posDesc(m.a)),G('A (lateral)',`${L} steps ${sideTxt(m.s)}`),G('B (depth)',`${D} steps ${dir}`),gCounts(C)],
     field,options:all.map((it,i)=>P[i]),correct:all.findIndex(it=>it.c),why,explain:cpExplain(m,X,p),pick:true,formula:'cp'};}
 const DEMO=[
   {n:1,title:'Where am I?',gen:()=>gen1({i:0,used:new Set()}), // P1[0] = 'name'
    intro:()=>`Every spot on the field has two parts: side to side (<b>lateral</b>) and front to back (<b>depth</b>). Say lateral first, then depth. The ruler of the field is the <b>8-to-5</b>: 8 steps every 5 yards, so yard lines are <b>8 steps</b> apart. On a high school field the front hash is <b>${H()} steps</b> from the front sideline.`},
   {n:2,title:'Step size is math',gen:demo2_offOff,
-   intro:()=>`Every step size question is one question: <b>how many 8-to-5 steps to my dot, and how many counts do I have?</b> Then <b>step size = (8 × counts) ÷ steps</b>. Bigger number, smaller step.`},
+   intro:()=>`How many 8-to-5 steps to your dot, and how many counts do you have? Then use the formula. Bigger number, smaller step.`},
   {n:3,title:'Diagonal step size',gen:gen3_ssClean,
-   intro:()=>`When your path goes over and forward or back at once, it's a diagonal, and every diagonal hides a right triangle. <b>A</b> is steps over, <b>B</b> is steps forward or back, and <b>C = √(A² + B²)</b> is the path you march. Then it's Level 2 again: <b>step size = (8 × counts) ÷ C</b>.`},
+   intro:()=>`A diagonal hides a right triangle. <b>A</b> is steps over, <b>B</b> is steps forward or back, and <b>C = √(A² + B²)</b> is the path you march. Then it's Level 2 again with C.`},
   {n:4,title:'Checkpoints',gen:demo4_diag,
-   intro:()=>`<b>Where's my dot on count ___?</b> However far you are through the counts, that's how far you are through the move. Count 4 of 16 is ¼ of the counts, so you're ¼ of the way there. On a diagonal, take that fraction of A (lateral) and of B (depth) separately.`},
+   intro:()=>`However far you are through the counts, that's how far you are through the move. On a diagonal, take that fraction of <b>A</b> and of <b>B</b> separately.`},
 ];
 const FB_RIGHT=['Nailed it.','Exactly right.','That\'s it.','Yes!'];
 const FB_WRONG=['Not quite. Let\'s walk it.','Close! Here\'s the count.','Good try. Let\'s look at it together.'];
-const fbHeader=(n,ok)=>n<2?(ok?'Correct.':'Not quite.'):(ok?pick(FB_RIGHT):pick(FB_WRONG));
+const fbHeader=(n,ok,q)=>n<2?(ok?'Correct.':'Not quite.'):ok?pick(FB_RIGHT):
+  n===4?pick([`Not quite. Let's find your dot on count ${q.cpCount}.`,`Good try. Let's walk it to count ${q.cpCount}.`]):pick(FB_WRONG);
 
 let view='start', run=null; // run: {i, q, answered, choice, score, fbh}
+// Phone toggles: open or closed for the rest of this visit (memory only, nothing saved).
+const TG={intro:false,card:false};
 function newQ(){const d=DEMO[run.i];run.q=d.gen();run.answered=false;run.choice=null;run.fbh='';}
 function start(){run={i:0,score:0,res:[]};newQ();view='q';}
 
@@ -1086,51 +1184,99 @@ function trackHTML(){const cur=view==='q'?run.i:view==='end'?4:-1;
   return DEMO.map((d,i)=>`<li class="trk${st(i)}${i===cur?' cur':''}"${i===cur?' aria-current="step"':''}><span class="trk-n">${d.n}</span><span class="trk-t">${d.title}</span>${sr(i)}</li>`).join('')+
     `<li class="trk${view==='end'?' cur':''}"${view==='end'?' aria-current="step"':''}><span class="trk-n">✓</span><span class="trk-t">Score</span></li>`;}
 
-function heroFig(){const h=H();const a={x:37,y:h},b={x:58,y:h};
-  return fieldSVG({id:'demohero',paths:[{pts:[a,b]}],pts:[{...a,label:'Start'},{...b,cls:'end',label:'End'}],ruler:{x1:a.x,x2:b.x,y:h},minW:48,grid:false,
-    aria:'A marcher path from 3 outside the S1 25 to 2 inside the S1 35 on the front hash, 21 steps'});}
+// Layout mode: 'wide' (two columns, from 860px), 'mid' (stacked, everything open), 'phone' (below 700px, toggles).
+const mode=()=>innerWidth>=860?'wide':innerWidth<700?'phone':'mid';
+// The field is cropped in depth to fit beside or above the answers; yard lines are named under it (honest ruler),
+// and when the crop leaves out the sideline a note says how far away it is.
+function figHTML(spec,o){o=o||{};const md=mode();
+  spec.crop={aspect:md==='phone'?(o.phoneAspect||1.6):md==='mid'?2.2:2,ys:o.ys};spec.minW=md==='phone'?Math.min(spec.minW||40,32):(spec.minW||40);
+  let svg=fieldSVG(spec);
+  if(o.labels){ // labels sized for the screen: on phones at least about 13px tall, though the field is scaled down
+    const W=md==='phone'?innerWidth-32:md==='mid'?Math.min(innerWidth,1120)-32:(Math.min(innerWidth,1120)-72)*7/12;
+    const ls=md==='phone'?Math.max(1,13.5/(2*W/+svg.match(/viewBox="([^"]+)"/)[1].split(' ')[2])):1;
+    o.labels(spec,ls);svg=fieldSVG(spec).replace('<svg class="field"',`<svg class="field" style="--ls:${ls.toFixed(3)}"`);}
+  const [vx,vy,vw,vh]=svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);let r='';
+  for(let k=Math.max(0,Math.ceil(vx/8));k<=Math.min(20,Math.floor((vx+vw)/8));k++){
+    const n=k===0||k===20?'G':k===10?'50':lineName(k);const sp=n.indexOf(' ');
+    r+=`<span style="left:${((8*k-vx)/vw*100).toFixed(3)}%">${sp>0?`<small>${n.slice(0,sp)}</small> ${n.slice(sp+1)}`:n}</span>`;}
+  const sideline=vy+vh>=-0.01,hash=-H()>=vy&&-H()<=vy+vh;
+  const note=!sideline?`Front sideline: ${H()} steps in front of the hash (not shown).`:!hash?`Front hash: ${H()} steps from the front sideline (not shown).`:'';
+  return `<div class="fig-wrap"><figure class="fig">${svg}</figure><div class="ruler" aria-hidden="true">${r}</div>${note?`<p class="fnote">${note}</p>`:''}</div>`;}
 
-function startHTML(){return `<section><figure class="hero-fig">${heroFig()}</figure>
+// Level 4 labels, placed not searched. Start and End sit beyond the ends of the path. Each letter sits beside its dot at right
+// angles to the path, on the upper side, except that neighbours closer than 4 steps go on opposite sides. s scales the labels.
+function l4Labels(spec,s){const a=spec.pts[0],b=spec.pts[1],len=Math.hypot(b.x-a.x,b.y-a.y),ux=(b.x-a.x)/len,uy=(b.y-a.y)/len;
+  const f=ux>=0?1:-1,nx=-uy*f,ny=ux*f,g=1.3+0.2*s; // n: unit normal pointing back up the field
+  Object.assign(a,{lx:-ux*g,ly:-uy*g-0.7*s,anchor:ux>0?'end':'start'});Object.assign(b,{lx:ux*g,ly:uy*g-0.7*s,anchor:ux>0?'start':'end'});
+  const along=p=>(p.x-a.x)*ux+(p.y-a.y)*uy,d=0.9+1.1*s;let side=1,prev=null;
+  spec.pts.filter(p=>p.opt!==undefined).sort((p,q)=>along(p)-along(q)).forEach(p=>{
+    side=prev&&along(p)-along(prev)<4?-side:1;const k=side>0?d:d+0.7*s; // the text box rises higher above its baseline than it drops below
+    Object.assign(p,{lx:side*nx*k,ly:side*ny*k-0.85*s,anchor:'middle'});prev=p;});}
+
+function heroFig(){const h=H();const a={x:37,y:h},b={x:58,y:h};
+  return figHTML({id:'demohero',paths:[{pts:[a,b]}],pts:[{...a,label:'Start'},{...b,cls:'end',label:'End'}],extra:[{x:b.x+12,y:h}],ruler:{x1:a.x,x2:b.x,y:h},minW:40,grid:false,
+    aria:'A marcher path from 3 outside the S1 25 to 2 inside the S1 35 on the front hash, 21 steps'},{phoneAspect:2});}
+
+function startHTML(){return `<section class="two start"><div class="side">
 <h1>Try the MADA Lessons demo</h1>
 <p class="lede">Four questions, one from each level of Field Reading &amp; Step Size. About 3 minutes. Get ${PASS} right to pass.</p>
 <ol class="levels-list">${DEMO.map(d=>`<li><span class="n">${d.n}</span><span>${d.title}</span></li>`).join('')}</ol>
-${best!==null?`<p class="muted">Best so far: ${best} / 4</p>`:''}
-<div class="btn-row"><button class="btn primary" data-act="start">Start the demo</button></div></section>`;}
+${best!==null?`<p class="muted best">Best so far: ${best} / 4</p>`:''}
+<div class="btn-row"><button class="btn primary" data-act="start">Start the demo</button></div></div>
+<div class="play">${heroFig()}</div></section>`;}
 
 // Same card, field and feedback rules as the lesson's practice check.
-const cardHTML=(q,n)=>formulaCard(q,n);
 function fieldHTML(q){if(!q.field)return '';const spec=JSON.parse(JSON.stringify(q.field));spec.pts=spec.pts||[];spec.extra=q.reveal||[];
-  if(spec.ruler&&spec.ruler.after&&!run.answered)delete spec.ruler;
+  if(spec.triangle)spec.pts.forEach(p=>{delete p.lx;delete p.ly;delete p.anchor;}); // placed around the triangle's labels instead of fixed spots
+  let ys;const r=spec.ruler;if(r){spec.extra.push({x:r.x2+(r.x2>r.x1?12:-12),y:r.y});if(r.after&&!run.answered){ys=[r.y-6];delete spec.ruler;}} // room for "= N steps"; same crop once the ruler appears
   if(run.answered){if(q.pick)spec.pts.forEach(p=>{if(p.opt!==undefined){p.cls+=p.opt===q.correct?' right':p.opt===run.choice?' wrong':' dim';}});
     if(q.reveal)spec.pts=spec.pts.concat(q.reveal);if(q.triAfter&&spec.triangle)Object.assign(spec.triangle,q.triAfter);}
-  return `<figure class="fig">${fieldSVG(spec)}</figure>`;}
+  return figHTML(spec,{ys,phoneAspect:DEMO[run.i].n===1?2.8:1.6,labels:q.cpCount?l4Labels:null});}
 function qHTML(){const d=DEMO[run.i],q=run.q,ok=run.answered&&run.choice===q.correct;
+  const kind=q.pick?'pick':q.options.every(o=>o.length<=12)?'short':'txt';
   const opts=q.options.map((o,i)=>{let c='opt';if(run.answered){if(i===q.correct)c+=' right';else if(i===run.choice)c+=' wrong';}
     return `<button class="${c}" data-act="answer" data-i="${i}"${run.answered?' disabled':''}>${o}</button>`;}).join('');
-  return `<section class="lvl"><div class="lvl-head"><p class="num">Level ${d.n} of 4</p><h2>${d.title}</h2></div>
-<div class="intro"><p>${d.intro()}</p></div>
-<div class="qmeta"><span>Question ${run.i+1} of 4</span><span>${run.score} correct</span></div><div class="qbar"><span style="width:${run.i/4*100}%"></span></div>
-${promptHTML(q)}${cardHTML(q,d.n)}${fieldHTML(q)}<div class="opts${q.pick?' pick':''}" role="group" aria-label="Answers">${opts}</div>
-${run.answered?`<div class="fb ${ok?'ok':'no'}" role="status"><p class="fb-h">${run.fbh}</p><p>${q.explain}</p>${!ok&&q.why&&q.why[q.options[run.choice]]?`<p>${q.why[q.options[run.choice]]}</p>`:''}</div>
-<div class="btn-row"><button class="btn primary" data-act="next" id="nextBtn">${run.i===3?'See your score':'Next question'}</button></div>`:''}</section>`;}
+  const card=formulaCard(q,d.n);
+  const tg=(k,id,label)=>`<button class="tg" data-act="tg" data-k="${k}" aria-controls="${id}" aria-expanded="${TG[k]}">${label}</button>`;
+  return `<section class="two q${run.answered?' answered':''}${TG.intro?'':' intro-closed'}${TG.card?'':' card-closed'}"><div class="side">
+<div class="lvl-head"><p class="num">Level ${d.n} of 4</p><h2>${d.title}</h2></div>
+<div class="tg-row">${tg('intro','q-intro','About this level')}${card?tg('card','q-card','How to solve it'):''}</div>
+<div class="intro" id="q-intro"><p>${d.intro()}</p></div>
+<div class="ask">${promptHTML(q)}</div>
+${card?`<div class="card-wrap" id="q-card">${card}</div>`:''}
+${run.answered?`<div class="fb-box"><div class="fb ${ok?'ok':'no'}" role="status"><p class="fb-h">${run.fbh}</p><p>${q.explain}</p>${!ok&&q.why&&q.why[q.options[run.choice]]?`<p>${q.why[q.options[run.choice]]}</p>`:''}</div>
+<div class="btn-row"><button class="btn primary" data-act="next" id="nextBtn">${run.i===3?'See your score':'Next question'}</button></div></div>`:''}
+</div><div class="play">${fieldHTML(q)}<div class="opts ${kind}${q.pick?' pick':''}" role="group" aria-label="Answers">${opts}</div></div></section>`;}
 function endHTML(){const pass=run.score>=PASS;
-  return `<section class="end"><h2>Your demo score</h2>
+  return `<section class="two end"><div class="side"><h2>Your demo score</h2>
 <div class="score"><span class="big">${run.score}</span><span class="of">/ 4</span></div>
 <p class="prompt">${pass?'Passed. That\'s a taste of all four levels.':`You need ${PASS} to pass. Try again for new questions.`}</p>
 <p class="keep">Got a join link from your coach? Open it to keep going.</p>
-<div class="btn-row"><a class="btn primary" href="/pilot/">Directors: join the free pilot</a><button class="btn" data-act="again">Try again</button></div></section>`;}
+<div class="btn-row"><a class="btn primary" href="/pilot/">Directors: join the free pilot</a><button class="btn" data-act="again">Try again</button></div></div>
+<div class="play"><div class="recap"><h3>Your four questions</h3><ol class="recap-list">${DEMO.map((d,i)=>{const ok=!!run.res[i];
+  return `<li class="${ok?'ok':'no'}"><span class="mk" aria-hidden="true">${ok?'✓':'✗'}</span><span class="n">${d.n}</span><span>${d.title}<span class="vh">${ok?', correct':', missed'}</span></span></li>`;}).join('')}</ol></div></div></section>`;}
 
-function render(){document.getElementById('track').innerHTML=trackHTML();
+let lastMode=mode();
+function render(){lastMode=mode();document.getElementById('track').innerHTML=trackHTML();
   document.getElementById('app').innerHTML=view==='q'?qHTML():view==='end'?endHTML():startHTML();}
 function go(v){view=v;render();window.scrollTo(0,0);}
+// After answering on a phone or tablet the feedback sits under the answers: bring the answers, feedback and Next into view.
+function showFeedback(){const nb=document.getElementById('nextBtn');if(!nb)return;nb.focus({preventScroll:true});if(mode()==='wide')return;
+  const top=document.querySelector('.top').offsetHeight,y=el=>el.getBoundingClientRect().top+scrollY-top-10;
+  const need=nb.getBoundingClientRect().bottom+scrollY-innerHeight+12; // answers at the top, unless that hides Next
+  window.scrollTo(0,Math.max(0,Math.min(y(document.querySelector('.fb-box')),Math.max(y(document.querySelector('.q .opts')),need))));}
 
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
   if(a==='start'||a==='again'){start();render();window.scrollTo(0,0);return;}
+  if(a==='tg'){const k=el.dataset.k;TG[k]=!TG[k];el.setAttribute('aria-expanded',String(TG[k]));
+    document.querySelector('.q').classList.toggle(k==='intro'?'intro-closed':'card-closed',!TG[k]);return;}
   if(a==='answer'&&run&&!run.answered){run.answered=true;run.choice=+el.dataset.i;const ok=run.choice===run.q.correct;if(ok)run.score++;run.res[run.i]=ok;
-    run.fbh=fbHeader(DEMO[run.i].n,ok);render();const nb=document.getElementById('nextBtn');if(nb)nb.focus({preventScroll:true});return;}
+    run.fbh=fbHeader(DEMO[run.i].n,ok,run.q);render();showFeedback();return;}
   if(a==='next'&&run&&run.answered){if(run.i===3){best=Math.max(best||0,run.score);save();return go('end');}
     run.i++;newQ();render();window.scrollTo(0,0);return;}
 });
+// The crop and the layout change at 700px and 860px: redraw when the width crosses one.
+addEventListener('resize',()=>{if(mode()!==lastMode){const f=document.activeElement&&document.activeElement.id;render();if(f&&document.getElementById(f))document.getElementById(f).focus({preventScroll:true});}});
 load();render();
 </script>
 </body>
