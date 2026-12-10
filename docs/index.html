@@ -101,18 +101,6 @@ p{margin:.6em 0}
 .ct-tick{top:39px;width:2px;height:14px;margin-left:-1px;border-radius:1px;background:var(--muted)}
 .ct-cp{top:33px;width:10px;height:26px;margin-left:-5px;border-radius:3px;background:var(--signal);border:1.5px solid #0B1526}
 .ct-disc{top:30px;width:32px;height:32px;margin-left:-16px;border-radius:50%;background:var(--signal);border:2px solid #0B1526}
-/* Plays once when the strip first scrolls into view (JS adds .armed, then .go). Left is keyed to time, so the pace is even;
-   the disc swells once as it crosses counts 4, 8 and 12. Without JS, or with reduced motion, it simply rests at End. */
-@keyframes ct-go{
-  0%{left:0;transform:scale(1)}
-  22%{left:22%;transform:scale(1)} 25%{left:25%;transform:scale(1.4)} 28%{left:28%;transform:scale(1)}
-  47%{left:47%;transform:scale(1)} 50%{left:50%;transform:scale(1.4)} 53%{left:53%;transform:scale(1)}
-  72%{left:72%;transform:scale(1)} 75%{left:75%;transform:scale(1.4)} 78%{left:78%;transform:scale(1)}
-  100%{left:100%;transform:scale(1)}
-}
-.counts.armed .ct-disc{left:0}
-.counts.go .ct-disc{animation:ct-go 3s linear .3s 1 both}
-@media (prefers-reduced-motion: reduce){.counts .ct-disc{left:100% !important;animation:none !important}}
 .ct-x{top:30px;width:32px;height:32px;margin-left:-16px}
 .ct-x path{fill:none;stroke-linecap:round}
 .ct-x .xo{stroke:#0B1526;stroke-width:.5}
@@ -557,13 +545,6 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
     how.setAttribute('aria-expanded',String(open));card.classList.toggle('closed',!open);});
   if(mq.addEventListener)mq.addEventListener('change',drawField);else mq.addListener(drawField);
   render(null);
-})();
-(function(){ // hero count strip: play once when it first comes into view
-  var c=document.querySelector('.counts');
-  if(!c||!('IntersectionObserver' in window)||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  c.classList.add('armed');
-  var io=new IntersectionObserver(function(es){if(es.some(function(e){return e.isIntersecting;})){c.classList.add('go');io.disconnect();}},{threshold:0.6});
-  io.observe(c);
 })();
 </script>
 </body>
