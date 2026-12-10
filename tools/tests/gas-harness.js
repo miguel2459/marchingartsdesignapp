@@ -45,6 +45,21 @@ class FakeSheet {
   }
   getLastRow() { let m = 0; for (const k of this.cells.keys()) m = Math.max(m, +k.split(',')[0]); return m; }
   getMaxColumns() { return 26; }
+  getMaxRows() { return Math.max(this.getLastRow(), this.maxRows || 1000); }
+  getFrozenRows() { return 1; }
+  insertRowsAfter(after, n) { this.maxRows = this.getMaxRows() + n; }
+  // Sheets semantics: rows below move up; refuse to delete every non-frozen row
+  deleteRows(start, n) {
+    if (this.getMaxRows() - n <= this.getFrozenRows()) throw new Error('cannot delete all non-frozen rows');
+    const moved = new Map();
+    for (const [k, v] of this.cells) {
+      const [r, c] = k.split(',').map(Number);
+      if (r < start) moved.set(k, v); else if (r >= start + n) moved.set((r - n) + ',' + c, v);
+    }
+    this.cells = moved;
+    if (this.maxRows) this.maxRows -= n;
+  }
+  deleteRow(r) { this.deleteRows(r, 1); }
   getRange(a, b, c, d) {
     if (typeof a === 'string') return new FakeRange(this, 1, 1, 1, 1);
     return new FakeRange(this, a, b, c, d);
@@ -75,6 +90,7 @@ function load(codePath, world, opts) {
   const RealDate = Date;
   class FixedDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(FIXED); } static now() { return FIXED; } }
   const summaryCalls = [];
+  const alerts = [];
 
   const ctx = {
     console, JSON, Set, Map, Array, Object, String, Number, RegExp, Error, encodeURIComponent, parseInt, isNaN,
@@ -83,6 +99,7 @@ function load(codePath, world, opts) {
     SpreadsheetApp: {
       openById: id => { if (id === 'HUB') return hub; if (!files[id]) throw new Error('no file ' + id); return files[id]; },
       getActiveSpreadsheet: () => hub, flush() {},
+      getUi: () => ({ alert: m => { alerts.push(String(m)); } }),
     },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k === 'HUB_ID' ? 'HUB' : null), setProperty() {}, deleteProperty() {} }) },
     CacheService: { getScriptCache: () => ({ get: k => (cache.has(k) ? cache.get(k) : null), put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) }) },
@@ -101,7 +118,7 @@ function load(codePath, world, opts) {
   const realSummary = ctx.rebuildSummary_;
   ctx.rebuildSummary_ = (cls, ss) => { summaryCalls.push(cls.code); return realSummary(cls, ss); };
   ctx.log_ = (t, d) => logs.push([t, String(d)]);
-  return { ctx, hub, files, cache, logs, lockState, summaryCalls };
+  return { ctx, hub, files, cache, logs, lockState, summaryCalls, alerts };
 }
 
 module.exports = { load };

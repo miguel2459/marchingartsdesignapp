@@ -165,16 +165,19 @@ t('existing students keep codes after an add', () => {
   const now = w.files.SA.sheets.Roster.table(5).slice(1).filter(r => r[0]).map(r => r[0] + r[1] + r[4]);
   assert.deepStrictEqual(now.slice(0, before.length), before);
 });
-t('skips duplicates in the list and names already on the roster (case/spaces ignored)', () => {
+t('skips repeats in the list; an unflagged roster match comes back as a conflict, nothing written for it', () => {
   const w = fresh();
   const r = w.ctx.roster_(req(['Test T.', 'test   t.', 'AVA R.', 'ben t.', 'New N.']));
   assert.deepStrictEqual(r.added.map(x => x.name), ['Test T.', 'New N.']);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(r.skipped)), [{ name: 'test t.', reason: 'duplicate' }, { name: 'AVA R.', reason: 'on_roster' }, { name: 'ben t.', reason: 'on_roster' }]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r.skipped)), [{ name: 'test T.', reason: 'duplicate' }]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r.conflicts)), [{ name: 'AVA R.' }, { name: 'ben T.' }]);
+  assert.ok(!w.files.SA.sheets.Roster.table(5).some(row => row[0] === 'AVA R.' || row[0] === 'ben T.'));
 });
-t('all on roster -> ok, nothing written', () => {
+t('all on roster -> ok, nothing written, all in conflicts', () => {
   const w = fresh(); const before = dump(w.files.SA.sheets.Roster, 5);
   const r = w.ctx.roster_(req(['Ava R.']));
-  assert.strictEqual(r.ok, true); assert.strictEqual(r.added.length, 0); assert.strictEqual(dump(w.files.SA.sheets.Roster, 5), before);
+  assert.strictEqual(r.ok, true); assert.strictEqual(r.added.length, 0); assert.strictEqual(r.conflicts.length, 1);
+  assert.strictEqual(dump(w.files.SA.sheets.Roster, 5), before);
 });
 t('any invalid name rejects the whole add and writes nothing', () => {
   const w = fresh(); const before = dump(w.files.SA.sheets.Roster, 5);
@@ -237,7 +240,7 @@ t('lock busy -> busy, nothing written', () => {
   assert.strictEqual(w.ctx.roster_(req(['Test T.'])).error, 'busy');
   assert.strictEqual(dump(w.files.SA.sheets.Roster, 5), before);
 });
-t('unknown op -> unknown_op', () => assert.strictEqual(fresh().ctx.roster_(req([], { op: 'delete' })).error, 'unknown_op'));
+t('unknown op -> unknown_op', () => assert.strictEqual(fresh().ctx.roster_(req([], { op: 'rename' })).error, 'unknown_op'));
 t('names is not an array -> invalid', () => assert.strictEqual(fresh().ctx.roster_(req('Ava R.')).error, 'invalid'));
 t('doPost routes type:roster', () => {
   const w = fresh();
@@ -334,6 +337,291 @@ if (OLD) t('old code DID copy the body (with the key) into the Log tab (shows th
   const w = load(OLD, world(), { seed: 7 }); w.ctx.syncRosters();
   w.ctx.doPost({ postData: { contents: JSON.stringify({ type: 'rosterz', classCode: 'MPR-TEST', key: SECRET_KEY }) } });
   assert.ok(logText(w).includes(SECRET_KEY));
+});
+
+/* ============ 6. Shortening rules ============ */
+console.log('\n6. Shortening (first name + last initial)');
+{
+  const H = load(NEW, world(), { seed: 7 }).ctx;
+  const cases = [
+    ['Jordan Smith', 'Jordan S.'], ['Mary Kate Smith', 'Mary Kate S.'], ['Ana Garcia-Lopez', 'Ana G.'],
+    ['Jordan Smith Jr.', 'Jordan S.'], ['Jordan Smith jr', 'Jordan S.'], ['Jordan Smith III', 'Jordan S.'], ['Jordan Jr.', 'Jordan Jr.'],
+    ['Jordan S.', 'Jordan S.'], ['Li', 'Li'], ['Cher', 'Cher'], ['Ava R', 'Ava R.'], ['jordan smith', 'jordan S.'],
+    ["Liam O'Neil", 'Liam O.'], ["D'Andre Jones", "D'Andre J."], ['Zoë Ölander', 'Zoë Ö.'], ['Ana de la Cruz', 'Ana C.'],
+    ['Ludwig van Beethoven', 'Ludwig B.'], ['Van Morrison', 'Van M.'], ['Jordan Sm.', 'Jordan Sm.'], ['Jordan Smi.', 'Jordan Smi.'],
+    ['Jordan S. 2', 'Jordan S. 2'], ['Jordan Smith 2', 'Jordan S. 2'], ['Ana Garcia Lopez', 'Ana Garcia L.'], ['Nguyễn Văn An', 'Nguyễn Văn A.'],
+    ['Nguyễn T.', 'Nguyễn T.'], ['  Jordan   Smith  ', 'Jordan S.'], ['Ana de la C.', 'Ana C.'], ['Liam o’neil', 'Liam O.'],
+  ];
+  cases.forEach(([a, b]) => t(JSON.stringify(a) + ' -> ' + JSON.stringify(b), () => assert.strictEqual(H.shortenName_(a), b)));
+  t('shortening twice changes nothing (every short form survives)', () =>
+    cases.forEach(([a]) => { const s = H.shortenName_(a); assert.strictEqual(H.shortenName_(s), s, a); }));
+  t('k-letter prefixes: Smith 2 -> Sm., 3 -> Smi., O\'Neil 2 -> O\'N.', () => {
+    assert.strictEqual(H.shortenName_('Jordan Smith', 2), 'Jordan Sm.');
+    assert.strictEqual(H.shortenName_('Jordan Smith', 3), 'Jordan Smi.');
+    assert.strictEqual(H.shortenName_("Liam O'Neil", 2), "Liam O'N.");
+  });
+  t('a long full name passes if its short form fits in 60', () => {
+    const long = 'Ana María de los Ángeles ' + 'Fernández'.repeat(5);
+    assert.ok(long.length > 60);
+    assert.strictEqual(H.checkName_(H.cleanName_(long)), '');
+    assert.strictEqual(H.checkName_('A'.repeat(61)), 'length');
+  });
+  t('bad input is still caught before shortening (email in a full name)', () => assert.strictEqual(H.checkName_('Jordan ava@example.com'), 'email'));
+
+  const R = (texts, roster, auto) => JSON.parse(JSON.stringify(H.resolveNames_(texts.map(H.cleanName_), roster, auto)));
+  t('two new names, different last names: shortest distinguishing prefix (Sm. / St.)', () =>
+    assert.deepStrictEqual(R(['Jordan Smith', 'Jordan Stone'], []).map(x => x.name), ['Jordan Sm.', 'Jordan St.']));
+  t('Smith / Smythe -> Smi. / Smy.', () => assert.deepStrictEqual(R(['Jordan Smith', 'Jordan Smythe'], []).map(x => x.name), ['Jordan Smi.', 'Jordan Smy.']));
+  t('Smithson / Smithers (3 letters not enough) -> Jordan S. / Jordan S. 2', () => {
+    const r = R(['Jordan Smithson', 'Jordan Smithers'], []);
+    assert.deepStrictEqual(r.map(x => x.name), ['Jordan S.', 'Jordan S. 2']); assert.deepStrictEqual(r.map(x => x.numbered), [false, true]);
+  });
+  t('different first names never collide (Jordan Smith / Taylor Smith -> S. each)', () =>
+    assert.deepStrictEqual(R(['Jordan Smith', 'Taylor Smith'], []).map(x => x.name), ['Jordan S.', 'Taylor S.']));
+  t('roster has Jordan S., new Jordan Stone -> ask, match Jordan S.', () => {
+    const [r] = R(['Jordan Stone'], ['Jordan S.']);
+    assert.deepStrictEqual([r.ask, r.match, r.name], [true, 'Jordan S.', 'Jordan S.']);
+  });
+  t('roster has Jordan Sm., new Jordan Smith -> ask (prefix fits)', () => assert.strictEqual(R(['Jordan Smith'], ['Jordan Sm.'])[0].ask, true));
+  t('roster has Jordan Sm., new Jordan Stone -> Jordan St. (no ask)', () => {
+    const [r] = R(['Jordan Stone'], ['Jordan Sm.']); assert.deepStrictEqual([r.ask, r.name], [false, 'Jordan St.']);
+  });
+  t('roster has Jordan S. 2 only, new Jordan Stone -> ask (numbered names count)', () => assert.strictEqual(R(['Jordan Stone'], ['Jordan S. 2'])[0].ask, true));
+  t('short name typed that is on the roster (Ava R.) -> ask', () => assert.strictEqual(R(['ava r.'], ['Ava R.'])[0].ask, true));
+  t('exact repeat in the list -> dup', () => assert.deepStrictEqual(R(['Jordan Smith', 'jordan  smith'], []).map(x => x.dup), [false, true]));
+  t('auto (sheet sync): asks become numbers, repeats are separate students', () => {
+    assert.deepStrictEqual(R(['Jordan Stone'], ['Jordan S.'], true).map(x => x.name), ['Jordan S. 2']);
+    assert.deepStrictEqual(R(['Jordan Smith', 'Jordan Smith'], [], true).map(x => x.name), ['Jordan S.', 'Jordan S. 2']);
+  });
+
+  // the page's copy of the rules must be the same code
+  const html2 = fs.readFileSync(DASH, 'utf8');
+  const pageBlock = /\/\* roster-names:[\s\S]*?\*\/([\s\S]*?)\/\* end roster-names \*\//.exec(html2)[1];
+  const P = new Function(pageBlock + '; return {cleanName, checkName, shortenName, resolveNames};')();
+  const corpus2 = cases.map(c => c[0]).concat(['Jordan Stone', 'Jordan Smythe', 'Ava R.', 'x@y.z', 'A'.repeat(70), 'Ana María de los Ángeles ' + 'Fernández'.repeat(5)]);
+  t('page and server shorten and check all ' + corpus2.length + ' inputs the same way', () => corpus2.forEach(n => {
+    assert.strictEqual(P.shortenName(n), H.shortenName_(n), n);
+    assert.strictEqual(P.checkName(P.cleanName(n)), H.checkName_(H.cleanName_(n)), n);
+  }));
+  t('page and server resolve collisions the same way', () => {
+    const sets = [[['Jordan Smith', 'Jordan Stone', 'Jordan Smithson', 'Jordan Smithers'], ['Jordan Sm.']], [['Jordan Stone', 'Ava R.'], ['Jordan S.', 'Ava R.']]];
+    sets.forEach(([tx, ro]) => [false, true].forEach(auto =>
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(P.resolveNames(tx, ro, auto))), R(tx, ro, auto))));
+  });
+  t('page block is the server block with the trailing _ removed (source match)', () => {
+    const src = fs.readFileSync(NEW, 'utf8');
+    const a = src.indexOf('const NAME_SUFFIX_RE_'), b = src.indexOf('/** Anything written to a sheet cell');
+    const server = src.slice(a, b).replace(/\b(\w+)_(?=\W)/g, (m, w) => (/^[A-Z_]+$/.test(w) ? m : w)).replace(/NAME_SUFFIX_RE_/g, 'NAME_SUFFIX_RE').replace(/NAME_PARTICLES_/g, 'NAME_PARTICLES').trim();
+    assert.strictEqual(pageBlock.trim(), server);
+  });
+}
+
+/* ============ 7. Adds with the different flag ============ */
+console.log('\n7. Adds: the different flag and numbering (decided by the server)');
+t('mixed strings and objects; added carries the student ID', () => {
+  const w = fresh();
+  const r = w.ctx.roster_(req(['Jordan Sm.', { name: 'Jordan St.' }]));
+  assert.deepStrictEqual(r.added.map(x => x.name), ['Jordan Sm.', 'Jordan St.']);
+  r.added.forEach(x => assert.match(x.id, /^S[a-f0-9]{12}$/));
+});
+t('different on an exact roster match -> numbered by the server', () => {
+  const w = fresh();
+  const r = w.ctx.roster_(req([{ name: 'Ava R.', different: true }]));
+  assert.deepStrictEqual(r.added.map(x => x.name), ['Ava R. 2']);
+});
+t('numbering skips taken numbers (Ava R., Ava R. 2 on roster -> Ava R. 3)', () => {
+  const w = fresh();
+  w.ctx.roster_(req([{ name: 'Ava R.', different: true }]));
+  const r = w.ctx.roster_(req([{ name: 'Ava R.', different: true }]));
+  assert.deepStrictEqual(r.added.map(x => x.name), ['Ava R. 3']);
+});
+t('the page\'s numbering is never trusted: "Ava R. 2" + different -> server picks the free number', () => {
+  const w = fresh();
+  w.ctx.roster_(req([{ name: 'Ava R.', different: true }])); // Ava R. 2 now exists
+  const r = w.ctx.roster_(req([{ name: 'Ava R. 2', different: true }]));
+  assert.deepStrictEqual(r.added.map(x => x.name), ['Ava R. 3']);
+});
+t('different on a name that is NOT on the roster -> added as-is, no number', () => {
+  const w = fresh();
+  assert.deepStrictEqual(w.ctx.roster_(req([{ name: 'Zed Z.', different: true }])).added.map(x => x.name), ['Zed Z.']);
+});
+t('two "Jordan S." in one add, second flagged different -> Jordan S. and Jordan S. 2', () => {
+  const w = fresh();
+  const r = w.ctx.roster_(req(['Jordan S.', { name: 'Jordan S.', different: true }]));
+  assert.deepStrictEqual(r.added.map(x => x.name), ['Jordan S.', 'Jordan S. 2']);
+});
+t('a full name sent by an old page is shortened by the server', () => {
+  const w = fresh();
+  const r = w.ctx.roster_(req(['Jordan Smith', 'Mary Kate Smith Jr.']));
+  assert.deepStrictEqual(r.added.map(x => x.name), ['Jordan S.', 'Mary Kate S.']);
+  assert.ok(!JSON.stringify(w.files.SA.sheets.Roster.table(5)).includes('Smith'), 'no full last name on the sheet');
+});
+t('log line for an add with conflicts has counts only', () => {
+  const w = fresh();
+  w.ctx.roster_(req(['Zed Z.', 'Ava R.']));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(w.logs.filter(l => l[0] === 'roster_add'))), [['roster_add', 'MPR-TEST: 1 added, 0 skipped, 1 to check']]);
+});
+
+/* ============ 8. Sync shortens names typed on the sheet ============ */
+console.log('\n8. Sync: full last names typed on the Roster tab');
+function typedWorld() {
+  const wd = world();
+  wd.coach.SA.Roster.push(['Taylor Brooks', '', '', '', ''], ['Ava Ross', '', '', '', ''], ['Sam Lee', 'Q2W3E', L('MPR-TEST', 'Q2W3E'), true, 'S444444444444'], ['Ava R', 'R4T5Y', L('MPR-TEST', 'R4T5Y'), true, 'S555555555555']);
+  wd.coach.SA.Results.push([new Date(), 'Sam Lee', 1, 8, 8, 'Yes', 1, '', 'College', 'S444444444444']);
+  wd.hub.Results.push([new Date(), 'res-1', 1, 'field-reading', 'MPR-TEST', 'S444444444444', 'Sam Lee', 1, 8, 8, 'Yes', 1, '', 'college', '', 't']);
+  wd.coach.SB.Roster.push(['Dana Wolfe', '', '', '', '']);
+  return wd;
+}
+t('names typed in full are shortened; collisions numbered; bare initial gets a period', () => {
+  const w = load(NEW, typedWorld(), { seed: 7 });
+  w.ctx.syncRosters();
+  const names = w.files.SA.sheets.Roster.table(5).slice(1).map(r => r[0]).filter(Boolean);
+  // Ava R. (roster) + "Ava R" -> Ava R. would collide -> the full "Ava Ross" asks Ava R. -> auto -> numbered
+  assert.deepStrictEqual(names, ['Ava R.', 'Ben T.', 'Carmen L.', 'José M.', 'Taylor B.', 'Ava R. 2', 'Sam L.', 'Ava R. 3']);
+  assert.deepStrictEqual(w.files.SB.sheets.Roster.table(5).slice(1).map(r => r[0]).filter(Boolean), ['Dana W.', 'Eli K.', 'Dana W. 2']);
+});
+t('existing students keep their ID and code when renamed', () => {
+  const w = load(NEW, typedWorld(), { seed: 7 });
+  w.ctx.syncRosters();
+  const row = w.files.SA.sheets.Roster.table(5).find(r => r[4] === 'S444444444444');
+  assert.deepStrictEqual([row[0], row[1]], ['Sam L.', 'Q2W3E']);
+});
+t('renamed students\' names are rewritten on both Results tabs (by ID)', () => {
+  const w = load(NEW, typedWorld(), { seed: 7 });
+  w.ctx.syncRosters();
+  assert.strictEqual(w.files.SA.sheets.Results.table(10).find(r => r[9] === 'S444444444444')[1], 'Sam L.');
+  assert.strictEqual(w.hub.sheets.Results.table(16).find(r => r[5] === 'S444444444444')[6], 'Sam L.');
+  assert.ok(!JSON.stringify(w.hub.sheets.Students.table(6)).includes('Brooks'));
+});
+t('Log: names_shortened lists class codes and counts, no names', () => {
+  const w = load(NEW, typedWorld(), { seed: 7 });
+  w.ctx.syncRosters();
+  const rows = JSON.parse(JSON.stringify(w.logs.filter(l => l[0] === 'names_shortened')));
+  assert.deepStrictEqual(rows, [['names_shortened', '5 name(s) in 2 class(es): MPR-TEST 4, GVHS-VIS 1']]);
+  assert.ok(!/Brooks|Ross|Lee|Wolfe|Taylor|Sam|Dana/.test(JSON.stringify(w.logs)));
+});
+t('a second sync changes nothing and logs nothing', () => {
+  const w = load(NEW, typedWorld(), { seed: 7 });
+  w.ctx.syncRosters();
+  const before = dump(w.files.SA.sheets.Roster, 5), n = w.logs.length;
+  w.ctx.syncRosters();
+  assert.strictEqual(dump(w.files.SA.sheets.Roster, 5), before);
+  assert.strictEqual(w.logs.length, n);
+});
+t('menu "Shorten full last names on all rosters" reports counts by class', () => {
+  const w = load(NEW, typedWorld(), { seed: 7 });
+  w.ctx.shortenAllRosters();
+  assert.match(w.alerts[0], /^5 name\(s\) shortened in 2 class\(es\): MPR-TEST 4, GVHS-VIS 1\./);
+  w.ctx.shortenAllRosters();
+  assert.match(w.alerts[1], /No full last names found/);
+});
+
+/* ============ 9. Delete a student ============ */
+console.log('\n9. Delete a student');
+function withResults() {
+  const w = fresh();
+  const ctx = w.ctx;
+  ['res-a1', 'res-a2', 'res-a3', 'res-a4'].forEach((id, i) => ctx.recordResult_({ type: 'result', resultId: id + '-xxxxxx', classCode: 'MPR-TEST',
+    studentId: 'S111111111111', level: 1, score: 6 + (i % 3), total: 8, passed: true, attempt: i + 1, missed: [], field: 'college' }));
+  ctx.recordResult_({ type: 'result', resultId: 'res-b1-xxxxxx', classCode: 'GVHS-VIS', studentId: w.hub.sheets.Students.table(6).find(r => r[1] === 'GVHS-VIS')[0],
+    level: 1, score: 8, total: 8, passed: true, attempt: 1, missed: [], field: 'college' });
+  return w;
+}
+const del = (sid, extra) => Object.assign({ type: 'roster', op: 'delete', class: 'MPR-TEST', key: KEY_A, studentId: sid }, extra || {});
+t('removes Roster row, Students row and both Results tabs\' rows; counts right', () => {
+  const w = withResults();
+  const r = w.ctx.roster_(del('S111111111111'));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r)), { ok: true, classCode: 'MPR-TEST', removed: { students: 1, results: 4 } });
+  assert.ok(!w.files.SA.sheets.Roster.table(5).some(row => row[4] === 'S111111111111'));
+  assert.ok(!w.hub.sheets.Students.table(6).some(row => row[0] === 'S111111111111'));
+  assert.ok(!w.files.SA.sheets.Results.table(10).some(row => row[9] === 'S111111111111'));
+  assert.ok(!w.hub.sheets.Results.table(16).some(row => row[5] === 'S111111111111'));
+  assert.ok(!w.files.SA.sheets.Summary.table(9).some(row => row[0] === 'Ava R.'), 'Summary rebuilt');
+  assert.strictEqual(w.cache.has('students'), false);
+});
+t('other students and other classes untouched (codes, results)', () => {
+  const w = withResults();
+  const sb = dump(w.files.SB.sheets.Roster, 5), hubB = w.hub.sheets.Results.table(16).filter(r => r[4] === 'GVHS-VIS').length;
+  const ben = w.files.SA.sheets.Roster.table(5).find(r => r[0] === 'Ben T.');
+  w.ctx.roster_(del('S111111111111'));
+  assert.strictEqual(dump(w.files.SB.sheets.Roster, 5), sb);
+  assert.strictEqual(w.hub.sheets.Results.table(16).filter(r => r[4] === 'GVHS-VIS').length, hubB);
+  assert.deepStrictEqual(w.files.SA.sheets.Roster.table(5).find(r => r[0] === 'Ben T.'), ben);
+});
+t('log has counts only', () => {
+  const w = withResults();
+  w.ctx.roster_(del('S111111111111'));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(w.logs.filter(l => l[0] === 'roster_delete'))), [['roster_delete', 'MPR-TEST: 1 student, 4 results']]);
+  assert.ok(!JSON.stringify(w.logs).includes('Ava'));
+});
+t('after delete: the lesson gets unknown_student, join gets not_found', () => {
+  const w = withResults();
+  w.ctx.roster_(del('S111111111111'));
+  const res = w.ctx.recordResult_({ type: 'result', resultId: 'res-after-xxxxxx', classCode: 'MPR-TEST', studentId: 'S111111111111', level: 1, score: 8, total: 8, passed: true, attempt: 9, missed: [], field: 'college' });
+  assert.strictEqual(res.error, 'unknown_student');
+  assert.strictEqual(w.ctx.progress_({ class: 'MPR-TEST', student: 'S111111111111' }).error, 'unknown_student');
+  assert.strictEqual(w.ctx.join_({ class: 'MPR-TEST', code: 'K7QPM' }).error, 'not_found');
+});
+t('a student from another class -> unknown_student, nothing removed', () => {
+  const w = withResults();
+  const other = w.hub.sheets.Students.table(6).find(r => r[1] === 'GVHS-VIS')[0];
+  const before = w.hub.sheets.Results.table(16).length;
+  assert.strictEqual(w.ctx.roster_(del(other)).error, 'unknown_student');
+  assert.strictEqual(w.hub.sheets.Results.table(16).length, before);
+});
+t('bad ID -> invalid; wrong key -> not_found', () => {
+  const w = withResults();
+  assert.strictEqual(w.ctx.roster_(del('Ava R.')).error, 'invalid');
+  assert.strictEqual(w.ctx.roster_(del('S111111111111', { key: 'f'.repeat(40) })).error, 'not_found');
+});
+t('rate limit: 31st delete call in 10 min -> try_later (own counter)', () => {
+  const w = withResults();
+  for (let i = 0; i < 30; i++) w.ctx.roster_(del('S999999999999'));
+  assert.strictEqual(w.ctx.roster_(del('S111111111111')).error, 'try_later');
+  assert.ok(!w.cache.has('ra:MPR-TEST') && !w.cache.has('d:MPR-TEST'));
+});
+t('lock busy -> busy, nothing removed', () => {
+  const w = withResults(); w.lockState.free = false;
+  assert.strictEqual(w.ctx.roster_(del('S111111111111')).error, 'busy');
+  assert.ok(w.files.SA.sheets.Roster.table(5).some(row => row[4] === 'S111111111111'));
+});
+t('deleting the only student on a roster works', () => {
+  const wd = world(); wd.coach.SB.Roster = [wd.coach.SB.Roster[0], ['Solo S.', 'S0L0X', 'x', true, 'S777777777777']];
+  const w = load(NEW, wd, { seed: 7 }); w.ctx.syncRosters();
+  const r = w.ctx.roster_(Object.assign(del('S777777777777'), { class: 'GVHS-VIS', key: KEY_B }));
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(w.files.SB.sheets.Roster.table(5).slice(1).filter(x => x[0]).length, 0);
+});
+
+/* ============ 10. Dashboard data is keyed by student ID ============ */
+console.log('\n10. Dashboard data: IDs on Summary rows, roster and activity');
+t('summary.ids line up with Summary rows; roster and recent rows carry IDs', () => {
+  const w = withResults();
+  const d = w.ctx.dashboard_({ class: 'MPR-TEST', key: KEY_A });
+  assert.strictEqual(d.summary.ids.length, d.summary.rows.length);
+  const roster = w.files.SA.sheets.Roster.table(5).slice(1).filter(r => r[0] && r[4]);
+  d.summary.rows.forEach((row, i) => assert.strictEqual(row[0], roster.find(r => r[4] === d.summary.ids[i])[0]));
+  assert.ok(d.roster.every(s => /^S[a-f0-9]{12}$/.test(s.id)));
+  assert.ok(d.recent.length === 4 && d.recent.every(x => x.studentId === 'S111111111111'));
+});
+t('same first name + initial and a renamed student keep separate activity (matched by ID)', () => {
+  const wd = world();
+  wd.coach.SA.Roster.push(['Jordan S.', 'J1J1J', 'x', true, 'Saaaaaaaaaaa1'], ['Jordan S. 2', 'J2J2J', 'x', true, 'Saaaaaaaaaaa2'], ['Taylor Brooks', 'T3T3T', 'x', true, 'Saaaaaaaaaaa3']);
+  // one check each; Jordan S. 2's row still says "Jordan S." (typed by hand), Taylor's says the old full name
+  wd.coach.SA.Results.push([new Date(), 'Jordan S.', 1, 8, 8, 'Yes', 1, '', 'College', 'Saaaaaaaaaaa1'],
+    [new Date(), 'Jordan S.', 2, 5, 10, 'No', 1, 'Counts needed', 'College', 'Saaaaaaaaaaa2'],
+    [new Date(), 'Taylor Brooks', 3, 7, 8, 'Yes', 1, '', 'College', 'Saaaaaaaaaaa3']);
+  const w = load(NEW, wd, { seed: 7 });
+  w.files.SA.sheets.Results.write(3, 2, 'Jordan S.'); // keep the stale name after the sync's rename pass
+  w.ctx.syncRosters();
+  w.files.SA.sheets.Results.write(3, 2, 'Jordan S.');
+  const d = w.ctx.dashboard_({ class: 'MPR-TEST', key: KEY_A });
+  const byId = id => d.recent.filter(x => x.studentId === id).map(x => x.level);
+  assert.deepStrictEqual([byId('Saaaaaaaaaaa1'), byId('Saaaaaaaaaaa2'), byId('Saaaaaaaaaaa3')], [[1], [2], [3]]);
+  const row = id => d.summary.rows[d.summary.ids.indexOf(id)];
+  assert.strictEqual(row('Saaaaaaaaaaa3')[0], 'Taylor B.', 'renamed on the Summary');
+  assert.strictEqual(row('Saaaaaaaaaaa2')[2], '–', 'Jordan S. 2 has no Level 1 best (the Level 1 check is Jordan S.\'s)');
+  assert.strictEqual(row('Saaaaaaaaaaa1')[2], '8 of 8');
 });
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
