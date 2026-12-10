@@ -156,7 +156,17 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .fcard p{margin:2px 0;padding:2px 8px;border-left:3px solid transparent}
 .fcard.hl p{color:var(--muted)}
 .fcard.hl p.on{color:var(--ink);font-weight:700;border-left-color:var(--signal)}
-.fcard .hint{display:block;color:var(--muted);font-size:.85em}
+.fcard .hint{display:inline-flex;flex-wrap:wrap;gap:2px 14px;color:var(--muted);font-size:.9em}
+/* formulas drawn as math: .m is the visible math (aria-hidden), .sr its plain-text twin for screen readers */
+.fcard p{display:flex;align-items:center;gap:6px}
+.fcard .m{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 14px}
+.fcard .t{display:inline-flex;align-items:center;gap:.35em;white-space:nowrap}
+.fcard .n{font-family:var(--display);font-weight:700;color:var(--muted);min-width:1.1em}
+.frac{display:inline-flex;flex-direction:column;align-items:center;line-height:1.2;vertical-align:middle}
+.frac>span{padding:1px .3em}
+.frac>span:first-child{border-bottom:1.5px solid currentColor}
+.fcard .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.fcard.show{max-width:420px}
 .opts{display:grid;gap:8px;margin:14px 0;max-width:620px}
 .opts.pick{grid-template-columns:repeat(4,1fr)}
 .opt{text-align:left;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;line-height:1.35}
@@ -177,8 +187,6 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 
 .foot{max-width:880px;margin:0 auto;padding:18px 16px 30px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;font-size:.9rem;color:var(--muted)}
 .foot a{color:var(--ink)}
-.foot label{display:flex;align-items:center;gap:6px}
-.foot select{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 6px;min-height:36px}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
@@ -189,7 +197,6 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 </div></header>
 <main id="app"></main>
 <footer class="foot">
-  <label>Field <select id="hashSel"><option value="college">College hashes (32 steps)</option><option value="hs">High school hashes (28 steps)</option></select></label>
   <a href="/">MPR Studios</a>
 </footer>
 <script>
@@ -197,13 +204,13 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 // Demo of Field Reading & Step Size: 4 questions (one per level), pass at 3. Nothing is sent anywhere.
 // Saves only to its own key; never reads or writes cb-lesson-v1, mpr-class-v1 or mpr-queue-v1.
 const DEPTH=85.33, DEMO_KEY='mpr-demo-v1', PASS=3;
-const S={hash:'college',grid:true}; // the shared lesson code reads S.hash and S.grid
-const H=()=>S.hash==='hs'?28:32;
-const hashName=()=>S.hash==='hs'?'a high school field':'a college field';
+const S={hash:'hs',grid:true}; // the shared lesson code reads S.hash and S.grid; the demo is high school hashes only
+const H=()=>28;
+const hashName=()=>'a high school field';
 const reduced=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 let best=null;
-function load(){try{const d=JSON.parse(localStorage.getItem(DEMO_KEY)||'{}');if(d.hash==='hs')S.hash='hs';if(typeof d.best==='number')best=d.best;}catch(e){}}
-function save(){try{localStorage.setItem(DEMO_KEY,JSON.stringify({hash:S.hash,best}));}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(DEMO_KEY)||'{}');if(typeof d.best==='number')best=d.best;}catch(e){}}
+function save(){try{localStorage.setItem(DEMO_KEY,JSON.stringify({best}));}catch(e){}}
 
 /* demo-sync:js:start  Copied from the lesson by tools/demo-sync.mjs. Do not edit here. */
 /* ---------- helpers ---------- */
@@ -226,15 +233,27 @@ const ssLean=n=>{const near=ssNearest(n),art=near===8?'an':'a';if(Math.abs(n-nea
 const gutSentence=(st,co)=>st===co?'Same counts as steps: exactly an 8-to-5.':co>st?'More counts than steps, so smaller than an 8-to-5.':'Fewer counts than steps, so bigger than an 8-to-5.';
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 const fracStr=(a,b)=>{const g=gcd(a,b);return `${a/g}/${b/g}`;};
+// Formula rows drawn as math. sr = what a screen reader says instead of the visual math.
+const mFrac=(n,d)=>`<span class="frac"><span>${n}</span><span>${d}</span></span>`;
+const mRow=(sr,html,on,num)=>`<p${on?' class="on"':''}>${num?`<span class="n" aria-hidden="true">${num}</span>`:''}<span class="sr">${sr}</span><span class="m" aria-hidden="true">${html}</span></p>`;
+const mT=s=>`<span class="t">${s}</span>`;
+const ssRow=(den,denSr,on)=>mRow(`Step size equals 8 times counts, divided by ${denSr}.`,mT(`Step size = ${mFrac('8 × counts',den)}`),on);
+const abRow=on=>mRow('A is the steps over. B is the steps forward or back.',mT('A = steps over')+mT('B = steps forward or back'),on);
+const cRow=on=>mRow('C equals the square root of A squared plus B squared.',mT('C = √(A² + B²)'),on);
+// Practice formula card. q.formula keys: 'none' (card, nothing lit), 'ss' / 'counts' / 'dist' (step size), Level 3: 'ab', 'c', 'gut'; 'cp' = Level 4.
+function formulaCard(q,n){if(!q.formula)return '';if(q.formula==='cp')return CP_CARD;
+  const hl=q.formula!=='none',on=(...k)=>hl&&k.includes(q.formula);
+  const rows=n===3?abRow(on('ab'))+cRow(on('c'))+ssRow('C','C',on('ss','gut')):ssRow('steps','steps',on('ss','counts','dist'));
+  return `<div class="fcard${hl?' hl':''}" role="group" aria-label="Formula reference">${rows}</div>`;}
 
 /* ---------- coordinates ---------- */
 function lineName(k){if(k<=0)return 'S1 goal line';if(k>=20)return 'S2 goal line';if(k===10)return '50';return k<10?`S1 ${5*k}`:`S2 ${5*(20-k)}`;}
 function the(k){return 'the '+lineName(k);}
 function latParts(x){x=round2(x);let k=Math.round(x/8);const fr=x/8-Math.floor(x/8);if(Math.abs(fr-0.5)<1e-9){k=x<80?Math.floor(x/8):Math.ceil(x/8);}const off=round2(x-8*k);let inside=null;if(k<10)inside=off>0;else if(k>10)inside=off<0;return {k,off,inside};}
-function latDesc(x){const {k,off,inside}=latParts(x);if(off===0)return 'On '+the(k);const n=Math.abs(off);if(k===10)return `${steps(n)} to the Side ${off<0?1:2} side of the 50`;return `${steps(n)} ${inside?'inside':'outside'} ${the(k)}`;}
+function latDesc(x){const {k,off,inside}=latParts(x);if(off===0)return 'On '+the(k);const n=Math.abs(off);if(k===10)return `${steps(n)} toward Side ${off<0?1:2} off the 50`;return `${steps(n)} ${inside?'inside':'outside'} ${the(k)}`;}
 function depDesc(y){const h=H();y=round2(y);if(y<h/2)return y===0?'on the front sideline':`${steps(y)} off the front sideline`;const off=round2(y-h);if(off===0)return 'on the front hash';return `${steps(Math.abs(off))} ${off>0?'behind':'in front of'} the front hash`;}
 function posDesc(p){return latDesc(p.x)+', '+depDesc(p.y);}
-function explainLat(x){const {k,off,inside}=latParts(x);if(off===0)return `Laterally, it's right on ${the(k)}.`;const n=Math.abs(off);if(k===10)return `Laterally, it's ${steps(n)} off the 50 toward Side ${off<0?1:2}.`;return `Laterally, the closest yard line is ${the(k)}, and the dot is ${steps(n)} from it toward ${inside?"the 50, so it's <b>inside</b>":"the goal line, so it's <b>outside</b>"}.`;}
+function explainLat(x){const {k,off,inside}=latParts(x);if(off===0)return `Laterally, it's right on ${the(k)}.`;const n=Math.abs(off);if(k===10)return `Laterally, it's ${steps(n)} toward Side ${off<0?1:2} off the 50.`;return `Laterally, the closest yard line is ${the(k)}, and the dot is ${steps(n)} from it toward ${inside?"the 50, so it's <b>inside</b>":"the goal line, so it's <b>outside</b>"}.`;}
 function explainDep(y){const h=H();y=round2(y);if(y<h/2)return y===0?"For depth, it's on the front sideline.":`For depth, it's closer to the sideline than the hash, so call it ${steps(y)} off the front sideline.`;const off=round2(y-h);if(off===0)return "For depth, it's right on the front hash.";return `For depth, it's ${steps(Math.abs(off))} ${off>0?'behind the front hash (toward the back sideline)':'in front of the front hash (toward the audience)'}.`;}
 
 /* ---------- field drawing ---------- */
@@ -435,12 +454,12 @@ function pickPosQ(o){
 /* ---------- level 1: where am I ---------- */
 function randDot(){const h=H();const k=rnd(2,18),off=rnd(-3,3);const y=Math.random()<0.78?h+rnd(-6,8):rnd(2,8);return {x:8*k+off,y};}
 const C1=[
- ()=>cq('How many 8-to-5 steps are between two yard lines?','8',['5','6','10'],'Yard lines are 5 yards apart, and at an 8-to-5 that takes <b>8 steps</b>. Every coordinate on the field is built on that number.'),
+ ()=>cq('How many 8-to-5 steps are between two yard lines?','8',['5','6','10'],'Yard lines are 5 yards apart, and at an 8-to-5 that takes <b>8 steps</b>..'),
  ()=>cq('Which direction is "inside"?','Toward the 50',['Toward the goal line','Toward the front sideline','Toward the back sideline'],'<b>Inside</b> always means toward the 50, on either side of the field. <b>Outside</b> means toward the goal line.'),
- ()=>{const h=H();return cq('On this field, how many steps is the front hash from the front sideline?',String(h),[String(h===32?28:32),'24','36'],`On ${hashName()} the front hash is <b>${h} steps</b> off the front sideline. Find out which hashes your field has; it changes your depth numbers.`);},
- ()=>cq('You are exactly halfway between the S1 30 and the S1 35. Which pair of names describes that spot?','4 inside the S1 30, or 4 outside the S1 35',['4 outside the S1 30, or 4 inside the S1 35','2.5 inside the S1 30, or 2.5 outside the S1 35','8 inside the S1 30, or 8 outside the S1 35'],"Halfway is 4 of the 8 steps. From the 30 you're heading toward the 50 (<b>inside</b>). From the 35 you're heading toward the goal line (<b>outside</b>). Same dot, two names."),
+ ()=>{const h=H();return cq('On this field, how many steps is the front hash from the front sideline?',String(h),[String(h===32?28:32),'24','36'],`On ${hashName()} the front hash is <b>${h} steps</b> off the front sideline.`);},
+ ()=>cq('You are exactly halfway between the S1 30 and the S1 35. Which pair of names describes that spot?','4 inside the S1 30, or 4 outside the S1 35',['4 outside the S1 30, or 4 inside the S1 35','2.5 inside the S1 30, or 2.5 outside the S1 35','8 inside the S1 30, or 8 outside the S1 35'],"Halfway is 4 of the 8 steps. From the 30 you're heading toward the 50 (<b>inside</b>). From the 35 you're heading toward the goal line (<b>outside</b>)."),
  ()=>cq('"4 behind the front hash" means you are…','4 steps toward the back sideline from the hash',['4 steps toward the audience from the hash','4 steps toward the 50 from the hash','4 steps toward the goal line from the hash'],'<b>Behind</b> is away from the audience, toward the back sideline. <b>In front of</b> is toward the audience.'),
- ()=>cq('The small hash ticks are 1 yard apart. How many 8-to-5 steps is that?','1.6',['1','2','0.8'],'8 steps cover 5 yards, so 1 yard is 8 ÷ 5 = <b>1.6 steps</b>. Use the ticks to estimate when you\'re between yard lines.'),
+ ()=>cq('The small hash ticks are 1 yard apart. How many 8-to-5 steps is that?','1.6',['1','2','0.8'],'8 steps cover 5 yards, so 1 yard is 8 ÷ 5 = <b>1.6 steps</b>..'),
 ];
 const P1=['name','find','concept','name','find','name','concept','find'];
 function gen1(qz){const t=P1[qz.i];if(t==='concept')return Object.assign(pickConcept(C1,qz),{givens:[]});const p=randDot();
@@ -484,7 +503,7 @@ function mkExplain2(x1,x2,counts,ss){
   const co=counts>total?'more':'fewer';
   const cmp=counts>total?'smaller':'bigger';
   const gutPart=counts===total?`<b>Gut check:</b> ${counts} counts = ${total} steps, exactly an 8-to-5.`:`<b>Gut check:</b> ${counts} counts, ${co} than ${total} steps, so ${cmp} than an 8-to-5.`;
-  const calcPart=`<b>Calculate:</b> Ruler × Time ÷ Distance = 8 × ${counts} ÷ ${total} = <b>${fmtSS(ss)}</b>, ${ssLean(ss)}.`;
+  const calcPart=`<b>Calculate:</b> Step size = (8 × ${counts}) ÷ ${total} = <b>${fmtSS(ss)}</b>, ${ssLean(ss)}.`;
   return `${countPart}<br>${gutPart}<br>${calcPart}`;
 }
 const P2=['countLine','gut','sizeLine','countOffset','sizeOffOn','sizeOffOff','cross50','countsNeeded','land','compare'];
@@ -509,7 +528,7 @@ function gen2_gut(){
   const co=counts>steps?'more':'fewer';
   const cmp=counts>steps?'smaller':'bigger';
   const explain=counts===steps
-    ?`<b>Gut check:</b> ${counts} counts = ${steps} steps — exactly an 8-to-5. No math needed.`
+    ?`<b>Gut check:</b> ${counts} counts = ${steps} steps — exactly an 8-to-5.`
     :`<b>Gut check:</b> ${counts} counts, ${co} than ${steps} steps. Extra time = ${cmp} steps. It's <b>${ans.toLowerCase()}</b>.`;
   return Object.assign({prompt:'Without calculating: is the step bigger, smaller, or exactly an 8-to-5?',givens:[gStart(latDesc(x1)),gEnd(latDesc(x2)),gCounts(counts)],
     field:{pts:[{x:x1,y:h,label:'Start'},{x:x2,y:h,cls:'end',label:'End'}],paths:[{pts:[{x:x1,y:h},{x:x2,y:h}]}],ruler:{x1,x2,y:h}}},
@@ -575,10 +594,18 @@ function gen2_sizeOffOff(){
     const ss=8*counts/st;if(ss<5||ss>16)continue;
     const explain=mkExplain2(x1,x2,counts,ss);
     const ssAns=fmtSS(ss);
-    const wrongs=uniq([fmtSS(8*counts/(Math.abs(k2-k1)*8||1)),fmtSS(counts/st),fmtSS(8*st/counts)]).filter(w=>w!==ssAns).slice(0,3);
+    // Real mistakes only: offsets skipped, one dot read on the wrong side of its line, formula flipped.
+    const pa=latParts(x1),pb=latParts(x2),gap=Math.abs(pb.k-pa.k)*8;
+    const fa=round2(16*pa.k-x1),fb=round2(16*pb.k-x2); // each dot mirrored across its own yard line
+    const sa=round2(Math.abs(x2-fa)),sb=round2(Math.abs(fb-x1));
+    const pairs=[...(gap?[[fmtSS(8*counts/gap),`That counts only line to line (${gap} steps). Add the steps from each dot to its yard line: ${rulerSegments(x1,x2).join(' + ')} = ${st}.`]]:[]),
+      ...(sa?[[fmtSS(8*counts/sa),`That measures from ${lc(latDesc(fa))}, ${sa} steps. Your start is ${lc(latDesc(x1))}, on the other side of ${the(pa.k)}.`]]:[]),
+      [fmtSS(8*st/counts),`Flipped. Step size = (8 × counts) ÷ steps: (8 × ${counts}) ÷ ${st}.`],
+      ...(sb?[[fmtSS(8*counts/sb),`That measures to ${lc(latDesc(fb))}, ${sb} steps. Your end is ${lc(latDesc(x2))}, on the other side of ${the(pb.k)}.`]]:[])];
+    if(uniq(pairs.map(w=>w[0])).filter(w=>w!==ssAns&&optOk(w,{kind:'ss'})).length<3)continue; // new dots until all three wrong answers are real mistakes
     return Object.assign({prompt:'What step size?',givens:[gStart(latDesc(x1)),gEnd(latDesc(x2)),gCounts(counts)],
       field:{pts:[{x:x1,y:h,label:'Start'},{x:x2,y:h,cls:'end',label:'End'}],paths:[{pts:[{x:x1,y:h},{x:x2,y:h}]}],ruler:{x1,x2,y:h}}},
-      mc(ssAns,wrongs,{kind:'ss'}),{explain,formula:'ss'});
+      mcWhy(ssAns,pairs,{kind:'ss'}),{explain,formula:'ss'});
   }
   return gen2_sizeOffOn();
 }
@@ -623,7 +650,7 @@ function gen2_countsNeeded(){
     const wrongInv=Math.round(8*steps/N); // inverted
     const wrongYards=Math.round(N*Math.abs(latParts(x2).k-latParts(x1).k)); // used yard gaps not steps
     const wrongs=uniq([String(wrongInv),String(wrongYards),String(C+N),String(C-N)]).filter(w=>w!==String(C)&&+w>0).slice(0,3);
-    const explain=`<b>Count:</b> ${steps} steps. <b>Calculate:</b> Step Size × Distance ÷ 8 = ${N} × ${steps} ÷ 8 = <b>${C} counts</b>. You're solving for counts, so rearrange: Counts = Step Size × Distance ÷ 8.`;
+    const explain=`<b>Count:</b> ${steps} steps. <b>Calculate:</b> ${N} = (8 × counts) ÷ ${steps}, so counts = ${N} × ${steps} ÷ 8 = <b>${C}</b>.`;
     return Object.assign({prompt:'How many counts do you need?',givens:[gStart(latDesc(x1)),gEnd(latDesc(x2)),G('Step size',`${N}-to-5`)],
       field:{pts:[{...a,label:'Start'},{...b,cls:'end',label:'End'}],paths:[{pts:[a,b]}],ruler:{x1,x2,y:h}}},
       mc(String(C),wrongs,{kind:'count'}),{explain,formula:'counts'});
@@ -645,7 +672,7 @@ function gen2_land(qz){
     const flipX=round2(x1-dir*stepsRaw); // landed wrong direction
     const eightToFive=round2(x1+dir*counts); // used 8-to-5 instead of given SS
     const wrongInside=8*latParts(x2).k-(latParts(x2).off); // flipped inside/outside
-    const explain=`<b>Count:</b> ${round2(Math.abs(x2-x1))} steps. <b>Calculate:</b> 8 × Counts ÷ Step Size = 8 × ${counts} ÷ ${N} = ${stepsRaw} steps. Moving ${dir>0?'toward Side 2':'toward Side 1'}: you land at <b>${latDesc(x2)}</b>.`;
+    const explain=`<b>Count:</b> ${round2(Math.abs(x2-x1))} steps. <b>Calculate:</b> ${N} = (8 × ${counts}) ÷ steps, so steps = ${8*counts} ÷ ${N} = ${stepsRaw}. Moving ${dir>0?'toward Side 2':'toward Side 1'}: you land at <b>${latDesc(x2)}</b>.`;
     const givens=[gStart(`${latDesc(x1)}, front hash`),G('Step size',`${N}-to-5`),gCounts(counts),G('Direction',`Toward Side ${dir>0?2:1}`)];
     if(useText){
       const wrongs=uniq([latDesc(flipX),latDesc(eightToFive),latDesc(round2(x1+dir*(stepsRaw+8)))]).filter(w=>w!==latDesc(x2)&&w!==latDesc(x2)).slice(0,3);
@@ -680,7 +707,7 @@ function gen2_compare(){
       return Object.assign({prompt:'What step size is that in inches?',givens:[G('Move A',`${latDesc(rA.x1)} → ${latDesc(rA.x2)} in ${rA.counts} counts`)],
         field:{pts:[{x:rA.x1,y:h,label:'A start'},{x:rA.x2,y:h,cls:'end',label:'A end'}],paths:[{pts:[{x:rA.x1,y:h},{x:rA.x2,y:h}]}],ruler:{x1:rA.x1,x2:rA.x2,y:h}}},
         mc(inchA,[fmtIn(180/ssNearest(ssA)),fmtIn(22.5*rA.counts/rA.steps),fmtIn(22.5*(rA.steps+2)/rA.counts)].filter(w=>w!==inchA).slice(0,3),{kind:'in'}),
-        {explain:`22.5 × ${rA.steps} ÷ ${rA.counts} = <b>${inchA}</b>. Bigger step size number = physically smaller step.`,formula:'ss'});
+        {explain:`22.5 × ${rA.steps} ÷ ${rA.counts} = <b>${inchA}</b>.`,formula:'ss'});
     }
     if([rA.x1,rA.x2,rB.x1,rB.x2].some(x=>x<12||x>148))continue; // keep ruler totals on the field
     const biggerSS=ssA>ssB?'A':'B'; // bigger SS number = physically smaller step
@@ -773,14 +800,14 @@ function mcWhy(correct,pairs,o){
 }
 function gen3_findA(){
   const m=randDiag();const segs=rulerSegments(m.x1,m.x2);
-  const explain=`<b>A:</b> ${segs.length>1?segs.join(' + ')+' = ':''}<b>${m.A} over</b>. Same ruler as Level 2: dot to the line, line to line in 8s, line to your end dot.`;
+  const explain=`<b>A:</b> ${segs.length>1?segs.join(' + ')+' = ':''}<b>${m.A} over</b>.`;
   return Object.assign({prompt:'What is A, the steps over?',givens:gSE(m),
     field:diagField(m,{showA:false}),triAfter:{showA:true}},
     mcWhy(String(m.A),abWrongs(m,'A'),{kind:'count'}),{explain,formula:'ab'});
 }
 function gen3_findB(){
   const h=H();const m=randDiag();const d1=m.y1-h,d2=m.y2-h,cross=d1*d2<0&&m.y1>=h/2&&m.y2>=h/2;
-  const explain=`<b>B:</b> From ${depDesc(m.y1)} to ${depDesc(m.y2)}${cross?`: ${Math.abs(d1)} + ${Math.abs(d2)} =`:' is'} <b>${m.B} ${diagDir(m)}</b>. Read depth from the hash, the same way you did in Level 1.`;
+  const explain=`<b>B:</b> From ${depDesc(m.y1)} to ${depDesc(m.y2)}${cross?`: ${Math.abs(d1)} + ${Math.abs(d2)} =`:' is'} <b>${m.B} ${diagDir(m)}</b>.`;
   return Object.assign({prompt:'What is B, the steps forward or back?',givens:gSE(m),
     field:diagField(m,{showB:false}),triAfter:{showB:true}},
     mcWhy(String(m.B),abWrongs(m,'B'),{kind:'count'}),{explain,formula:'ab'});
@@ -799,7 +826,7 @@ function gen3_cClean(){
   const m=randDiag({clean:true});
   return Object.assign({prompt:'What is C?',givens:gAB(m),
     field:diagField(m,{}),triAfter:{showC:true}},
-    mcWhy(fmtC(m.C),cWrongs(m),{kind:'dec'}),{explain:`${xAB(m)}<br>${xC(m)} A clean one, no rounding needed.`,formula:'c'});
+    mcWhy(fmtC(m.C),cWrongs(m),{kind:'dec'}),{explain:`${xAB(m)}<br>${xC(m)}`,formula:'c'});
 }
 function gen3_cReal(){
   const m=randDiag({real:true});
@@ -812,15 +839,15 @@ const GUT_OPTS=['Bigger than an 8-to-5','Smaller than an 8-to-5','Exactly an 8-t
 const gutAns=(st,co)=>st===co?GUT_OPTS[2]:co>st?GUT_OPTS[1]:GUT_OPTS[0];
 const xGut=m=>m.counts===m.C?`<b>Gut check:</b> ${m.counts} counts = ${fmtC(m.C)} steps, exactly an 8-to-5.`
   :`<b>Gut check:</b> ${m.counts} counts, ${m.counts>m.C?'more':'fewer'} than ${fmtC(m.C)} steps, so ${m.counts>m.C?'smaller':'bigger'} than an 8-to-5.`;
-const xSS=m=>{const r=Math.round(m.ss*10)/10;
-  return `<b>Step size:</b> Ruler × Time ÷ C = 8 × ${m.counts} ÷ ${fmtC(m.C)} = <b>${fmtSS(m.ss)}</b>, ${ssLean(m.ss)}.${r<8?' (Smaller than 8 means a bigger step.)':r>8?' (Bigger than 8 means a smaller step.)':''}`;};
+const xSS=m=>{
+  return `<b>Step size</b> = (8 × ${m.counts}) ÷ ${fmtC(m.C)} = <b>${fmtSS(m.ss)}</b>, ${ssLean(m.ss)}.`;};
 function ssWrongs(m){
   // [value, kind line] pairs for real step size mistakes
   const c=m.counts;return [
     [fmtSS(8*c/m.A),'Looks like A got used as the Distance, like a straight side-to-side move. On a diagonal, the Distance is C.'],
     [fmtSS(8*c/(m.A+m.B)),"Looks like A + B got used as the Distance. You march the diagonal, so the Distance is C, and C is shorter than A + B."],
-    [fmtSS(8*m.C/c),"The formula got flipped. It's Ruler × Time ÷ Distance: 8 × counts ÷ C."],
-    [fmtSS(c/m.C),"Don't forget the 8! Ruler × Time ÷ Distance starts with the 8-step ruler."]];
+    [fmtSS(8*m.C/c),"The formula got flipped. Step size = (8 × counts) ÷ C."],
+    [fmtSS(c/m.C),"Don't forget the 8! Step size = (8 × counts) ÷ C."]];
 }
 function gen3_gut(){
   // ~20% exactly (6-8-10 in 10 counts); ~40% bigger (half with counts between A and C, where comparing to A gives the wrong call);
@@ -876,11 +903,11 @@ function gen3_compare(){
   const flatM=[mA,mB].find(m=>m.B===0);
   if(flatM){field.paths=[{pts:[{x:flatM.x1,y:flatM.y1},{x:flatM.x2,y:flatM.y2}]}];field.rulers=[{x1:flatM.x1,x2:flatM.x2,y:flatM.y1}];}
   const mv=m=>`${m.A} over and ${m.B} ${diagDir(m)} in ${m.counts} counts`;
-  const xMove=(n,m)=>`<b>Move ${n}:</b> C = √(${m.A}² + ${m.B}²) = ${fmtC(m.C)} steps. 8 × ${m.counts} ÷ ${fmtC(m.C)} = <b>${fmtSS(m.ss)}</b>.`;
+  const xMove=(n,m)=>`<b>Move ${n}:</b> C = √(${m.A}² + ${m.B}²) = ${fmtC(m.C)} steps. Step size = (8 × ${m.counts}) ÷ ${fmtC(m.C)} = <b>${fmtSS(m.ss)}</b>.`;
   const prompt='Which move takes the bigger step?';let givens,explain;const pairs=[];
   if(flatM){
     const S=flatM===mA?'A':'B',D=S==='A'?'B':'A';
-    const xFlat=`<b>Move ${S}:</b> straight over, so the Distance is just ${flatM.A}. 8 × ${flatM.counts} ÷ ${flatM.A} = <b>${fmtSS(flatM.ss)}</b>.`;
+    const xFlat=`<b>Move ${S}:</b> straight over, so the Distance is just ${flatM.A}. Step size = (8 × ${flatM.counts}) ÷ ${flatM.A} = <b>${fmtSS(flatM.ss)}</b>.`;
     givens=S==='A'?[G('Move A',`${mA.A} over, straight, in ${mA.counts} counts`),G('Move B',`the same ${mB.A} over plus ${mB.B} ${diagDir(mB)}, also in ${mB.counts} counts`)]
       :[G('Move A',mv(mA)),G('Move B',`the same ${mB.A} over, straight, also in ${mB.counts} counts`)];
     explain=`${S==='A'?xFlat:xMove('A',mA)}<br>${S==='A'?xMove('B',mB):xFlat}<br>Same counts, longer path, so ${D} needs the bigger step. Smaller number = bigger step: <b>${ans}</b>.`;
@@ -927,10 +954,11 @@ const cpSteps=v=>{const r=r1(v);return r===1?'1 step':String(r)+' steps';};
 function cpSplit(label,n,X,C,dirTxt){const v=n*X/C,r=r1(v),raw=round2(v);
   return `${label}: ${fracTxt(X,C)} of ${n} steps = ${raw!==r?`${raw}, about `:''}<b>${cpSteps(r)}</b> ${dirTxt}.`;}
 // The three quick questions, used by the Learn tab and the practice check (questions 1–7).
-const CP_CARD=`<div class="fcard" aria-label="Formula reference"><p><b>Where's my dot on count ___?</b></p>
-<p>1. How far through the counts am I? <span class="hint">count ÷ total counts</span></p>
-<p>2. How far through the move is that? <span class="hint">× the steps, lateral and depth separately</span></p>
-<p>3. Where does that put me? <span class="hint">count it off from my start dot</span></p></div>`;
+const CP_CARD=`<div class="fcard" role="group" aria-label="Formula reference"><p><b>Where's my dot on count ___?</b></p>
+${mRow('1. Fraction equals count divided by total counts.',mT(`fraction = ${mFrac('count','total counts')}`),false,'1')}
+${mRow('2. Lateral equals fraction times A. Depth equals fraction times B.',mT('lateral = fraction × A')+mT('depth = fraction × B'),false,'2')}
+${mRow('3. Spot equals start plus lateral and depth.',mT('spot = start + lateral, depth'),false,'3')}
+${mRow('A is the steps over. B is the steps forward or back.','<span class="hint">'+mT('A = steps over')+' '+mT('B = steps forward or back')+'</span>',false,' ')}</div>`;
 const cpLead=(X,C)=>`1. Count ${X} of ${C}: ${X} ÷ ${C} = <b>${fracTxt(X,C)}</b> of the way through the counts.`;
 // Explanation as the three quick questions; line 2 shows lateral and depth on diagonals.
 const cpExplain=(m,X,p)=>[cpLead(X,m.C),
@@ -959,7 +987,7 @@ function gen4_fraction(){
     const seen=new Set([X/C]);const good=pairs.filter(([w])=>{const v=fracVal(w);if(seen.has(v))return false;seen.add(v);return true;});
     if(good.length<3)continue;
     return Object.assign({prompt:`You're on count ${X}. What fraction of the move have you done?`,givens:[gCounts(C)],field:null},
-      mcWhy(ans,good),{explain:`This is question 1 on its own: how far through the counts am I?<br>1. Count ${X} of ${C}: ${X} ÷ ${C} = ${ans!==`${X}/${C}`?`${X}/${C}, which reduces to `:''}<b>${ans}</b> of the way through the counts.<br>However far you are through the counts, that's how far you are through the move, so you've done ${ans} of it.`,formula:'cp'});}
+      mcWhy(ans,good),{explain:`1. Count ${X} of ${C}: ${X} ÷ ${C} = ${ans!==`${X}/${C}`?`${X}/${C}, which reduces to `:''}<b>${ans}</b> of the way through the counts.<br>However far you are through the counts, that's how far you are through the move, so you've done ${ans} of it.`,formula:'cp'});}
 }
 function gen4_diag(){
   for(let g=0;g<200;g++){const C=pick([8,16]),L=pick([8,12,16,20,24]),D=pick([4,6,8,12]);const X=pick([C/2,C/4]);
@@ -983,7 +1011,7 @@ function gen4_cross(){
     const cross=p1({x:8*k,y:m.a.y+m.dd*cpOff(m.D,N,C)});
     return Object.assign({prompt:`On which count do you cross ${the(k)}?`,givens:cpGivens(m),field:cpField(m),reveal:cpReveal(cross,N)},
       mcWhy(String(N),pairs.map(([v,t])=>[String(v),t]),{kind:'count'}),
-      {explain:`The three questions, run backwards.<br>1. How far through the move is the line? ${lineName(k)==='50'?'The 50':'The '+lineName(k)} is ${steps(s0)} from your start dot, out of ${L} lateral steps: ${s0} ÷ ${L} = <b>${fracTxt(s0,L)}</b> of the move.<br>2. That's how far through the counts: ${fracTxt(s0,L)}.<br>3. ${fracTxt(s0,L)} × ${C} counts = <b>count ${N}</b>.${m.D?" Depth doesn't change when you cross a yard line; only the lateral fraction does.":''}`,formula:'cp'});}
+      {explain:`The three questions, run backwards.<br>1. How far through the move is the line? ${lineName(k)==='50'?'The 50':'The '+lineName(k)} is ${steps(s0)} from your start dot, out of ${L} lateral steps: ${s0} ÷ ${L} = <b>${fracTxt(s0,L)}</b> of the move.<br>2. That's how far through the counts: ${fracTxt(s0,L)}.<br>3. ${fracTxt(s0,L)} × ${C} counts = <b>count ${N}</b>.`,formula:'cp'});}
 }
 function gen4_odd(){
   for(let g=0;g<500;g++){const C=pick([8,16]);const X=C===16?pick([6,10,2,14]):pick([3,5]);const L=pick([4,6,10,12,14,20]);const D=pick([0,0,4,6,10]);
@@ -998,12 +1026,12 @@ function gen4_recover(){
     const pairs=[[fmtSS(8*C/L),`That's the step size for the whole move. You're behind now, so it has to change for the counts you have left.`],
       [fmtSS(8*C/st),`Use the counts you have left (${C} − ${X} = ${co}), not the whole move's ${C}.`],
       [fmtSS(8*co/left),`That ignores the ${steps(N)} you're short. Add them: ${left} + ${N} = ${st} steps left.`],
-      [fmtSS(8*st/co),`Flipped. It's 8 × counts ÷ steps: 8 × ${co} ÷ ${st}.`]].filter(([w])=>w!==ans);
+      [fmtSS(8*st/co),`Flipped. Step size = (8 × counts) ÷ steps: (8 × ${co}) ÷ ${st}.`]].filter(([w])=>w!==ans);
     return Object.assign({prompt:`What step size gets you to the end dot on count ${C}?`,
       givens:[gStart(posDesc(m.a)),gEnd(posDesc(m.b)),gCounts(C),G(`On count ${X}`,`${steps(N)} short of your checkpoint`)],
       field:{pts:[{...m.a,label:'Start'},{...m.b,cls:'end',label:'End'},{...cp,cls:'cp',r:0.6,label:String(X)}],paths:[{pts:[m.a,m.b],cls:'ghost'}],marcher:me,place:true}},
       mcWhy(ans,pairs,{kind:'ss'}),
-      {explain:`Start to end is ${L} steps. Your count ${X} checkpoint is ${fracTxt(X,C)} of the way: ${L} × ${fracTxt(X,C)} = ${done} steps, leaving ${left}. You're ${steps(N)} short, so you have ${left} + ${N} = <b>${st} steps</b> left in ${C} − ${X} = <b>${co} counts</b>. 8 × ${co} ÷ ${st} = <b>${ans}</b>. Spread it across all ${co} counts instead of lunging to catch up.`,formula:'ss'});}
+      {explain:`Start to end is ${L} steps. Your count ${X} checkpoint is ${fracTxt(X,C)} of the way: ${L} × ${fracTxt(X,C)} = ${done} steps, leaving ${left}. You're ${steps(N)} short, so you have ${left} + ${N} = <b>${st} steps</b> left in ${C} − ${X} = <b>${co} counts</b>. Step size = (8 × ${co}) ÷ ${st} = <b>${ans}</b>. Spread it across all ${co} counts instead of lunging to catch up.`,formula:'ss'});}
 }
 const P4=['half','quarter','fraction','diag','depth','cross','odd','recover'];
 const GEN4={half:gen4_half,quarter:gen4_quarter,fraction:gen4_fraction,diag:gen4_diag,depth:gen4_depth,cross:gen4_cross,odd:gen4_odd,recover:gen4_recover};
@@ -1012,15 +1040,36 @@ function gen4(qz){return (GEN4[P4[qz.i]]||gen4_half)();}
 /* demo-sync:js:end */
 
 /* ---------- the demo ---------- */
+// Level 2: the lesson's gen2_sizeOffOff (step size, both dots off a line), kept only when the path crosses a yard line,
+// the step size isn't a whole number, and every wrong answer is a named mistake.
+function demo2_offOff(){let q;
+  for(let g=0;g<400;g++){q=gen2_sizeOffOff();const [a,b]=q.field.pts.map(p=>p.x);
+    if(q.why&&rulerSegments(a,b).length>=2&&!/^\d+-to-5$/.test(q.options[q.correct])&&q.options.every((o,i)=>i===q.correct||q.why[o]))return q;}
+  return q;}
+// Level 4: a diagonal checkpoint, pick the dot. Every option lies on the path: each wrong dot is a real mistake that
+// still lands on the line. Fixed move (30 over, 12 back, 24 counts, count 8) so the dots stay at least 2.5 steps apart;
+// the start yard line and the direction change each run. Letters P–S, so the dots can't be confused with legs A and B.
+function demo4_diag(){const h=H(),L=30,D=12,C=24,X=8,path=Math.hypot(L,D),f=fracTxt(X,C);
+  let m;for(let g=0;g<200;g++){const s=pick([1,-1]),dd=pick([1,-1]),x=8*rnd(2,18)+pick([0,2,-2,4]),y=dd>0?h-4:h+8;
+    if(Math.min(x,x+s*L)<4||Math.max(x,x+s*L)>156)continue;m={L,D,dd,s,C,a:{x,y},b:{x:x+s*L,y:y+dd*D}};break;}
+  const at=t=>p1({x:m.a.x+m.s*L*t,y:m.a.y+m.dd*D*t}),p=cpAt(m,X),dir=m.dd>0?'back':'forward';
+  const wrong=[[at(1-X/C),q=>`That dot, ${lc(posDesc(q))}, is ${f} of the way measured back from End. Count it off from your start dot instead.`],
+    [at(X/path),q=>`That dot, ${lc(posDesc(q))}, is ${X} steps along the path: one step per count, like an 8-to-5. This move isn't an 8-to-5, so take ${f} of A and ${f} of B.`],
+    [at(X/(C-X)),q=>`That dot, ${lc(posDesc(q))}, is ${X} ÷ ${C-X} = ${fracTxt(X,C-X)} of the way: count ÷ counts left. Divide by the total counts: ${X} ÷ ${C} = ${f}.`]];
+  const all=shuffle([{p,c:1},...wrong.map(([q,w])=>({p:q,w:w(q)}))]),P='PQRS',why={};
+  all.forEach((it,i)=>{if(it.w)why[P[i]]=it.w;});
+  const field=cpField(m);field.pts=field.pts.concat(all.map((it,i)=>({x:it.p.x,y:it.p.y,label:P[i],cls:'opt',opt:i})));
+  return {prompt:`Where should you be on count ${X}?`,givens:[gStart(posDesc(m.a)),G('A (lateral)',`${L} steps ${sideTxt(m.s)}`),G('B (depth)',`${D} steps ${dir}`),gCounts(C)],
+    field,options:all.map((it,i)=>P[i]),correct:all.findIndex(it=>it.c),why,explain:cpExplain(m,X,p),pick:true,formula:'cp'};}
 const DEMO=[
   {n:1,title:'Where am I?',gen:()=>gen1({i:0,used:new Set()}), // P1[0] = 'name'
-   intro:()=>`Every spot on the field has two parts: side to side (<b>lateral</b>) and front to back (<b>depth</b>). Say lateral first, then depth. Yard lines are <b>8 steps</b> apart, and on ${hashName()} the front hash is <b>${H()} steps</b> from the front sideline.`},
-  {n:2,title:'Step size is math',gen:gen2_sizeLine,
-   intro:()=>`Every step size question is one question: <b>how many 8-to-5 steps to my dot, and how many counts do I have?</b> Then <b>Step Size = Ruler (8) × Time (counts) ÷ Distance (steps)</b>. Bigger number, smaller step.`},
+   intro:()=>`Every spot on the field has two parts: side to side (<b>lateral</b>) and front to back (<b>depth</b>). Say lateral first, then depth. The ruler of the field is the <b>8-to-5</b>: 8 steps every 5 yards, so yard lines are <b>8 steps</b> apart. On a high school field the front hash is <b>${H()} steps</b> from the front sideline.`},
+  {n:2,title:'Step size is math',gen:demo2_offOff,
+   intro:()=>`Every step size question is one question: <b>how many 8-to-5 steps to my dot, and how many counts do I have?</b> Then <b>step size = (8 × counts) ÷ steps</b>. Bigger number, smaller step.`},
   {n:3,title:'Diagonal step size',gen:gen3_ssClean,
-   intro:()=>`When your path goes over and forward or back at once, it's a diagonal, and every diagonal hides a right triangle. <b>A</b> is steps over, <b>B</b> is steps forward or back, and <b>C = √(A² + B²)</b> is the path you march. Then it's Level 2 again: Ruler × Time ÷ C.`},
-  {n:4,title:'Checkpoints',gen:gen4_quarter,
-   intro:()=>`<b>Where's my dot on count ___?</b> However far you are through the counts, that's how far you are through the move. Count 4 of 16 is ¼ of the counts, so you're ¼ of the way there.`},
+   intro:()=>`When your path goes over and forward or back at once, it's a diagonal, and every diagonal hides a right triangle. <b>A</b> is steps over, <b>B</b> is steps forward or back, and <b>C = √(A² + B²)</b> is the path you march. Then it's Level 2 again: <b>step size = (8 × counts) ÷ C</b>.`},
+  {n:4,title:'Checkpoints',gen:demo4_diag,
+   intro:()=>`<b>Where's my dot on count ___?</b> However far you are through the counts, that's how far you are through the move. Count 4 of 16 is ¼ of the counts, so you're ¼ of the way there. On a diagonal, take that fraction of A (lateral) and of B (depth) separately.`},
 ];
 const FB_RIGHT=['Nailed it.','Exactly right.','That\'s it.','Yes!'];
 const FB_WRONG=['Not quite. Let\'s walk it.','Close! Here\'s the count.','Good try. Let\'s look at it together.'];
@@ -1049,10 +1098,7 @@ ${best!==null?`<p class="muted">Best so far: ${best} / 4</p>`:''}
 <div class="btn-row"><button class="btn primary" data-act="start">Start the demo</button></div></section>`;}
 
 // Same card, field and feedback rules as the lesson's practice check.
-function cardHTML(q,n){if(!q.formula)return '';const on=k=>q.formula===k?' class="on"':'';
-  if(n===3)return `<div class="fcard${q.formula==='none'?'':' hl'}" aria-label="Formula reference"><p${on('ab')}>A = steps over · B = steps forward or back</p><p${on('c')}>C = √(A² + B²) (your Distance)</p><p${on('ss')}>Step Size = Ruler (8) × Time (counts) ÷ Distance (C)</p><p${on('gut')}><i>Reminder: bigger than 8 = smaller step. Smaller than 8 = bigger step.</i></p></div>`;
-  if(q.formula==='cp')return CP_CARD;
-  return `<div class="fcard${q.formula==='none'?'':' hl'}" aria-label="Formula reference"><p${on('ss')}>Step Size = Ruler (8) × Time (counts) ÷ Distance (steps)</p><p${on('counts')}>Counts = Step Size × Distance ÷ 8</p><p${on('dist')}>Distance = 8 × Counts ÷ Step Size</p></div>`;}
+const cardHTML=(q,n)=>formulaCard(q,n);
 function fieldHTML(q){if(!q.field)return '';const spec=JSON.parse(JSON.stringify(q.field));spec.pts=spec.pts||[];spec.extra=q.reveal||[];
   if(spec.ruler&&spec.ruler.after&&!run.answered)delete spec.ruler;
   if(run.answered){if(q.pick)spec.pts.forEach(p=>{if(p.opt!==undefined){p.cls+=p.opt===q.correct?' right':p.opt===run.choice?' wrong':' dim';}});
@@ -1074,7 +1120,7 @@ function endHTML(){const pass=run.score>=PASS;
 <p class="keep">Got a join link from your coach? Open it to keep going.</p>
 <div class="btn-row"><a class="btn primary" href="/pilot/">Directors: join the free pilot</a><button class="btn" data-act="again">Try again</button></div></section>`;}
 
-function render(){document.getElementById('track').innerHTML=trackHTML();document.getElementById('hashSel').value=S.hash;
+function render(){document.getElementById('track').innerHTML=trackHTML();
   document.getElementById('app').innerHTML=view==='q'?qHTML():view==='end'?endHTML():startHTML();}
 function go(v){view=v;render();window.scrollTo(0,0);}
 
@@ -1085,9 +1131,6 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   if(a==='next'&&run&&run.answered){if(run.i===3){best=Math.max(best||0,run.score);save();return go('end');}
     run.i++;newQ();render();window.scrollTo(0,0);return;}
 });
-document.addEventListener('change',e=>{if(e.target.id!=='hashSel')return;S.hash=e.target.value;save();
-  if(view==='q'&&!run.answered)newQ(); // a new question on the new field
-  render();});
 load();render();
 </script>
 </body>
