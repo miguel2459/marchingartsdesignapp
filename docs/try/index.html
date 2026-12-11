@@ -257,6 +257,20 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .score .of{font-family:var(--display);font-size:2rem;color:var(--muted)}
 
 /* demo-sync:css:end */
+/* Short desktop windows (under 720px tall, e.g. a laptop at 1366 x 657): the same content, set tighter so an answered question,
+   its givens and Next fit without scrolling. Pairs with the 24px header gap in placeBlock and the flatter field crop in figHTML. */
+@media (min-width:860px) and (max-height:719px){
+  .q .side{font-size:15px;line-height:1.4}
+  .q .givens{font-size:15px;line-height:1.35;margin-bottom:4px}
+  .q .givens li{margin:1px 0}
+  .q .prompt.ask{font-size:15.5px}
+  .q .fcard{font-size:15px;padding:6px 8px;margin-top:8px}
+  .q .fcard p{margin:1px 0}
+  .fb-box{margin-top:10px}
+  .q .fb{font-size:15px;line-height:1.4;padding:8px 12px}
+  .q .fb p{margin:6px 0}.q .fb p.fb-h{margin:0 0 2px}
+  .fb-box .btn-row{margin-top:8px}
+}
 
 .foot{max-width:1120px;margin:0 auto;padding:18px 16px 30px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;font-size:.9rem;color:var(--muted)}
 .foot a{color:var(--ink)}
@@ -1193,7 +1207,7 @@ const mode=()=>innerWidth>=860?'wide':innerWidth<700?'phone':'mid';
 // The field is cropped in depth to fit beside or above the answers; yard lines are named under it (honest ruler),
 // and when the crop leaves out the sideline a note says how far away it is.
 function figHTML(spec,o){o=o||{};const md=mode();
-  spec.crop={aspect:md==='phone'?(o.phoneAspect||1.6):md==='mid'?2.2:2,ys:o.ys};spec.minW=md==='phone'?Math.min(spec.minW||40,32):(spec.minW||40);
+  spec.crop={aspect:md==='phone'?(o.phoneAspect||1.6):md==='mid'?2.2:shortWin()?2.7:2,ys:o.ys};spec.minW=md==='phone'?Math.min(spec.minW||40,32):(spec.minW||40);
   let svg=fieldSVG(spec);
   if(o.labels){ // labels sized for the screen: on phones at least about 13px tall, though the field is scaled down
     const W=md==='phone'?innerWidth-32:md==='mid'?Math.min(innerWidth,1120)-32:(Math.min(innerWidth,1120)-72)*7/12;
@@ -1260,8 +1274,10 @@ function endHTML(){const pass=run.score>=PASS;
 <div class="play"><div class="recap"><h3>Your four questions</h3><ol class="recap-list">${DEMO.map((d,i)=>{const ok=!!run.res[i];
   return `<li class="${ok?'ok':'no'}"><span class="mk" aria-hidden="true">${ok?'✓':'✗'}</span><span class="n">${d.n}</span><span>${d.title}<span class="vh">${ok?', correct':', missed'}</span></span></li>`;}).join('')}</ol></div></div></section>`;}
 
-let lastMode=mode();
-function render(){lastMode=mode();document.getElementById('track').innerHTML=trackHTML();
+const shortWin=()=>mode()==='wide'&&innerHeight<720; // short desktop window: compact mode
+const layoutKey=()=>mode()+(shortWin()?'-short':'');
+let lastMode=layoutKey();
+function render(){lastMode=layoutKey();document.getElementById('track').innerHTML=trackHTML();
   document.getElementById('app').innerHTML=view==='q'?qHTML():view==='end'?endHTML():startHTML();
   placeBlock(view==='q'&&run.answered&&!placeBlock.fresh);placeBlock.fresh=false;}
 function go(v){view=v;render();window.scrollTo(0,0);}
@@ -1271,7 +1287,7 @@ let pinTop=null;
 function placeBlock(keep){const app=document.getElementById('app');if(mode()!=='wide'){app.style.paddingTop='';pinTop=null;return;}
   const kids=[...app.children];if(!kids.length)return;
   const h=Math.max(...kids.map(k=>k.getBoundingClientRect().bottom))-Math.min(...kids.map(k=>k.getBoundingClientRect().top));
-  const room=innerHeight-document.querySelector('.top').getBoundingClientRect().height,MIN=48,BOTTOM=24;
+  const room=innerHeight-document.querySelector('.top').getBoundingClientRect().height,MIN=shortWin()?24:48,BOTTOM=24;
   const top=keep&&pinTop!==null?Math.min(pinTop,room-h-BOTTOM):(room-h)/2;
   const t=Math.round(Math.max(MIN,top));app.style.paddingTop=t+'px';if(!keep)pinTop=t;}
 // After answering on a phone or tablet the feedback sits under the answers: bring the answers, feedback and Next into view.
@@ -1292,7 +1308,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
 });
 // The crop and the layout change at 700px and 860px: redraw when the width crosses one.
 if(document.fonts)document.fonts.ready.then(()=>placeBlock(view==='q'&&run.answered)); // web fonts change the block's height
-addEventListener('resize',()=>{if(mode()!==lastMode){const f=document.activeElement&&document.activeElement.id;placeBlock.fresh=true;render();if(f&&document.getElementById(f))document.getElementById(f).focus({preventScroll:true});}
+addEventListener('resize',()=>{if(layoutKey()!==lastMode){const f=document.activeElement&&document.activeElement.id;placeBlock.fresh=true;render();if(f&&document.getElementById(f))document.getElementById(f).focus({preventScroll:true});}
   else placeBlock(false);}); // recentre (an answered question is centred as it now stands)
 load();render();
 </script>
