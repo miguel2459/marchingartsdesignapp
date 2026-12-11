@@ -257,6 +257,14 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .score .of{font-family:var(--display);font-size:2rem;color:var(--muted)}
 
 /* demo-sync:css:end */
+/* Desktop windows under 860px tall (1280 x 800 included): only the feedback box is set tighter, so the longest Level 4
+   explanations still fit without scrolling. Text size, the 48px gap and the field are unchanged. */
+@media (min-width:860px) and (max-height:859px){
+  .q .fb{line-height:1.45;padding:8px 12px}
+  .q .fb p{margin:6px 0}.q .fb p.fb-h{margin:0 0 2px}
+  .fb-box{margin-top:10px}
+  .fb-box .btn-row{margin-top:8px}
+}
 /* Short desktop windows (under 720px tall, e.g. a laptop at 1366 x 657): the same content, set tighter so an answered question,
    its givens and Next fit without scrolling. Pairs with the 24px header gap in placeBlock and the flatter field crop in figHTML. */
 @media (min-width:860px) and (max-height:719px){
