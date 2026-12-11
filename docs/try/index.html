@@ -257,6 +257,18 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .score .of{font-family:var(--display);font-size:2rem;color:var(--muted)}
 
 /* demo-sync:css:end */
+/* Panel: from 700px wide every screen (start, questions, end) sits in one surface panel; phones keep the open layout.
+   Inside it the feedback and formula card take the paper shade so they read as their own boxes. */
+@media (min-width:700px){
+  .two{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px}
+  .two .fb,.two .fcard{background:var(--paper)}
+}
+@media (min-width:860px){.two{padding:30px}}
+@media (min-width:860px) and (max-height:719px){.two{padding:20px 24px}}
+/* Desktop: Next sits under the answers in the field column, right-aligned, once answered. */
+.next-row{display:flex;justify-content:flex-end;margin-top:14px}
+.next-row .btn-row{margin:0}
+@media (min-width:860px) and (max-height:859px){.next-row{margin-top:12px}}
 /* Desktop windows under 860px tall (1280 x 800 included): only the feedback box is set tighter, so the longest Level 4
    explanations still fit without scrolling. Text size, the 48px gap and the field are unchanged. */
 @media (min-width:860px) and (max-height:859px){
@@ -1262,7 +1274,8 @@ function qHTML(){const d=DEMO[run.i],q=run.q,ok=run.answered&&run.choice===q.cor
   const kind=q.pick?'pick':q.options.every(o=>o.length<=12)?'short':'txt';
   const opts=q.options.map((o,i)=>{let c='opt';if(run.answered){if(i===q.correct)c+=' right';else if(i===run.choice)c+=' wrong';}
     return `<button class="${c}" data-act="answer" data-i="${i}"${run.answered?' disabled':''}>${o}</button>`;}).join('');
-  const card=formulaCard(q,d.n);
+  const card=formulaCard(q,d.n),wide=mode()==='wide'; // desktop: Next goes under the answers, in the field column
+  const nextBtn=`<div class="btn-row"><button class="btn primary" data-act="next" id="nextBtn">${run.i===3?'See your score':'Next question'}</button></div>`;
   const tg=(k,id,label)=>`<button class="tg" data-act="tg" data-k="${k}" aria-controls="${id}" aria-expanded="${TG[k]}">${label}</button>`;
   return `<section class="two q${run.answered?' answered':''}${TG.intro?'':' intro-closed'}${TG.card?'':' card-closed'}"><div class="side">
 <div class="lvl-head"><p class="num">Level ${d.n} of 4</p><h2>${d.title}</h2></div>
@@ -1271,8 +1284,8 @@ function qHTML(){const d=DEMO[run.i],q=run.q,ok=run.answered&&run.choice===q.cor
 <div class="ask">${promptHTML(q)}</div>
 ${card?`<div class="card-wrap" id="q-card">${card}</div>`:''}
 ${run.answered?`<div class="fb-box"><div class="fb ${ok?'ok':'no'}" role="status"><p class="fb-h">${run.fbh}</p><p>${q.explain}</p>${!ok&&q.why&&q.why[q.options[run.choice]]?`<p>${q.why[q.options[run.choice]]}</p>`:''}</div>
-<div class="btn-row"><button class="btn primary" data-act="next" id="nextBtn">${run.i===3?'See your score':'Next question'}</button></div></div>`:''}
-</div><div class="play">${fieldHTML(q)}<div class="opts ${kind}${q.pick?' pick':''}" role="group" aria-label="Answers">${opts}</div></div></section>`;}
+${wide?'':nextBtn}</div>`:''}
+</div><div class="play">${fieldHTML(q)}<div class="opts ${kind}${q.pick?' pick':''}" role="group" aria-label="Answers">${opts}</div>${run.answered&&wide?`<div class="next-row">${nextBtn}</div>`:''}</div></section>`;}
 function endHTML(){const pass=run.score>=PASS;
   return `<section class="two end"><div class="side"><h2>Your demo score</h2>
 <div class="score"><span class="big">${run.score}</span><span class="of">/ 4</span></div>
