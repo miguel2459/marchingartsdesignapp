@@ -75,6 +75,8 @@ img,svg{max-width:100%}
 @media (min-width:860px){.trk{padding:0 8px}.trk-t{position:static;width:auto;height:auto;overflow:visible;clip:auto}}
 
 main{max-width:1120px;margin:0 auto;padding:14px 16px 32px}
+@media (min-width:700px){main{padding-top:24px}}
+@media (min-width:860px){main{padding-top:48px}} /* room under the header on every screen (the hub's sections use 56px) */
 h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.05;margin:0}
 h1{font-size:clamp(2.3rem,6vw,3.6rem);letter-spacing:-.005em}
 h2{font-size:1.75rem}
@@ -112,7 +114,7 @@ p{margin:.6em 0}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .levels-list .n{color:inherit}}
 :root[data-theme="dark"] .levels-list .n{color:inherit}
 @media (max-width:699px){.start .btn-row{order:3}.start .levels-list{order:4}.start .best{order:5}}
-@media (min-width:860px){.start{padding-top:20px}.start .fig-wrap{margin-top:8px}}
+@media (min-width:860px){.start .fig-wrap{margin-top:8px}}
 .end .keep{font-weight:700;margin-top:16px}
 .recap{margin-top:22px}
 .recap-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
