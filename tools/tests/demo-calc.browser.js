@@ -230,6 +230,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     const side = await rect('.q .side');
     check('first open: beside the question column, level with the button', Math.abs(pr.x - (side.r + 16)) <= 1 && (Math.abs(pr.cy - br.cy) <= 1 || pr.y === 8 || Math.abs(pr.b - 792) <= 1), { pr, br, side });
     check('first open: the question is not covered', await ev(`document.querySelector('.ask').getBoundingClientRect().right<=document.getElementById('calcPanel').getBoundingClientRect().left`));
+    await shot('desktop-1280x800-L2-first-open');
     check('every key has a name', await ev(`[...document.querySelectorAll('#calcPanel button')].every(b=>(b.getAttribute('aria-label')||b.textContent).trim().length>0)`));
     check('23 keys', (await ev(`document.querySelectorAll('#calcPanel .calc-k').length`)) === 23);
     // keyboard
@@ -248,12 +249,16 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     check('Ans × 8 ÷ 24 = 10.7703', (await result()) === '10.7703', await result());
     await key('Delete'); await typeKeys('5/0'); await key('Enter'); check('"Can\'t divide by 0"', (await result()) === "Can't divide by 0" && (await expr()) === '5 ÷ 0');
     await key('Backspace'); await key('Backspace'); check('Backspace deletes one token', (await expr()) === '5', await expr());
+    await key('Delete'); await clickSel('#calcPanel .calc-k[data-k="√"]'); await clickSel('#calcPanel .calc-k[data-k="("]'); await typeKeys('(9');
+    check('"(" right after √( is ignored (key and keyboard): no √((', (await expr()) === '√(9', await expr());
+    await key('Enter'); check('… √(9 = 3', (await result()) === '3', await result());
+    await typeKeys('(2'); check('"(" elsewhere still works', (await expr()) === '(2', await expr());
     await key('Delete'); await clickSel('#calcPanel .calc-k[data-k="√"]'); await typeKeys('-4'); await key('Enter');
     check('"Can\'t take √ of a negative number"', (await result()) === "Can't take √ of a negative number", await result());
     await key('Delete'); await typeKeys('5..2'); await key('Enter'); check('"Check the expression" and no crash', (await result()) === 'Check the expression' && (await isOpen()));
-    check('errors are not added to history', (await ev(`document.querySelectorAll('#calcPanel .calc-h').length`)) === 4);
+    check('errors are not added to history', (await ev(`document.querySelectorAll('#calcPanel .calc-h').length`)) === 5);
     await key('Delete'); await typeKeys('2*');
-    await clickSel('#calcPanel .calc-h[data-h="1"]');
+    await clickSel('#calcPanel .calc-h[data-h="2"]'); // 3, 10.7703, 32.311, …
     check('history tap inserts its result', (await expr()) === '2 × 32.311', await expr());
     await key('Enter'); check('… and it evaluates', (await result()) === '64.622', await result());
     await ev(`document.querySelector('#calcPanel .calc-h').focus()`); await key('Enter');
@@ -332,7 +337,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     await typeKeys('30^+12^'); await key('Enter'); await typeKeys('5/0'); await key('Enter');
     await shot('desktop-1280x800-L3-calculator-dark-error');
     await viewport(1366, 657, false, false); await demoTo(4, 21); await shot('desktop-1366x657-L4-button');
-    await clickSel('#calcBtn'); await typeKeys('8/24'); await key('Enter'); await shot('desktop-1366x657-L4-calculator');
+    await clickSel('#calcBtn'); await shot('desktop-1366x657-L4-first-open'); await typeKeys('8/24'); await key('Enter'); await shot('desktop-1366x657-L4-calculator');
     check('1366x657: panel fits in the window', (await panelRect()).b <= 657 - 8 + 0.5, await panelRect());
 
     // ====================== 4. Demo, phone 375 x 700 (touch) ======================

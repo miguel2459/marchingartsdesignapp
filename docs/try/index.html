@@ -1300,6 +1300,7 @@ const Calc=(()=>{
     if(k==='C'){st.x=[];st.done=false;return draw();}
     if(k==='⌫'){st.done=false;st.x.pop();return draw();}
     if(st.done){st.done=false;st.x=(OPS.includes(k)||k==='²')&&st.ans!==null?['Ans']:[];} // after =, an operator carries on from Ans
+    else if(k==='('&&st.x[st.x.length-1]==='√(')return draw(); // √ already opened a bracket: no √((
     if(st.x.length<80)st.x.push(PIECE[k]||k);draw();}
   function insert(v){st.err='';if(st.done){st.done=false;st.x=[];}
     else if(/[\d.]$/.test(st.x[st.x.length-1]||''))st.x.push('×'); // never glue two numbers together
