@@ -189,6 +189,62 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .score .big{font-family:var(--display);font-weight:700;font-size:5rem;line-height:1}
 .score .of{font-family:var(--display);font-size:2rem;color:var(--muted)}
 
+/* calculator: inert unless the page sets CALC_ON and puts Calc.buttonHTML() on screen. A floating panel from 700px wide,
+   a bottom sheet with two heights (full, mini) below that. Every selector starts with .calc so nothing else is touched. */
+.calc-open{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px 8px 11px}
+.calc-open svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.calc-open svg .kd{stroke-width:2.4}
+.calc-open[aria-expanded="true"]{background:var(--ink);color:var(--paper)}
+.calc{position:fixed;z-index:30;left:8px;top:8px;width:328px;max-width:calc(100vw - 16px);background:var(--surface);color:var(--ink);border:1.5px solid var(--ink);border-radius:12px;box-shadow:0 8px 24px rgba(11,21,38,.2);font-family:var(--body);font-size:16px;line-height:1.4;overflow:hidden}
+.calc[hidden]{display:none}
+.calc-bar{position:relative;display:flex;align-items:center;min-height:44px;padding-left:14px;border-bottom:1px solid var(--line);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.calc.dragging .calc-bar{cursor:grabbing}
+.calc-title{margin:0;flex:1;font-family:var(--display);font-weight:700;font-size:1.2rem;letter-spacing:.01em}
+.calc-x{width:44px;height:44px;flex:none;border:0;background:none;color:inherit;cursor:pointer;display:grid;place-items:center;border-radius:8px}
+.calc-x svg{width:16px;height:16px;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.calc-x:hover{background:var(--paper)}
+.calc-grab{display:none}
+.calc-hw{display:flex;flex-direction:column;height:142px;padding:6px 8px 0;border-bottom:1px solid var(--line)} /* fixed height: the panel never grows as history fills */
+.calc-hist{flex:1;min-height:0;list-style:none;margin:0;padding:0;overflow-y:auto}
+.calc-h{display:block;width:100%;min-height:34px;text-align:right;background:none;border:0;border-radius:6px;padding:3px 8px;cursor:pointer;color:var(--muted);font-size:.95rem}
+.calc-h b{color:var(--ink);font-family:var(--display);font-size:1.15rem}
+.calc-h:hover{background:var(--paper)}
+.calc-empty{margin:4px 8px 10px;color:var(--muted);font-size:.9rem;text-align:right}
+.calc-clearh{display:block;margin:0 0 2px auto;min-height:32px;padding:4px 8px;background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:.88rem}
+.calc-empty[hidden],.calc-clearh[hidden]{display:none}
+.calc-disp{padding:8px 16px 4px;text-align:right}
+.calc-expr{margin:0;min-height:1.45em;color:var(--muted);font-size:1.05rem;overflow-wrap:anywhere}
+.calc-expr:focus-visible{outline-offset:-3px}
+.calc-res{margin:0;min-height:2.6rem;font-family:var(--display);font-weight:700;font-size:2.3rem;line-height:1.12;overflow-wrap:anywhere}
+.calc-res.pre{color:var(--muted)}
+.calc-res.err{font-family:var(--body);font-size:1rem;line-height:2.6rem;color:var(--bad)}
+.calc-keys{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:8px 10px 10px}
+.calc-k{min-height:44px;padding:0;border:1.5px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);cursor:pointer;font-family:var(--display);font-weight:700;font-size:1.4rem;line-height:1;touch-action:manipulation}
+.calc-k.fn{background:var(--surface);font-size:1.2rem}
+.calc-k.op{background:var(--surface);border-color:var(--ink)}
+.calc-k.eq{grid-column:span 3;background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.calc-k:hover{border-color:var(--ink)}
+.calc-k:active,.calc-k.on{background:var(--line)}
+.calc-k.eq:active,.calc-k.eq.on{background:var(--muted);border-color:var(--muted)}
+.calc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.calc.sheet{left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;border-width:1.5px 0 0;border-radius:12px 12px 0 0;padding-bottom:env(safe-area-inset-bottom,0px);transition:transform .18s ease-out}
+.calc.sheet.dragging{transition:none}
+.calc.sheet .calc-bar{padding-top:8px}
+.calc.sheet .calc-grab{display:block;position:absolute;left:50%;top:6px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--muted);opacity:.5}
+.calc.sheet .calc-hw{flex-direction:row;align-items:center;gap:6px;height:auto;padding:6px 10px;overflow-x:auto}
+.calc.sheet .calc-hist{display:flex;gap:6px;overflow:visible;flex:none}
+.calc.sheet .calc-h{width:auto;min-height:44px;white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:4px 14px}
+.calc.sheet .calc-empty{margin:0;line-height:44px;text-align:left}
+.calc.sheet .calc-clearh{flex:none;margin:0;min-height:44px;white-space:nowrap}
+.calc.sheet .calc-disp{padding:4px 14px 0}
+.calc.sheet .calc-res{font-size:2rem;min-height:2.25rem}
+.calc.sheet .calc-res.err{line-height:2.25rem}
+.calc.sheet .calc-keys{padding:6px 10px 10px}
+.calc.sheet.mini .calc-hw,.calc.sheet.mini .calc-keys{display:none}
+.calc.sheet.mini .calc-disp{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:6px 14px 10px}
+.calc.sheet.mini .calc-res{min-height:0}
+@media (prefers-reduced-motion:reduce){.calc.sheet{transition:none}}
+
 /* demo-sync:css:end */
 
 /* player */
@@ -260,6 +316,7 @@ a.dash-btn{display:block;text-align:center;text-decoration:none;margin-bottom:10
 'use strict';
 const DEPTH=85.33, QN=8, PASS=6, KEY='cb-lesson-v1';
 const ACTIVE_LEVELS = 4; // levels past this are hidden (code kept)
+const CALC_ON = false; // the shared calculator (Calc) is off in the lesson for now; the demo turns it on
 const RESULTS_URL = 'https://script.google.com/macros/s/AKfycbz615SkdpqE7nBRc185t21znFZLjKnR7_vadW_L_WEXDEohgY9ZHUJEyO7nbOvOt4swzQ/exec';
 const DASHBOARD_URL = '/coach/dashboard/'; // relative so it works on mada.mprstudios.com and localhost
 const LESSON_ID = 'field-reading'; const APP_VERSION = '1.0';
@@ -1134,6 +1191,161 @@ function gen4_recover(){
 const P4=['half','quarter','fraction','diag','depth','cross','odd','recover'];
 const GEN4={half:gen4_half,quarter:gen4_quarter,fraction:gen4_fraction,diag:gen4_diag,depth:gen4_depth,cross:gen4_cross,odd:gen4_odd,recover:gen4_recover};
 function gen4(qz){return (GEN4[P4[qz.i]]||gen4_half)();}
+
+/* ---------- calculator ---------- */
+/* calc:parser:start */
+// calcEval('8×16÷21', ans) -> {ok:true, v} or {ok:false, err:'div0'|'neg'|'bad'}. Numbers, + − × ÷ (or + - * /), brackets
+// (open ones are closed at the end), ² after a value, √ before one, Ans, and implied × (2(3), 2√9, (2)(3)).
+// A small recursive-descent parser: no eval, no new Function.
+function calcEval(src,ans){
+  const s=String(src).replace(/\s+/g,''),T=[];let i=0;
+  while(i<s.length){const m=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));
+    if(m){T.push(parseFloat(m[1]));i+=m[1].length;continue;}
+    if(/^ans/i.test(s.slice(i,i+3))){T.push('A');i+=3;continue;}
+    const op={'+':'+','-':'−','−':'−','*':'×','×':'×','/':'÷','÷':'÷','(':'(',')':')','²':'²','√':'√'}[s[i]];
+    if(!op)return {ok:false,err:'bad'};T.push(op);i++;}
+  if(!T.length)return {ok:false,err:'bad'};
+  let p=0;const at=()=>T[p],num=t=>typeof t==='number',fail=e=>{throw {calc:e};};
+  const expr=()=>{let v=term();while(at()==='+'||at()==='−'){const o=T[p++],r=term();v=o==='+'?v+r:v-r;}return v;};
+  const term=()=>{let v=factor();for(;;){const t=at();
+    if(t==='×'||t==='÷'){p++;const r=factor();if(t==='÷'&&r===0)fail('div0');v=t==='×'?v*r:v/r;}
+    else if(t==='('||t==='√'||t==='A'||(num(t)&&!num(T[p-1])))v*=factor(); // implied ×; two numbers in a row (5..2) are an error
+    else return v;}};
+  const factor=()=>{const t=at();
+    if(t==='−'){p++;return -factor();}
+    if(t==='+'){p++;return factor();}
+    if(t==='√'){p++;const v=factor();if(v<0)fail('neg');return Math.sqrt(v);}
+    let v=primary();while(at()==='²'){p++;v*=v;}return v;};
+  const primary=()=>{const t=at();
+    if(num(t)){p++;return t;}
+    if(t==='A'){p++;if(typeof ans!=='number'||!isFinite(ans))fail('bad');return ans;}
+    if(t==='('){p++;const v=expr();if(at()===')')p++;else if(at()!==undefined)fail('bad');return v;}
+    return fail('bad');};
+  try{const v=expr();return p<T.length||!isFinite(v)?{ok:false,err:'bad'}:{ok:true,v:v===0?0:v};}
+  catch(e){return {ok:false,err:e&&e.calc||'bad'};}} // e.calc: a math error; anything else (a very deep bracket nest) is bad input
+// Up to 4 decimals, trailing zeros dropped (6.0952, 1.3125, 10); a real minus sign. Not rounded to the lesson's one decimal.
+function calcFmt(v){if(Math.abs(v)<5e-5)return '0';return v.toFixed(4).replace(/\.?0+$/,'').replace('-','−');}
+const calcMsg=e=>e==='div0'?'Can\'t divide by 0':e==='neg'?'Can\'t take √ of a negative number':'Check the expression';
+/* calc:parser:end */
+// Calc: the button, a floating non-modal dialog (700px and wider) or a bottom sheet (phones), history for the current
+// question, keyboard input. The page turns it on with CALC_ON = true outside the shared code; otherwise buttonHTML() is ''
+// and no listener is added. The panel is made on the first open. Nothing is saved or sent.
+const Calc=(()=>{
+  const on=typeof CALC_ON!=='undefined'&&CALC_ON;
+  const st={x:[],ans:null,done:false,err:'',last:'',hist:[],hv:0,drawn:-1,open:false,pos:null,sheet:false,mini:false,el:null,drag:null};
+  const KEYS=[['C','clear'],['(','open bracket'],[')','close bracket'],['⌫','delete'],['÷','divided by'],
+    ['7'],['8'],['9'],['²','squared','x²'],['×','times'],
+    ['4'],['5'],['6'],['√','square root'],['−','minus'],
+    ['1'],['2'],['3'],['A','previous answer','Ans'],['+','plus'],
+    ['0'],['.','decimal point'],['=','equals']];
+  const OPS='+−×÷',PIECE={A:'Ans','√':'√('};
+  const ICON='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="2.5" width="14" height="19" rx="2"/><rect x="8" y="5.5" width="8" height="3.5" rx=".6"/><path class="kd" d="M8.6 13h0M12 13h0M15.4 13h0M8.6 16.2h0M12 16.2h0M15.4 16.2h0M8.6 19.2h0M12 19.2h0M15.4 19.2h0"/></svg>';
+  const $=s=>st.el.querySelector(s),btn=()=>document.getElementById('calcBtn');
+  const str=()=>st.x.join('');
+  const pretty=s=>s.replace(/([+×÷])/g,' $1 ').replace(/([\d.)²s])−/g,'$1 − ').replace(/\s+/g,' ').trim();
+  function buttonHTML(){return on?`<button type="button" class="btn calc-open" id="calcBtn" data-calc="toggle" aria-haspopup="dialog" aria-expanded="${st.open}" aria-controls="calcPanel">${ICON}Calculator</button>`:'';}
+
+  function say(t){const l=$('.calc-say');l.textContent='';setTimeout(()=>{l.textContent=t;},60);} // cleared first so a repeat is announced
+  function draw(){if(!st.el)return;const s=str(),res=$('.calc-res');
+    $('.calc-et').textContent=pretty(s);res.className='calc-res';
+    if(st.err){res.textContent=st.err;res.classList.add('err');}
+    else if(st.done)res.textContent=st.last;
+    else{const r=s&&!/^[\d.]+$/.test(s)?calcEval(s,st.ans):null;res.textContent=r&&r.ok?calcFmt(r.v):'';res.classList.add('pre');} // live preview, muted
+    if(st.drawn!==st.hv){st.drawn=st.hv; // only when the history changed, so a focused entry keeps its focus
+      $('.calc-hist').innerHTML=st.hist.map((h,i)=>`<li><button type="button" class="calc-h" data-h="${i}" aria-label="Insert ${h.v}, from ${h.e}">${h.e} = <b>${h.v}</b></button></li>`).join('');
+      $('.calc-empty').hidden=!!st.hist.length;$('.calc-clearh').hidden=!st.hist.length;}
+    if(st.open&&!st.sheet&&st.pos)place(st.pos.x,st.pos.y);pad();}
+  function press(k){st.err='';
+    if(k==='='){if(st.done||!st.x.length)return draw();let s=str();const r=calcEval(s,st.ans);
+      if(!r.ok){st.err=calcMsg(r.err);say(st.err);return draw();}
+      for(let n=(s.match(/\(/g)||[]).length-(s.match(/\)/g)||[]).length;n>0;n--)st.x.push(')'); // show the brackets it closed
+      s=str();
+      st.ans=r.v;st.last=calcFmt(r.v);st.done=true;st.hist.unshift({e:pretty(s),v:st.last});if(st.hist.length>20)st.hist.length=20;st.hv++;
+      say(`equals ${st.last}`);return draw();}
+    if(k==='C'){st.x=[];st.done=false;return draw();}
+    if(k==='⌫'){st.done=false;st.x.pop();return draw();}
+    if(st.done){st.done=false;st.x=(OPS.includes(k)||k==='²')&&st.ans!==null?['Ans']:[];} // after =, an operator carries on from Ans
+    else if(k==='('&&st.x[st.x.length-1]==='√(')return draw(); // √ already opened a bracket: no √((
+    if(st.x.length<80)st.x.push(PIECE[k]||k);draw();}
+  function insert(v){st.err='';if(st.done){st.done=false;st.x=[];}
+    else if(/[\d.]$/.test(st.x[st.x.length-1]||''))st.x.push('×'); // never glue two numbers together
+    st.x.push(v[0]==='−'?`(${v})`:v);draw();}
+  function flash(k){const b=st.el.querySelector(`.calc-k[data-k="${k}"]`);if(!b)return;b.classList.add('on');setTimeout(()=>b.classList.remove('on'),110);}
+
+  // Place the floating panel, kept 8px inside the window.
+  function place(x,y){const m=8,w=st.el.offsetWidth,h=st.el.offsetHeight,W=document.documentElement.clientWidth;
+    x=Math.max(m,Math.min(x,W-w-m));y=Math.max(m,Math.min(y,innerHeight-h-m));
+    st.el.style.left=Math.round(x)+'px';st.el.style.top=Math.round(y)+'px';return {x:Math.round(x),y:Math.round(y)};}
+  // First open: beside the question column, level with the button, so the question stays readable; without room there,
+  // below the button (or above it). place() keeps it inside the window either way.
+  function firstPos(){const b=btn(),w=st.el.offsetWidth,h=st.el.offsetHeight,W=document.documentElement.clientWidth;
+    if(!b)return {x:(W-w)/2,y:80};const r=b.getBoundingClientRect(),col=b.parentElement.getBoundingClientRect();
+    if(col.right+16+w+8<=W)return {x:col.right+16,y:r.top+r.height/2-h/2};
+    let y=r.bottom+8;if(y+h>innerHeight-8&&r.top-8-h>=8)y=r.top-8-h;return {x:r.left,y};}
+  function pad(){document.body.style.paddingBottom=st.open&&st.sheet&&st.el?st.el.offsetHeight+'px':'';} // the page can scroll clear of the sheet
+  function layout(){st.sheet=innerWidth<700;st.el.classList.toggle('sheet',st.sheet);st.el.classList.toggle('mini',st.sheet&&st.mini);
+    if(st.sheet){st.el.style.left=st.el.style.top='';}
+    else if(!st.pos){const f=firstPos();st.pos=place(f.x,f.y);}else place(st.pos.x,st.pos.y); // re-clamped, the chosen spot is kept
+    pad();}
+  function setMini(m){st.mini=m;layout();}
+  function syncBtn(){const b=btn();if(b)b.setAttribute('aria-expanded',String(st.open));}
+  function open(){if(!st.el)build();st.open=true;st.el.hidden=false;st.mini=false;draw();layout();syncBtn();
+    if(st.sheet){const b=btn(),a=b&&b.previousElementSibling,hd=document.querySelector('header');
+      if(a)window.scrollTo(0,Math.max(0,a.getBoundingClientRect().top+scrollY-(hd?hd.offsetHeight:0)-8));} // the question sits just under the header
+    $('.calc-expr').focus({preventScroll:true});}
+  function close(ret){if(!st.open)return;st.open=false;st.drag=null;down=null;st.el.hidden=true;st.el.style.transform='';st.el.classList.remove('dragging');
+    pad();syncBtn();if(ret){const b=btn();if(b)b.focus({preventScroll:true});}}
+  function reset(){if(st.open)close(false);st.x=[];st.ans=null;st.done=false;st.err='';st.hist=[];st.hv++;draw();}
+
+  // Outside tap: closes, and the click it makes is swallowed so nothing under it (an answer) fires. The swallow expires on the
+  // next pointerdown or after 400 ms. A scroll or drag outside (moved 10px or more) leaves the calculator open.
+  let down=null,swallow=0;
+  function onDown(e){swallow=0;if(!st.open)return;const t=e.target;
+    if(st.el.contains(t)||(t.closest&&t.closest('#calcBtn')))return;
+    down={x:e.clientX,y:e.clientY,id:e.pointerId};if(e.pointerType==='mouse')e.preventDefault();} // mouse: focus stays put
+  function onUp(e){if(!down||e.pointerId!==down.id)return;const d=Math.hypot(e.clientX-down.x,e.clientY-down.y);down=null;
+    if(d<10&&st.open){close(true);swallow=performance.now()+400;}}
+  function onClick(e){if(swallow&&performance.now()<swallow){e.preventDefault();e.stopPropagation();}swallow=0;}
+  function onKey(e){if(!st.open||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.key==='Escape'){e.preventDefault();return close(true);}
+    const a=document.activeElement,inside=st.el.contains(a),free=!a||a===document.body||a===document.documentElement;
+    if(!inside&&!free)return; // another control has focus: its keys are its own (Enter on an answer still answers)
+    const k={'*':'×',x:'×',X:'×','/':'÷','-':'−','+':'+','(':'(',')':')','^':'²',r:'√',R:'√',a:'A',A:'A','.':'.',',':'.',Enter:'=','=':'=',Backspace:'⌫',Delete:'C'}[e.key]||(/^\d$/.test(e.key)?e.key:null);
+    if(!k||(e.key==='Enter'&&inside&&a.matches('.calc-x,.calc-h,.calc-clearh')))return; // Enter on those buttons does their job
+    e.preventDefault();press(k);flash(k);}
+  // Title bar: drag to move (floating), or drag/tap to switch full and mini (sheet). Keys never start a drag.
+  function onBarDown(e){if(e.button!==0||e.target.closest('button'))return;e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);const r=st.el.getBoundingClientRect();
+    st.drag={id:e.pointerId,x:e.clientX,y:e.clientY,l:r.left,t:r.top,moved:false};st.el.classList.add('dragging');}
+  function onBarMove(e){const g=st.drag;if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
+    if(Math.hypot(dx,dy)>=6)g.moved=true;
+    if(st.sheet)st.el.style.transform=`translateY(${st.mini?Math.max(-24,Math.min(0,dy)):Math.max(0,dy)}px)`;
+    else st.pos=place(g.l+dx,g.t+dy);}
+  function onBarUp(e){const g=st.drag;if(!g||e.pointerId!==g.id)return;st.drag=null;st.el.classList.remove('dragging');
+    if(!st.sheet)return;const dy=e.clientY-g.y;st.el.style.transform='';
+    if(!g.moved)setMini(!st.mini);else if(!st.mini&&dy>60)setMini(true);else if(st.mini&&dy<-30)setMini(false);}
+
+  function build(){const d=document.createElement('div');d.className='calc';d.id='calcPanel';d.hidden=true;
+    d.setAttribute('role','dialog');d.setAttribute('aria-modal','false');d.setAttribute('aria-labelledby','calcTitle');
+    d.innerHTML=`<div class="calc-bar"><span class="calc-grab" aria-hidden="true"></span><p class="calc-title" id="calcTitle">Calculator</p>`+
+      `<button type="button" class="calc-x" data-k="close" aria-label="Close calculator"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div>`+
+      `<div class="calc-hw"><ol class="calc-hist" aria-label="History"></ol><p class="calc-empty">Your calculations show here.</p><button type="button" class="calc-clearh" data-k="clearh">Clear history</button></div>`+
+      `<div class="calc-disp"><p class="calc-expr" tabindex="-1"><span class="calc-sr">Expression: </span><span class="calc-et"></span></p><p class="calc-res"></p></div>`+
+      `<div class="calc-keys">${KEYS.map(([k,l,t])=>`<button type="button" class="calc-k${OPS.includes(k)?' op':k==='='?' eq':/[\d.]/.test(k)?'':' fn'}" data-k="${k}"${l?` aria-label="${l}"`:''}>${t||k}</button>`).join('')}</div>`+
+      `<p class="calc-sr calc-say" aria-live="polite"></p>`;
+    document.body.appendChild(d);st.el=d;
+    d.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+      if(b.dataset.h!==undefined){insert(st.hist[+b.dataset.h].v);return $('.calc-expr').focus({preventScroll:true});} // so Enter next evaluates
+      const k=b.dataset.k;if(k==='close')return close(true);
+      if(k==='clearh'){st.hist=[];st.hv++;draw();return $('.calc-expr').focus({preventScroll:true});}
+      if(k)press(k);});
+    const bar=$('.calc-bar');bar.addEventListener('pointerdown',onBarDown);bar.addEventListener('pointermove',onBarMove);
+    bar.addEventListener('pointerup',onBarUp);bar.addEventListener('pointercancel',onBarUp);
+    addEventListener('pointerdown',onDown,true);addEventListener('pointerup',onUp,true);addEventListener('pointercancel',()=>{down=null;},true);
+    addEventListener('click',onClick,true);addEventListener('keydown',onKey);addEventListener('resize',()=>{if(st.open)layout();});}
+  if(on)document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-calc="toggle"]')){if(st.open)close(true);else open();}});
+  return {buttonHTML,open,close:ret=>close(!!ret),reset,isOpen:()=>st.open};
+})();
 
 /* demo-sync:js:end */
 

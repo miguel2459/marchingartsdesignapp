@@ -42,3 +42,26 @@ at desktop and 375px in light and dark (default folder: `<tmp>/mada-dashboard-sh
 - Restart the mock hub before each run: added students stay in its memory.
 - Set `CHROME` to use another Chrome or Edge.
 - On Node 22+ the `--experimental-websocket` flag isn't needed.
+
+## Demo calculator
+
+```
+node tools/tests/calc.test.js
+node --experimental-websocket tools/tests/demo-calc.browser.js [outDir] [--base <git ref>]
+```
+
+`calc.test.js` runs the shared calculator's parser (`calcEval`, `calcFmt`, `calcMsg`, read from the lesson between the
+`calc:parser` markers) with no browser: order of operations, brackets, x², √, Ans, implied ×, divide by 0, √ of a negative
+number, bad input, 4-decimal formatting, and that the demo's copy matches the lesson's.
+
+`demo-calc.browser.js` serves `docs/` itself (no other server needed) and drives headless Chrome:
+- no-scroll fits of the demo at 1280 × 800, 1366 × 657 and 375 × 700, Levels 2–4, before and after answering, against
+  the `--base` version (default `Unity6_Dev`, served from git under `/__before/`)
+- the lesson before and after: 13 screens at 1280 (light, dark) and 375, compared pixel for pixel and DOM for DOM
+  (the calculator is off in the lesson)
+- the calculator: keys and keyboard, history, errors, dragging and clamping, resize, Escape and ×, outside clicks that
+  close without answering (and the 400 ms swallow expiring), the phone bottom sheet (touch: full, mini, scrolling)
+- screenshots (default folder: `<tmp>/mada-calc-shots`)
+
+`Math.random` is seeded so both versions draw the same questions; `fetch` is stubbed, so nothing is sent.
+Chrome runs with software rendering so the same page gives the same pixels.
