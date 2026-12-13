@@ -81,6 +81,24 @@ p{margin:.6em 0}
 .head-meta .btn{margin-left:auto}
 .warn{color:var(--bad);font-size:.9rem;flex-basis:100%;margin:0}
 .warn:empty{display:none}
+/* the class's field: shown in the header, changed in a small inline panel */
+.field-now b{color:var(--ink)}
+.linkbtn{background:none;border:0;padding:0 2px;min-height:44px;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer;font:inherit;font-weight:700}
+.field-panel{margin:12px 0 0;padding:14px 16px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);max-width:560px}
+.field-panel fieldset{border:0;margin:0;padding:0;min-width:0}
+.field-panel legend{font-weight:700;padding:0;margin-bottom:8px}
+.choices{display:grid;gap:8px}
+@media (min-width:521px){.choices{grid-template-columns:1fr 1fr}}
+.choice{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border:1.5px solid var(--line);border-radius:6px;background:var(--paper);cursor:pointer;line-height:1.3}
+.choice small{display:block;color:var(--muted);font-size:.85rem}
+.choice input{margin:0;width:20px;height:20px;flex:none;accent-color:var(--turf)}
+.choice:has(input:checked){border-color:var(--ink)}
+.choice:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.choice input:focus-visible{outline:none}
+.field-panel .q-btns{margin-top:12px}
+.field-panel .q-btns .btn{flex:0 1 auto}
+@media (max-width:620px){.field-panel{padding:12px}.field-panel .q-btns .btn{flex:1 1 9em}}
+.field-msg{max-width:560px}
 
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0 0}
 @media (max-width:620px){.tiles{grid-template-columns:repeat(2,1fr)}}
@@ -212,6 +230,10 @@ const CODE = (hp.get('class') || '').trim().toUpperCase();
 const KEY = (hp.get('key') || '').trim();
 
 let data = null, lastLoad = 0, loading = false, timer = null, showAllRecent = false;
+// The class's field (hub FIELDS codes). Missing or unknown -> hs. fieldUI survives the 2-minute re-render.
+const FIELDS = {hs: {label: 'High school hashes', steps: 28}, college: {label: 'College hashes', steps: 32}};
+const fieldOf = f => Object.prototype.hasOwnProperty.call(FIELDS, f) ? f : 'hs';
+const fieldUI = {open: false, choice: '', busy: false, msg: '', err: ''};
 const open = new Set();
 
 function card(title, body, retry){
@@ -298,8 +320,10 @@ function render(){
   const updated = d.generated ? fmtWhen(d.generated) : fmtWhen(new Date().toISOString());
   let h = '<h1>' + esc(d.classCode || CODE) + ' · Coach dashboard</h1>' +
     '<div class="head-meta">' + (d.coachName ? '<span class="coach">' + esc(d.coachName) + '</span>' : '') +
+    '<span class="field-now">Field: <b>' + esc(FIELDS[fieldOf(d.field)].label) + '</b> <button class="linkbtn" type="button" data-act="field" ' +
+    'aria-expanded="' + fieldUI.open + '" aria-controls="field-panel">Change</button></span>' +
     '<span>Updated ' + esc(updated) + '</span>' +
-    '<button class="btn sm" data-act="refresh">Refresh</button><p class="warn" id="warn" role="status"></p></div>';
+    '<button class="btn sm" data-act="refresh">Refresh</button><p class="warn" id="warn" role="status"></p></div>' + fieldPanelHtml(d);
 
   h += '<div class="tiles">' +
     [[rows.length, 'Students'], [started, 'Started'], [week, 'Checks this week'], [allPassed, 'Passed all levels']]
@@ -383,6 +407,43 @@ function render(){
   renderPreview(); // the roster may have changed what needs asking
   fitDetails();
   restoreFocus(fk);
+}
+
+// "Field: Change": two choices + Save. The lesson picks the new field up on each student's next question.
+function fieldPanelHtml(d){
+  const cur = fieldOf(d.field), pick = fieldUI.choice || cur;
+  let h = '';
+  if (fieldUI.open) {
+    h += '<div class="field-panel" id="field-panel"><fieldset><legend>Which field do your students march on?</legend><div class="choices">' +
+      Object.keys(FIELDS).map(k => '<label class="choice"><input type="radio" name="cls-field" value="' + k + '" data-act="field-pick" data-key="' + k + '"' +
+        (k === pick ? ' checked' : '') + (fieldUI.busy ? ' disabled' : '') + '><span>' + esc(FIELDS[k].label) +
+        '<small>Front hash: ' + FIELDS[k].steps + ' steps from the front sideline</small></span></label>').join('') + '</div></fieldset>' +
+      (fieldUI.err ? '<div class="msg err" role="alert"><p>' + esc(fieldUI.err) + '</p></div>' : '') +
+      '<div class="q-btns"><button class="btn primary" type="button" data-act="field-save"' + (fieldUI.busy || pick === cur ? ' disabled' : '') + '>' +
+      (fieldUI.busy ? 'Saving…' : 'Save') + '</button><button class="btn" type="button" data-act="field-cancel"' + (fieldUI.busy ? ' disabled' : '') + '>Cancel</button></div></div>';
+  }
+  if (fieldUI.msg) h += '<div class="msg ok field-msg" role="status" id="field-msg"><p>' + esc(fieldUI.msg) + '</p></div>';
+  return h;
+}
+async function saveField(){
+  if (fieldUI.busy || !data) return;
+  const want = fieldUI.choice || fieldOf(data.field);
+  if (want === fieldOf(data.field)) return;
+  fieldUI.busy = true; fieldUI.err = ''; render();
+  const d = await postHub({type:'class', op:'setField', field: want});
+  fieldUI.busy = false;
+  if (d && d.ok) {
+    data.field = fieldOf(d.field);
+    Object.assign(fieldUI, {open: false, choice: '', msg: 'Students will practice on ' + FIELDS[data.field].label.toLowerCase() + ' from their next question.'});
+    render();
+    const c = app.querySelector('[data-act="field"]'); if (c) c.focus();
+    return;
+  }
+  if (d && d.error === 'not_found') { data = null; stopTimer(); return card("This coach link isn't valid anymore", "Ask MPR Studios for a new one."); }
+  fieldUI.err = d && (d.error === 'busy' || d.error === 'try_later') ? "Couldn't save right now. Try again in a minute." :
+    "Couldn't save right now. Check your connection and try again.";
+  render();
+  const r = app.querySelector('[data-act="field-pick"]:checked'); if (r) r.focus();
 }
 
 // a re-render replaces buttons; put focus back on the same control (same action + student/line)
@@ -805,6 +866,21 @@ app.addEventListener('click', async e => {
   const act = b ? b.dataset.act : row ? 'toggle' : '';
   if (act === 'retry') { app.innerHTML = '<p class="loading">Loading your class…</p>'; load(); }
   else if (act === 'refresh') load();
+  else if (act === 'field') {
+    Object.assign(fieldUI, {open: !fieldUI.open, choice: '', msg: '', err: ''});
+    render();
+    const t = app.querySelector(fieldUI.open ? '[data-act="field-pick"]:checked' : '[data-act="field"]'); if (t) t.focus();
+  }
+  else if (act === 'field-pick') {
+    fieldUI.choice = b.value;
+    const sv = app.querySelector('[data-act="field-save"]'); if (sv) sv.disabled = fieldUI.busy || b.value === fieldOf(data && data.field);
+  }
+  else if (act === 'field-save') saveField();
+  else if (act === 'field-cancel') {
+    Object.assign(fieldUI, {open: false, choice: '', err: ''});
+    render();
+    const c = app.querySelector('[data-act="field"]'); if (c) c.focus();
+  }
   else if (act === 'add') addStudents();
   else if (act === 'same' || act === 'different') choose(b.dataset.key, act);
   else if (act === 'all-same') {

@@ -44,7 +44,9 @@ class FakeSheet {
     if (v === '' || v === undefined || v === null) this.cells.delete(r + ',' + c); else this.cells.set(r + ',' + c, v);
   }
   getLastRow() { let m = 0; for (const k of this.cells.keys()) m = Math.max(m, +k.split(',')[0]); return m; }
-  getMaxColumns() { return 26; }
+  getMaxColumns() { return this.maxCols || 26; }
+  insertColumnsAfter(after, n) { this.maxCols = this.getMaxColumns() + n; }
+  getName() { return this.name; }
   getMaxRows() { return Math.max(this.getLastRow(), this.maxRows || 1000); }
   getFrozenRows() { return 1; }
   insertRowsAfter(after, n) { this.maxRows = this.getMaxRows() + n; }
@@ -91,6 +93,8 @@ function load(codePath, world, opts) {
   class FixedDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(FIXED); } static now() { return FIXED; } }
   const summaryCalls = [];
   const alerts = [];
+  const mails = [];
+  const prompts = opts.prompts || []; // answers for ui.prompt, in order (null = Cancel)
 
   const ctx = {
     console, JSON, Set, Map, Array, Object, String, Number, RegExp, Error, encodeURIComponent, parseInt, isNaN,
@@ -99,7 +103,9 @@ function load(codePath, world, opts) {
     SpreadsheetApp: {
       openById: id => { if (id === 'HUB') return hub; if (!files[id]) throw new Error('no file ' + id); return files[id]; },
       getActiveSpreadsheet: () => hub, flush() {},
-      getUi: () => ({ alert: m => { alerts.push(String(m)); } }),
+      getUi: () => ({ alert: m => { alerts.push(String(m)); return 'YES'; },
+        prompt: () => { const a = prompts.shift(); return { getSelectedButton: () => (a === null ? 'CANCEL' : 'OK'), getResponseText: () => String(a == null ? '' : a) }; },
+        ButtonSet: { OK_CANCEL: 'OK_CANCEL', YES_NO: 'YES_NO' }, Button: { OK: 'OK', YES: 'YES', NO: 'NO' } }),
     },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k === 'HUB_ID' ? 'HUB' : null), setProperty() {}, deleteProperty() {} }) },
     CacheService: { getScriptCache: () => ({ get: k => (cache.has(k) ? cache.get(k) : null), put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) }) },
@@ -110,7 +116,7 @@ function load(codePath, world, opts) {
     },
     Session: { getScriptTimeZone: () => 'UTC', getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
     ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
-    MailApp: { sendEmail() {} },
+    MailApp: { sendEmail(o) { mails.push(o); } },
   };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(codePath, 'utf8'), ctx, { filename: codePath });
@@ -118,7 +124,7 @@ function load(codePath, world, opts) {
   const realSummary = ctx.rebuildSummary_;
   ctx.rebuildSummary_ = (cls, ss) => { summaryCalls.push(cls.code); return realSummary(cls, ss); };
   ctx.log_ = (t, d) => logs.push([t, String(d)]);
-  return { ctx, hub, files, cache, logs, lockState, summaryCalls, alerts };
+  return { ctx, hub, files, cache, logs, lockState, summaryCalls, alerts, mails, prompts };
 }
 
 module.exports = { load };

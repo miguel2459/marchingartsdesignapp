@@ -20,8 +20,8 @@ const L = c => 'https://mada.mprstudios.com/lessons/field-reading/?class=MPR-TES
 const d = h => new Date(Date.UTC(2026, 11, 8, h));
 const w = load(CODE, {
   hub: {
-    Classes: [['Class code', 'Coach name', 'Coach email', 'Coach sheet ID', 'Coach sheet link', 'Active', 'Created', 'Access', 'Coach key'],
-      ['MPR-TEST', 'Sam Rivera', 'coach@example.com', 'SA', 'u', true, '', 'Email reports', KEY]],
+    Classes: [['Class code', 'Coach name', 'Coach email', 'Coach sheet ID', 'Coach sheet link', 'Active', 'Created', 'Access', 'Coach key', 'Field'],
+      ['MPR-TEST', 'Sam Rivera', 'coach@example.com', 'SA', 'u', true, '', 'Email reports', KEY, 'hs']],
     Students: [['Student ID', 'Class code', 'Name', 'Join code', 'Active', 'Updated']], Results: [['Received']], Log: [['Time', 'Type', 'Detail']],
   },
   coach: { SA: {

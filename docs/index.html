@@ -339,7 +339,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
         <div class="lc-fig">
           <figure class="fig" id="ph-field"></figure>
           <div class="ruler" id="ph-ruler" aria-hidden="true"></div>
-          <p class="fnote">Front sideline: 32 steps in front of the hash (not shown).</p>
+          <p class="fnote">Front sideline: 28 steps in front of the hash (not shown).</p>
         </div>
         <div class="opts" role="group" aria-labelledby="ph-q" id="ph-opts"></div>
         <div class="fb-wrap" id="ph-fb" role="status" aria-live="polite"></div>
@@ -441,8 +441,8 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
   /* One fixed Level 4 question, as the lesson's gen4_diag() renders it (practice slot 4: a diagonal, text answers).
      Built with cpMove({L:12,D:8,C:16}) from the S1 30 + 2, 4 in front of the hash; count 4 of 16.
      Distractors are the first three cpExtra() mistakes, as posDistractors() takes them. Nothing is saved or sent. */
-  var H=32; // college front hash, the lesson default
-  var START={x:50,y:28}, END={x:62,y:36}, SPOT={x:53,y:30};
+  var H=28; // high school front hash, the default field for new classes; every depth below is measured from it
+  var START={x:50,y:H-4}, END={x:62,y:H+4}, SPOT={x:53,y:H-2};
   var OPTS=[
     '3 steps inside the S1 35, 2 steps in front of the front hash',  // measured from the End dot
     '3 steps outside the S1 35, 2 steps in front of the front hash', // correct
@@ -455,7 +455,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
   /* Depth is cropped to the hash area (the lesson always draws from the sideline; this crop is the hub's only difference).
      The front sideline is not in view, so no apron or sideline is drawn: yard lines are named on a ruler under the figure.
      Same scale on both: about 12 px per step; the field sits at the top of its column so feedback never moves it. y0/y1 = depth from the front sideline. */
-  var VIEWS={wide:{x0:32,x1:72,y0:21,y1:43},narrow:{x0:40,x1:64,y0:25,y1:40}}, padX=2.5;
+  var VIEWS={wide:{x0:32,x1:72,y0:H-11,y1:H+11},narrow:{x0:40,x1:64,y0:H-7,y1:H+8}}, padX=2.5;
   var mq=window.matchMedia('(min-width:860px)');
   // Port of the lesson's placeLabels(): answer letters first (default above the X), then Start/End around everything.
   function placeLabels(pts,v,more){

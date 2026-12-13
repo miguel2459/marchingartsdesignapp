@@ -21,6 +21,9 @@ Covers:
 - dashboard data keyed by student ID (same short names, renamed students)
 - formula safety
 - `doPost` routing, and that no request body reaches `log_`
+- the class field (`hs` | `college`): the one-time column migration (Requests 18, Classes 10), pilot sign-up, approval,
+  MPR > Add class…, emails and admin alerts, `field` on join/progress/coachcheck/dashboard, `type:'class', op:'setField'`
+  (key check, own rate limit, lock, `field_change` Log line), and that Requests columns 1–17 are written exactly as on `Unity6_Dev`
 
 The regression baseline is `Code.gs` from commit `868d975` (read with `git show`). Use `--old <file.gs>` to compare against another version.
 Exit code 1 if anything fails.
@@ -58,10 +61,39 @@ number, bad input, 4-decimal formatting, and that the demo's copy matches the le
 - no-scroll fits of the demo at 1280 × 800, 1366 × 657 and 375 × 700, Levels 2–4, before and after answering, against
   the `--base` version (default `Unity6_Dev`, served from git under `/__before/`)
 - the lesson before and after: 13 screens at 1280 (light, dark) and 375, compared pixel for pixel and DOM for DOM
-  (the calculator is off in the lesson)
+  (the calculator is off in the lesson; the class is set to college, and the old footer field selector is hidden in the
+  old version, so the class-field change compares too)
 - the calculator: keys and keyboard, history, errors, dragging and clamping, resize, Escape and ×, outside clicks that
   close without answering (and the 400 ms swallow expiring), the phone bottom sheet (touch: full, mini, scrolling)
 - screenshots (default folder: `<tmp>/mada-calc-shots`)
 
 `Math.random` is seeded so both versions draw the same questions; `fetch` is stubbed, so nothing is sent.
 Chrome runs with software rendering so the same page gives the same pixels.
+
+## Class field
+
+```
+node --experimental-websocket tools/tests/field.browser.js [outDir]
+```
+
+Serves `docs/` itself and stubs the hub inside the page (nothing is sent). Checks:
+- pilot sign-up: the field question (high school by default, hint, layout at 375 and desktop, 44px choices) and the
+  `field` sent with the sign-up
+- the lesson: no footer selector; the field comes from the join (saved in `mpr-class-v1`), from progress (also when the
+  tab comes back, at most every 5 minutes) and from coachcheck in a coach preview; missing or unknown -> `hs`; a
+  question on screen keeps its field and the next one uses the new field; a check reports the field most of its
+  questions used (tie: the last question's)
+- the demo stays on high school hashes; the hub homepage sample is on high school hashes (hash at 28, dots, note)
+- screenshots (default folder: `<tmp>/mada-field-shots`)
+
+The dashboard's Field control is covered in `dashboard.browser.js` (with the mock hub).
+
+### Live check (after deploying)
+
+```
+MPR_TEST_KEY=<MPR-TEST coach key> [MPR_TEST_STUDENT=<student ID>] node tools/tests/live-field.js
+```
+
+Talks to the deployed hub (URL read from the dashboard page) on the MPR-TEST class: reads the field, rejects a bad value
+and a wrong key, sets college, then back to hs, and prints the `field_change` Log lines to look for. The key comes
+from the environment only; never put it in a file. It uses up to 6 of the class's 10 field changes per 10 minutes.
