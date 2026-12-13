@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Weekly reports · MPR Studios Lessons</title>
+<meta name="description" content="Turn the weekly MADA Lessons progress email on or off for your class.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MPR Studios">
+<meta property="og:title" content="Weekly reports · MPR Studios Lessons">
+<meta property="og:description" content="Turn the weekly MADA Lessons progress email on or off for your class.">
+<meta property="og:url" content="https://mada.mprstudios.com/reports/stop/">
+<meta property="og:image" content="https://mada.mprstudios.com/assets/og/field-reading-v3.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A marcher's path across the 50 from Start to End, with checkpoints on counts 4, 8 and 12. Field Reading &amp; Step Size, MADA Lessons.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Weekly reports · MPR Studios Lessons">
+<meta name="twitter:description" content="Turn the weekly MADA Lessons progress email on or off for your class.">
+<meta name="twitter:image" content="https://mada.mprstudios.com/assets/og/field-reading-v3.png">
+<meta name="twitter:image:alt" content="A marcher's path across the 50 from Start to End, with checkpoints on counts 4, 8 and 12. Field Reading &amp; Step Size, MADA Lessons.">
+<link rel="icon" type="image/png" href="/favicon/favicon-96x96.png" sizes="96x96">
+<link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg">
+<link rel="shortcut icon" href="/favicon/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#EEF2F5; --surface:#FFFFFF; --ink:#132139; --muted:#566275; --line:#D2D9E1;
+  --turf:#2D6B40; --signal:#F2C230;
+  --good:#1D7448; --bad:#B3372B; --good-bg:#E2F2E9; --bad-bg:#F8E5E2; --focus:#2F6FDB;
+  --display:'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif;
+  --body:'Atkinson Hyperlegible', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  box-sizing:border-box;color-scheme:light;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0E1522; --surface:#162034; --ink:#E7ECF4; --muted:#9DA9BB; --line:#2B3955;
+    --good:#62CC96; --bad:#F2897C; --good-bg:#15362A; --bad-bg:#3B201C; --focus:#7FB0FF;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0E1522; --surface:#162034; --ink:#E7ECF4; --muted:#9DA9BB; --line:#2B3955;
+  --good:#62CC96; --bad:#F2897C; --good-bg:#15362A; --bad-bg:#3B201C; --focus:#7FB0FF;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.55;overflow-x:hidden}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+a{color:var(--focus)}
+
+.top{background:var(--surface);border-bottom:1px solid var(--line)}
+.top-in{max-width:880px;margin:0 auto;padding:12px 16px}
+.brand-title{font-family:var(--display);font-weight:700;font-size:1.25rem;letter-spacing:.01em;color:inherit;text-decoration:none}
+main{max-width:880px;margin:0 auto;padding:28px 16px 48px}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px 22px 24px;max-width:560px}
+h1{font-family:var(--display);font-weight:700;line-height:1.05;margin:0;font-size:clamp(2rem,7vw,2.8rem);overflow-wrap:anywhere}
+h1:focus{outline:none}
+.code{white-space:nowrap}
+p{margin:.7em 0;max-width:58ch}
+.lead{font-size:1.05rem}
+.btn{border:1.5px solid var(--ink);background:transparent;border-radius:8px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:700}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.6;cursor:progress}
+.acts{margin-top:18px}
+@media (max-width:520px){.panel{padding:16px}.acts .btn{width:100%}}
+.note{color:var(--muted);font-size:.95rem;border-left:3px solid var(--signal);padding-left:12px;margin-top:20px}
+.msg{margin:14px 0 0;padding:9px 12px;border-left:4px solid var(--bad);border-radius:0 6px 6px 0;background:var(--bad-bg);font-size:.95rem}
+.msg:empty{display:none}
+.state{display:inline-block;margin:0 0 10px;padding:1px 10px;border-radius:999px;font-size:.85rem;font-weight:700}
+.state.on{background:var(--good-bg);color:var(--good)}
+.state.off{background:var(--paper);color:var(--muted);border:1px solid var(--line)}
+.loading{color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in"><a class="brand-title" href="/lessons/">MPR Studios Lessons</a></div></header>
+<main id="app"><p class="loading">Loading…</p></main>
+<script>
+'use strict';
+// The link in each weekly report: #class=CODE&sig=… (a signature for this class only, never the coach key).
+// Nothing changes until the coach clicks a button.
+const RESULTS_URL = 'https://script.google.com/macros/s/AKfycbz615SkdpqE7nBRc185t21znFZLjKnR7_vadW_L_WEXDEohgY9ZHUJEyO7nbOvOt4swzQ/exec';
+
+const app = document.getElementById('app');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hp = new URLSearchParams(location.hash.slice(1));
+const CODE = (hp.get('class') || '').trim().toUpperCase();
+const SIG = (hp.get('sig') || '').trim();
+const BAD_LINK = "This link isn't valid. Reply to any weekly report and I'll turn them off for you.";
+const DASH_NOTE = '<p class="note">Want reports only in some weeks instead? Your dashboard has a Weekly reports section where you can pick your season dates.</p>';
+let busy = false;
+
+function nextLabel(ymd){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', {weekday:'long', month:'short', day:'numeric'}) : '';
+}
+function show(html, focus){
+  app.innerHTML = '<section class="panel" aria-labelledby="h">' + html + '</section>';
+  const h = document.getElementById('h');
+  if (focus && h) { h.setAttribute('tabindex', '-1'); h.focus(); }
+}
+const code = '<span class="code">' + esc(CODE) + '</span>';
+
+function confirmView(focus){
+  show('<h1 id="h">Stop weekly reports for ' + code + '?</h1>' +
+    '<p class="lead">You won’t get the Monday progress email for ' + code + ' anymore. Your dashboard still works, and you can turn reports back on here.</p>' +
+    '<div class="acts"><button class="btn primary" type="button" data-on="false">Stop weekly reports</button></div><p class="msg" id="msg" role="alert"></p>' + DASH_NOTE, focus);
+}
+function offView(focus){
+  show('<p class="state off">Off</p><h1 id="h">Weekly reports are off for ' + code + '.</h1>' +
+    '<p class="lead">Your dashboard still works.</p>' +
+    '<div class="acts"><button class="btn" type="button" data-on="true">Turn them back on</button></div><p class="msg" id="msg" role="alert"></p>' + DASH_NOTE, focus);
+}
+function onView(next, focus){
+  const when = nextLabel(next);
+  show('<p class="state on">On</p><h1 id="h">Weekly reports are back on for ' + code + '.</h1>' +
+    '<p class="lead">' + (when ? 'Next report: ' + esc(when) + '.' : 'They’ll come on Mondays in your report weeks.') + '</p>' +
+    '<div class="acts"><button class="btn" type="button" data-on="false">Stop weekly reports</button></div><p class="msg" id="msg" role="alert"></p>' + DASH_NOTE, focus);
+}
+function badView(){
+  show('<h1 id="h">This link isn’t valid</h1><p class="lead">' + esc(BAD_LINK) + '</p>');
+}
+
+async function post(on){
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
+    const r = await fetch(RESULTS_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, cache:'no-store',
+      credentials:'omit', referrerPolicy:'no-referrer', signal:ctl.signal, body: JSON.stringify({type:'class', op:'reports', class:CODE, sig:SIG, on:on})});
+    clearTimeout(t);
+    return await r.json();
+  } catch (e) { return null; }
+}
+
+app.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-on]');
+  if (!b || busy) return;
+  const on = b.dataset.on === 'true', label = b.textContent;
+  busy = true; b.disabled = true; b.textContent = on ? 'Turning on…' : 'Stopping…';
+  const msg = document.getElementById('msg'); msg.textContent = '';
+  const d = await post(on);
+  busy = false;
+  if (d && d.ok) return d.on ? onView(d.next, true) : offView(true);
+  if (d && d.error === 'not_found') return badView();
+  b.disabled = false; b.textContent = label;
+  msg.textContent = d && (d.error === 'busy' || d.error === 'try_later') ? "Couldn't save right now. Try again in a minute." :
+    "Couldn't reach the server. Check your connection and try again.";
+});
+
+if (!/^[A-Z0-9-]{3,20}$/.test(CODE) || !/^[A-Za-z0-9_-]{32}$/.test(SIG)) badView();
+else confirmView(false);
+window.addEventListener('hashchange', () => location.reload());
+</script>
+</body>
+</html>

@@ -24,6 +24,11 @@ Covers:
 - the class field (`hs` | `college`): the one-time column migration (Requests 18, Classes 10), pilot sign-up, approval,
   MPR > Add class…, emails and admin alerts, `field` on join/progress/coachcheck/dashboard, `type:'class', op:'setField'`
   (key check, own rate limit, lock, `field_change` Log line), and that Requests columns 1–17 are written exactly as on `Unity6_Dev`
+- pilot emails (EmailKit.gs is loaded with Code.gs): the Report schedule / Pilot migration, the Pilot flag, schedule date
+  math (real dates, ranges across the new year, Feb 29, next Monday before and after 7am), `op:'setReports'` and the signed
+  stop link (`op:'reports'`: off keeps seasons, back on restores them, bad signatures, rate limits, lock), which classes get
+  a report, the report email (stop link, no join links, size cap), welcome / sign-up received / plain emails,
+  `sendEmailTemplateTests`, and the launch announcement (confirm dialog, warnings, quota, running flag, failures, test send)
 
 The regression baseline is `Code.gs` from commit `868d975` (read with `git show`). Use `--old <file.gs>` to compare against another version.
 Exit code 1 if anything fails.
@@ -45,6 +50,19 @@ at desktop and 375px in light and dark (default folder: `<tmp>/mada-dashboard-sh
 - Restart the mock hub before each run: added students stay in its memory.
 - Set `CHROME` to use another Chrome or Edge.
 - On Node 22+ the `--experimental-websocket` flag isn't needed.
+
+## Weekly reports in a browser
+
+```
+node tools/tests/mock-hub.js
+node --experimental-websocket tools/tests/reports.browser.js [outDir]
+```
+
+The dashboard's Weekly reports section (pilot and every-week classes, validation, edits kept across the auto-refresh,
+saving, busy, 375px) and the stop page (asks before acting, off / back on, bad links, no key sent), with screenshots
+(default `<tmp>/mada-reports-shots`). It resets the schedule cells it uses, so it can run before or after
+`dashboard.browser.js`. The mock hub's `GET /sig?class=CODE` gives a valid stop link and `GET /cell?class=CODE&col=11[&v=…]`
+reads or writes a Classes cell.
 
 ## Demo calculator
 

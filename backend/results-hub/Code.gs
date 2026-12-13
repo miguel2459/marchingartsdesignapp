@@ -11,6 +11,10 @@
  *  - The lesson joins with class code + join code (GET ?action=join) and POSTs finished practice checks.
  *  - Each class has a field (FIELDS: high school or college hashes), chosen at sign-up and changed on the dashboard
  *    (POST type:'class', op:'setField'); join, progress and coachcheck tell the lesson which field to draw.
+ *  - Emails to coaches use EmailKit.gs (paste it into the project as a second file named EmailKit): sign-up received,
+ *    welcome, weekly report, pilot launch. Admin alerts stay plain.
+ *  - Weekly reports follow each class's report schedule (Classes column 11: off, or up to 3 yearly seasons), set on the
+ *    dashboard (POST type:'class', op:'setReports') or with the stop link in each report (op:'reports', signed per class).
  *
  * Hub tabs:   Requests, Classes, Students, Results, Log     (never share this file)
  * Coach file: Summary, Roster, Results                      (one file per class)
@@ -30,6 +34,15 @@ const CONFIG = {
   ROSTER_MAX: 300,                            // students per class (active + inactive)
   ROSTER_DELETE_LIMIT_PER_CLASS_PER_10_MIN: 30, // dashboard "Delete" calls
   FIELD_CHANGE_LIMIT_PER_CLASS_PER_10_MIN: 10,  // dashboard "Field: Change" saves
+  REPORT_SCHEDULE_LIMIT_PER_CLASS_PER_10_MIN: 10, // dashboard "Weekly reports" saves
+  REPORT_LINK_LIMIT_PER_CLASS_PER_10_MIN: 10,     // stop page clicks, per class
+  REPORT_LINK_LIMIT_PER_10_MIN: 60,               // stop page clicks, all classes
+  REPORT_HOUR: 7,                                 // Monday trigger hour (script time zone)
+  REPORT_MAX_HTML_BYTES: 90 * 1024,               // Gmail clips messages over ~102 KB: the student table is cut before that
+  STOP_URL: 'https://mada.mprstudios.com/reports/stop/',
+  TIME_ZONE: 'America/Los_Angeles',               // what the project should be set to (season dates and the 7am send)
+  PILOT_LAUNCH_DATE: '2027-01-04',
+  TEST_INBOX: 'contact.mprstudios@gmail.com',
   GOOGLE_SIGNUP_URL: 'https://accounts.google.com/signup',
   SCHEMA_VERSION: 1,
   ACTIVE_LEVELS: 4,
@@ -55,7 +68,7 @@ const HUB_HEADERS = {
              'Access', 'Student names', 'Notes', 'Class code', 'Approve', 'Status', 'Coach sheet link',
              'Title / role', 'Pilot', 'Agreed to terms', 'Field'], // 15-17 pilot, 18 field; never reorder 1-14
   Classes: ['Class code', 'Coach name', 'Coach email', 'Coach sheet ID', 'Coach sheet link', 'Active', 'Created', 'Access', 'Coach key',
-            'Field'], // 10 appended by migrateFieldColumns(); never reorder 1-9
+            'Field', 'Report schedule', 'Pilot'], // 10 by migrateFieldColumns(), 11-12 by migrateReportColumns(); never reorder 1-10
   Students: ['Student ID', 'Class code', 'Name', 'Join code', 'Active', 'Updated'],
   Results: ['Received', 'Result ID', 'Schema', 'Lesson', 'Class code', 'Student ID', 'Name', 'Level',
             'Score', 'Out of', 'Passed', 'Attempt', 'Missed skills', 'Field', 'Client time', 'App version'],
@@ -66,6 +79,7 @@ const HUB_HEADERS = {
 const REQ = { CODE: 11, APPROVE: 12, STATUS: 13, LINK: 14 }; // 1-based columns on Requests
 const REQ_PILOT = { TITLE: 15, PILOT: 16, AGREED: 17 };        // appended by migrateRequestsPilotColumns()
 const REQ_FIELD = 18, CLS_FIELD = 10;                          // "Field" on Requests / Classes, appended by migrateFieldColumns()
+const CLS_REPORTS = 11, CLS_PILOT = 12;                        // "Report schedule", "Pilot" on Classes, appended by migrateReportColumns()
 const PILOT_TERMS = 'pilot terms Jan 4 – Mar 31, 2027';
 const ACCESS = { GOOGLE: 'Google sheet', EMAIL: 'Email reports' };
 
@@ -88,6 +102,136 @@ function normField_(x) {
 }
 /** "College hashes (front hash 32 steps)" for emails and alerts. */
 function fieldText_(f) { const F = FIELDS[normField_(f)]; return F.label + ' (front hash ' + F.steps + ' steps)'; }
+
+/* ============================== Weekly report schedule ============================== */
+/**
+ * Classes column 11 ("Report schedule"). Reports go out on Mondays (CONFIG.REPORT_HOUR, script time zone) only on days
+ * inside a season. A season is a month-day range that repeats every year; a start after its end crosses the new year.
+ *   off                                                   no weekly reports (a bare "off" typed by hand works too)
+ *   {"winter":["01-04","03-31"]}                          new pilot classes (PILOT_SCHEDULE)
+ *   {"fall":["08-01","11-30"],"winter":["01-05","04-15"]} two seasons
+ *   {"winter":["11-15","02-28"]}                          Nov 15 -> Feb 28, across the new year
+ *   {"off":true,"fall":["08-01","11-30"]}                 off, seasons kept so "Turn them back on" restores them
+ *   blank                                                 pilot class -> PILOT_SCHEDULE; other classes -> every week
+ * Anything else (bad JSON, an unknown key, Feb 30, a missing end) reads as blank: the class default, never an error.
+ */
+const SEASONS = {
+  fall: { label: 'Fall', from: '08-01', to: '11-30' },
+  winter: { label: 'Winter', from: '01-05', to: '04-15' },
+  summer: { label: 'Summer', from: '06-01', to: '08-15' },
+};
+const PILOT_SCHEDULE = { winter: ['01-04', '03-31'] };
+const MONTH_DAYS_ = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const MONTHS_ = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const pad2_ = n => (n < 10 ? '0' : '') + n;
+
+/** "08-01" -> "08-01"; lenient also takes "8-1". null unless a real month-day (Feb 29 counts; it matches in leap years). */
+function monthDay_(x, strict) {
+  const m = (strict ? /^(\d{2})-(\d{2})$/ : /^\s*(\d{1,2})-(\d{1,2})\s*$/).exec(typeof x === 'string' ? x : '');
+  if (!m) return null;
+  const mo = Number(m[1]), d = Number(m[2]);
+  return mo >= 1 && mo <= 12 && d >= 1 && d <= MONTH_DAYS_[mo - 1] ? pad2_(mo) + '-' + pad2_(d) : null;
+}
+
+/** { off?, fall?, winter?, summer? } -> { off, seasons } in SEASONS order, or null if anything is wrong. */
+function seasonsOf_(o, strict) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  let off = false;
+  for (const k of Object.keys(o)) {
+    if (k === 'off') { if (typeof o.off !== 'boolean') return null; off = o.off; continue; }
+    if (!Object.prototype.hasOwnProperty.call(SEASONS, k)) return null;
+    const r = o[k];
+    if (!Array.isArray(r) || r.length !== 2 || !monthDay_(r[0], strict) || !monthDay_(r[1], strict)) return null;
+  }
+  const seasons = {};
+  Object.keys(SEASONS).forEach(k => { if (o[k]) seasons[k] = [monthDay_(o[k][0], strict), monthDay_(o[k][1], strict)]; });
+  if (!Object.keys(seasons).length && !off) return null;
+  return { off: off, seasons: seasons };
+}
+
+/** The class's schedule: { mode: 'off' | 'seasons' | 'always', seasons (kept while off), bad (cell unreadable: default used) }. */
+function readSchedule_(cls) {
+  const raw = String(cls.reports == null ? '' : cls.reports).trim();
+  const dflt = () => (cls.pilot ? { mode: 'seasons', seasons: JSON.parse(JSON.stringify(PILOT_SCHEDULE)) } : { mode: 'always', seasons: {} });
+  if (!raw) return dflt();
+  if (/^off$/i.test(raw)) return { mode: 'off', seasons: {} };
+  let v = null;
+  try { v = seasonsOf_(JSON.parse(raw), false); } catch (e) { v = null; }
+  if (!v) return Object.assign(dflt(), { bad: true });
+  return { mode: v.off ? 'off' : 'seasons', seasons: v.seasons };
+}
+
+/** What column 11 stores: "off", or compact JSON with seasons in SEASONS order ({"off":true,...} keeps them while off). */
+function scheduleCell_(off, seasons) {
+  const keys = Object.keys(SEASONS).filter(k => seasons && seasons[k]);
+  if (!keys.length) return off ? 'off' : '';
+  const o = off ? { off: true } : {};
+  keys.forEach(k => { o[k] = seasons[k]; });
+  return JSON.stringify(o);
+}
+
+/** For the Log: "fall 08-01–11-30, winter 01-04–03-31", "off", "off (keeps fall 08-01–11-30)", "every week". */
+function scheduleText_(sched) {
+  const list = Object.keys(sched.seasons || {}).map(k => k + ' ' + sched.seasons[k][0] + '–' + sched.seasons[k][1]).join(', ');
+  if (sched.mode === 'always') return 'every week';
+  if (sched.mode === 'off') return list ? 'off (keeps ' + list + ')' : 'off';
+  return list;
+}
+
+/** Is month-day md ("MM-DD") inside any season? A season whose start is after its end runs across the new year. */
+function inSeason_(md, seasons) {
+  return Object.keys(seasons || {}).some(k => {
+    const a = seasons[k][0], b = seasons[k][1];
+    return a <= b ? md >= a && md <= b : md >= a || md <= b;
+  });
+}
+
+/** Calendar date and time of d in the script time zone. dow: 0 = Sunday … 1 = Monday. */
+function localParts_(d) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(Utilities.formatDate(d || new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm"));
+  const y = Number(m[1]), mo = Number(m[2]), day = Number(m[3]);
+  return { y: y, m: mo, d: day, h: Number(m[4]), min: Number(m[5]), md: m[2] + '-' + m[3], ymd: m[1] + '-' + m[2] + '-' + m[3],
+    dow: new Date(Date.UTC(y, mo - 1, day)).getUTCDay() };
+}
+const dayLabel_ = d => { const p = localParts_(d); return MONTHS_[p.m - 1] + ' ' + p.d; };
+const whenLabel_ = d => { const p = localParts_(d); return dayLabel_(d) + ' at ' + (((p.h + 11) % 12) + 1) + ':' + pad2_(p.min) + (p.h < 12 ? ' AM' : ' PM'); };
+
+/** Does the class get a report on the Monday of `now`? */
+function reportDue_(sched, now) {
+  return sched.mode === 'always' || (sched.mode === 'seasons' && inSeason_(localParts_(now).md, sched.seasons));
+}
+
+/** The next Monday report ("YYYY-MM-DD"): today if it's Monday before REPORT_HOUR, else a later Monday in a season. null if none. */
+function nextReport_(sched, now) {
+  if (sched.mode === 'off') return null;
+  const p = localParts_(now);
+  let add = (8 - p.dow) % 7;
+  if (add === 0 && p.h >= CONFIG.REPORT_HOUR) add = 7;
+  let t = Date.UTC(p.y, p.m - 1, p.d) + add * 864e5;
+  for (let i = 0; i < 54; i++, t += 7 * 864e5) {
+    const d = new Date(t), md = pad2_(d.getUTCMonth() + 1) + '-' + pad2_(d.getUTCDate());
+    if (sched.mode === 'always' || inSeason_(md, sched.seasons)) return d.toISOString().slice(0, 10);
+  }
+  return null;
+}
+
+/** What the dashboard shows: state, seasons (also while off), next report, pilot flag and the season presets. */
+function reportsInfo_(cls, now) {
+  const sched = readSchedule_(cls);
+  const presets = {};
+  Object.keys(SEASONS).forEach(k => { presets[k] = { label: SEASONS[k].label, from: SEASONS[k].from, to: SEASONS[k].to }; });
+  return { state: sched.mode, seasons: sched.seasons, next: nextReport_(sched, now || new Date()), pilot: !!cls.pilot, presets: presets };
+}
+
+/** "Yes" in the Pilot column, read leniently. */
+const isYes_ = x => x === true || /^(yes|y|true|x)$/i.test(String(x == null ? '' : x).trim());
+
+/** If the project isn't on CONFIG.TIME_ZONE, a note for menu alerts saying how to fix it. */
+function tzNote_() {
+  const tz = Session.getScriptTimeZone();
+  return tz === CONFIG.TIME_ZONE ? '' : '\n\nNote: this project\'s time zone is ' + tz + ', not ' + CONFIG.TIME_ZONE + '. Weekly reports go out at ' +
+    CONFIG.REPORT_HOUR + 'am and season dates are read in ' + tz + '. To fix: Apps Script editor > Project Settings > Time zone.';
+}
 
 const COACH = {
   SUMMARY: 'Summary', ROSTER: 'Roster', RESULTS: 'Results',
@@ -131,6 +275,10 @@ function onOpen() {
     .addItem('Organize coach sheets folder', 'organizeCoachFolder')
     .addItem('Add pilot columns to Requests (one-time)', 'migrateRequestsPilotColumns')
     .addItem('Add Field columns to Requests and Classes (one-time)', 'migrateFieldColumns')
+    .addItem('Add Report schedule and Pilot columns to Classes (one-time)', 'migrateReportColumns')
+    .addSeparator()
+    .addItem('Send pilot launch announcement…', 'sendPilotLaunch')
+    .addItem('Send launch announcement test', 'sendPilotLaunchTest')
     .addSeparator()
     .addItem('Send a test result (MPR-TEST)', 'sendTestResult')
     .addToUi();
@@ -142,7 +290,7 @@ function setupHub() {
   Object.keys(HUB_HEADERS).forEach(name => ensureSheet_(ss, name, HUB_HEADERS[name]));
   const blank = ss.getSheetByName('Sheet1');
   if (blank && blank.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(blank);
-  SpreadsheetApp.getUi().alert('Hub is set up. Next: MPR > 2. Turn on automations.');
+  SpreadsheetApp.getUi().alert('Hub is set up. Next: MPR > 2. Turn on automations.' + tzNote_());
 }
 
 /**
@@ -217,15 +365,67 @@ function migrateFieldColumns() {
     '\n' + classes + ' with no field set to ' + DEFAULT_FIELD + ' (' + FIELDS[DEFAULT_FIELD].label.toLowerCase() + ').');
 }
 
-/** 5-minute roster sync, approval checkbox on Requests, weekly email reports (Mondays 7am). */
+/**
+ * One-time, safe to re-run: appends "Report schedule" (11) and "Pilot" (12) to Classes. Columns 1-10 never move; stops,
+ * changing nothing, if a header doesn't look right (Classes needs its Field column first). Pilot = Yes is filled in for
+ * classes whose approved request was a pilot sign-up; Report schedule stays blank (pilot classes: the pilot window).
+ */
+function migrateReportColumns() {
+  const ui = SpreadsheetApp.getUi();
+  const cs = hub_().getSheetByName(TABS.CLASSES);
+  if (!cs) { ui.alert('No Classes tab yet. Run MPR > 1. Set up hub instead.'); return; }
+  const H = HUB_HEADERS.Classes;
+  const row = cs.getRange(1, 1, 1, Math.min(CLS_PILOT, cs.getMaxColumns())).getValues()[0].map(x => String(x).trim());
+  for (let i = 0; i < CLS_FIELD; i++) {
+    if ((row[i] || '') === H[i]) continue;
+    ui.alert('Stopped: column ' + (i + 1) + ' of Classes is "' + (row[i] || '') + '", expected "' + H[i] + '".' +
+      (i === CLS_FIELD - 1 ? ' Run MPR > Add Field columns to Requests and Classes (one-time) first.' : '') + ' Nothing changed.');
+    return;
+  }
+  for (const col of [CLS_REPORTS, CLS_PILOT]) {
+    if (row[col - 1] && row[col - 1] !== H[col - 1]) {
+      ui.alert('Stopped: column ' + col + ' of Classes already holds "' + row[col - 1] + '". Nothing changed.');
+      return;
+    }
+  }
+  if (cs.getMaxColumns() < CLS_PILOT) cs.insertColumnsAfter(cs.getMaxColumns(), CLS_PILOT - cs.getMaxColumns());
+  const added = [];
+  [CLS_REPORTS, CLS_PILOT].forEach(col => {
+    if (row[col - 1] === H[col - 1]) return;
+    cs.getRange(1, col).setValue(H[col - 1]).setFontWeight('bold');
+    added.push(H[col - 1] + ' (' + col + ')');
+  });
+  // Pilot = Yes for classes approved from a pilot sign-up (Requests: Pilot = Yes, Status "Approved…")
+  const pilots = new Set();
+  const rq = hub_().getSheetByName(TABS.REQUESTS);
+  if (rq && rq.getMaxColumns() >= REQ_PILOT.PILOT && String(rq.getRange(1, REQ_PILOT.PILOT).getValue()).trim() === 'Pilot' && rq.getLastRow() > 1) {
+    rq.getRange(2, 1, rq.getLastRow() - 1, REQ_PILOT.PILOT).getValues().forEach(v => {
+      if (isYes_(v[REQ_PILOT.PILOT - 1]) && String(v[REQ.STATUS - 1]).indexOf('Approved') === 0) pilots.add(normCode_(v[REQ.CODE - 1]));
+    });
+  }
+  let marked = 0;
+  const n = cs.getLastRow() - 1;
+  if (n > 0) cs.getRange(2, 1, n, CLS_PILOT).getValues().forEach((v, i) => {
+    if (!pilots.has(normCode_(v[0])) || String(v[CLS_PILOT - 1]).trim()) return;
+    cs.getRange(i + 2, CLS_PILOT).setValue('Yes');
+    marked++;
+  });
+  const classes = marked + ' class' + (marked === 1 ? '' : 'es');
+  log_('migrate', 'Classes: ' + (added.length ? 'added ' + added.join(', ') : 'Report schedule and Pilot already present') + '; ' + classes + ' set to Pilot = Yes');
+  ui.alert((added.length ? 'Added to Classes: ' + added.join(', ') + '.' : 'Classes already has Report schedule and Pilot. Nothing to add.') +
+    '\n' + classes + ' from pilot sign-ups set to Pilot = Yes.\nA blank Report schedule means: pilot classes get reports ' +
+    'Jan 4 – Mar 31; other classes every week. Coaches change it on their dashboard.' + tzNote_());
+}
+
+/** 5-minute roster sync, approval checkbox on Requests, weekly email reports (Mondays 7am, in each class's report weeks). */
 function installAutomations() {
   const names = ['syncRosters', 'onHubEdit', 'sendEmailReports'];
   ScriptApp.getProjectTriggers().filter(t => names.indexOf(t.getHandlerFunction()) >= 0)
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('syncRosters').timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger('onHubEdit').forSpreadsheet(hub_()).onEdit().create();
-  ScriptApp.newTrigger('sendEmailReports').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(7).create();
-  SpreadsheetApp.getUi().alert('Automations are on:\n• Roster sync every 5 minutes\n• Approve checkbox on Requests\n• Weekly email reports (Mondays, 7am)');
+  ScriptApp.newTrigger('sendEmailReports').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(CONFIG.REPORT_HOUR).create();
+  SpreadsheetApp.getUi().alert('Automations are on:\n• Roster sync every 5 minutes\n• Approve checkbox on Requests\n• Weekly email reports (Mondays, 7am, in each class\'s report weeks)' + tzNote_());
 }
 
 /* ============================== Classes ============================== */
@@ -246,22 +446,33 @@ function addClass() {
   const f = ask_(ui, 'Add class', 'Field: hs (high school hashes, 28 steps) or college (college hashes, 32 steps). Blank = hs.');
   if (f === null) return;
   const field = normField_(f);
+  const pa = ask_(ui, 'Add class', 'Pilot class? (yes/no). Blank = no.');
+  if (pa === null) return;
+  const pilot = /^y(es)?$/i.test(pa);
 
-  const cls = createClass_(classCode, coachName, coachEmail, access, [], field);
-  ui.alert('Class ' + classCode + ' is ready (' + FIELDS[field].label.toLowerCase() + '), and a welcome email went to ' + coachEmail + '.\n\nCoach sheet:\n' + cls.url +
+  const cls = createClass_(classCode, coachName, coachEmail, access, [], field, { pilot: pilot });
+  ui.alert('Class ' + classCode + ' is ready (' + FIELDS[field].label.toLowerCase() + '), and a welcome email went to ' + coachEmail + '.' +
+    '\nPilot class: ' + (pilot ? 'yes (weekly reports Jan 4 – Mar 31)' : 'no') + '.\n\nCoach sheet:\n' + cls.url +
     (access === ACCESS.GOOGLE ? '\n\nThe coach types student names on the Roster tab.' :
       '\n\nThis coach gets email reports. Type their students on the Roster tab yourself.'));
 }
 
-/** Creates the coach sheet, registers the class, adds any roster names, and emails the coach. */
-function createClass_(classCode, coachName, coachEmail, access, studentNames, field) {
+/**
+ * Creates the coach sheet, registers the class, adds any roster names, and emails the coach.
+ * extra: { pilot, program, section } — pilot classes get Pilot = Yes and the pilot report weeks; program and section
+ * (from the request) name the class in the welcome email.
+ */
+function createClass_(classCode, coachName, coachEmail, access, studentNames, field, extra) {
   field = normField_(field);
+  extra = extra || {};
   const sheet = createCoachSheet_(classCode, coachEmail, access === ACCESS.GOOGLE);
   const cs = hub_().getSheetByName(TABS.CLASSES);
   const row = nextEmptyRow_(cs);
-  cs.getRange(row, 1, 1, CLS_FIELD).setValues([[classCode, coachName, coachEmail, sheet.id, sheet.url, true, new Date(), access, newCoachKey_(), field]]);
+  if (cs.getMaxColumns() < CLS_PILOT) cs.insertColumnsAfter(cs.getMaxColumns(), CLS_PILOT - cs.getMaxColumns());
+  cs.getRange(row, 1, 1, CLS_PILOT).setValues([[classCode, coachName, coachEmail, sheet.id, sheet.url, true, new Date(), access, newCoachKey_(), field,
+    extra.pilot ? scheduleCell_(false, PILOT_SCHEDULE) : '', extra.pilot ? 'Yes' : '']]);
   cs.getRange(row, 6).insertCheckboxes();
-  log_('class_added', classCode + ' -> ' + coachEmail + ' (' + access + ', ' + field + ')' + (sheet.shareNote ? ' ' + sheet.shareNote : ''));
+  log_('class_added', classCode + ' -> ' + coachEmail + ' (' + access + ', ' + field + (extra.pilot ? ', pilot' : '') + ')' + (sheet.shareNote ? ' ' + sheet.shareNote : ''));
 
   if (studentNames && studentNames.length) {
     const roster = SpreadsheetApp.openById(sheet.id).getSheetByName(COACH.ROSTER);
@@ -270,7 +481,7 @@ function createClass_(classCode, coachName, coachEmail, access, studentNames, fi
   }
   const cls = findClass_(classCode);
   writeStartHere_(cls);
-  sendWelcome_(cls, sheet.shareNote);
+  sendWelcome_(cls, sheet.shareNote, { program: extra.program, section: extra.section });
   return cls;
 }
 
@@ -377,28 +588,15 @@ function signup_(b) {
   return { ok: true };
 }
 
-/** "Your students will practice on college hashes …" for the sign-up confirmation emails. */
+/** "Your students will practice on college hashes …" for the older (non-pilot) sign-up confirmation. */
 function fieldNoteHtml_(f) {
   const F = FIELDS[normField_(f)];
   return '<p>Your students will practice on <b>' + F.label.toLowerCase() + '</b> (the front hash is ' + F.steps +
     ' steps from the front sideline). You can change this any time on your dashboard.</p>';
 }
 
-/** Pilot sign-ups: admin alert + "we got your sign-up" email (a request; the welcome email on approval says you're in). */
+/** Pilot sign-ups: admin alert (plain) + EK.signupReceived (a request; the welcome email on approval says you're in). */
 function pilotSignupEmails_(r, code) {
-  const terms =
-    '<p><b>What you get:</b> every active lesson level, plus any new lessons released during the pilot; your own class and roster; ' +
-    'a join link for each student (no student accounts or emails); a private dashboard and weekly email reports; direct support from me, ' +
-    'with a reply within two school days; early input on what gets built next.</p>' +
-    '<p><b>What we ask (about 30 minutes in total):</b> use it with at least one group; two feedback calls of about 15 minutes each, ' +
-    'in late January and in March; permission to quote you, after you approve the exact quote.</p>' +
-    '<p><b>Student privacy:</b> first name and last initial only; no student emails, accounts, photos or birthdates; results are used only ' +
-    'to show you progress and to improve the lessons, and are never sold; only you see your class; after the pilot, we delete your class ' +
-    'data if you ask.</p>' +
-    '<p><b>After the pilot:</b> nothing renews and nothing is charged. If you continue, you get a founding price, locked in for the first year. ' +
-    'If you don\'t, your class closes and you can download your results first. Either side can end the pilot early with an email, no reason needed.</p>' +
-    '<p style="color:#566275;font-size:13px">This is a good-faith pilot, not a legal contract. MADA Lessons is provided as is during the pilot.</p>';
-
   mail_(CONFIG.ADMIN_EMAIL, 'New pilot sign-up: ' + r.groupName + ' (' + r.section + ')',
     '<p><b>' + esc_(r.coachName) + '</b>, ' + esc_(r.title) + ' (' + esc_(r.email) + ') signed up for the free pilot.</p><ul>' +
     '<li>Group: ' + esc_(r.groupName) + ' — ' + esc_(r.section) + '</li><li>Location: ' + esc_(r.location) + '</li>' +
@@ -410,15 +608,8 @@ function pilotSignupEmails_(r, code) {
     '<p>To approve, open the hub\'s Requests tab, adjust the class code if you like, and check <b>Approve</b>. ' +
     'The welcome email that goes out on approval is their "you\'re in" email.</p>');
 
-  mail_(r.email, 'We got your MADA Lessons pilot sign-up',
-    '<p>Hi ' + esc_(r.coachName.split(' ')[0]) + ',</p>' +
-    '<p>Thanks for signing up <b>' + esc_(r.groupName) + '</b> for the MADA Lessons free pilot (January 4 – March 31, 2027). ' +
-    'I\'ll confirm your spot and send your class link, usually within a day or two.</p>' +
-    '<p>Once you\'re approved, add your students from your dashboard. Each one gets their own join link right away.</p>' +
-    fieldNoteHtml_(r.field) +
-    '<p>Here\'s a summary of the pilot terms you agreed to:</p>' + terms +
-    '<p>Questions? Just reply to this email.</p>' +
-    '<p>Miguel Rodriquez<br>Founder, MPR Studios</p>');
+  const F = FIELDS[normField_(r.field)];
+  sendKit_(r.email, EK.signupReceived({ coachName: r.coachName, groupName: r.groupName, fieldLabel: F.label.toLowerCase(), fieldSteps: F.steps }));
 }
 
 /** Installable onEdit trigger: checking "Approve" on the Requests tab creates the class. */
@@ -444,8 +635,10 @@ function approveRequest_(sh, row) {
     SpreadsheetApp.flush();
     const names = String(v[8]).split(/\r?\n/).map(x => x.trim()).filter(Boolean);
     const field = normField_(sh.getMaxColumns() >= REQ_FIELD ? sh.getRange(row, REQ_FIELD).getValue() : ''); // blank (older requests) -> hs
+    const pilot = sh.getMaxColumns() >= REQ_PILOT.PILOT && isYes_(sh.getRange(row, REQ_PILOT.PILOT).getValue());
     lock.releaseLock();
-    const cls = createClass_(code, String(v[1]), String(v[2]), String(v[7]) || ACCESS.GOOGLE, names, field);
+    const cls = createClass_(code, String(v[1]), String(v[2]), String(v[7]) || ACCESS.GOOGLE, names, field,
+      { pilot: pilot, program: String(v[3]).trim(), section: String(v[4]).trim() });
     sh.getRange(row, REQ.CODE).setValue(code);
     sh.getRange(row, REQ.LINK).setValue(cls.url);
     status('Approved ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'MMM d, h:mm a') + ' — welcome email sent');
@@ -475,62 +668,123 @@ function suggestCode_(groupName, section) {
 
 /* ============================== Emails ============================== */
 
-function sendWelcome_(cls, shareNote) {
-  const first = String(cls.coachName).split(' ')[0] || 'Coach';
-  const steps = cls.access === ACCESS.GOOGLE ?
-    '<p>Your class sheet is ready:<br><a href="' + cls.url + '"><b>' + esc_(cls.code) + ' — Field Reading Results</b></a></p>' +
-    '<ol><li>Open the sheet while signed in to Google as <b>' + esc_(cls.coachEmail) + '</b>.</li>' +
-    '<li>Add your students from your <b>dashboard</b> (link below), or type one student per row on the <b>Roster</b> tab ' +
-    '(first name + last initial is enough).</li>' +
-    '<li>Each student gets a <b>join code</b> and a personal <b>join link</b>: right away on the dashboard, or within about 5 minutes ' +
-    'for names typed on the sheet. Send each student their link.</li>' +
-    '<li>Students open their link once and practice. Results show up on your <b>Summary</b> and <b>Results</b> tabs automatically.</li></ol>' +
-    '<p>Can\'t open the sheet? It needs a Google account for this email address. You can make one free with this same email, ' +
-    'no Gmail needed: <a href="' + CONFIG.GOOGLE_SIGNUP_URL + '">accounts.google.com/signup</a> → "Use your existing email." ' +
-    'Or reply to this email and we\'ll switch you to weekly email reports.</p>' :
-    '<p>You\'ll get a progress report for your students every Monday morning.</p>' + rosterLinksHtml_(cls) +
-    '<p>Add students from your <b>dashboard</b> (link below): type their names and each one gets a join link right away. ' +
-    'To remove a student, reply to this email.</p>';
-  mail_(cls.coachEmail, 'Your MPR Studios Lessons class is ready (' + cls.code + ')',
-    '<p>Hi ' + esc_(first) + ',</p><p>Welcome to MPR Studios Lessons! Your class code is <b>' + esc_(cls.code) + '</b>.</p>' + steps +
-    coachLinksHtml_(cls) + '<p>— MPR Studios</p>');
+/**
+ * EK.welcome. Email-reports classes (every pilot class): add students on the dashboard, a box with the field (and the
+ * pilot window for pilot classes), join links for students already on the roster. Google-sheet classes: the sheet version.
+ * info: { program, section } from the request, when there is one.
+ */
+function sendWelcome_(cls, shareNote, info) {
+  info = info || {};
+  const l = coachLinks_(cls), email = cls.access !== ACCESS.GOOGLE;
+  const students = email && cls.sheetId ? readRoster_(SpreadsheetApp.openById(cls.sheetId).getSheetByName(COACH.ROSTER))
+    .filter(r => r.name && r.code && r.link && r.active).map(r => ({ name: r.name, code: r.code, link: r.link })) : [];
+  sendKit_(cls.coachEmail, EK.welcome({
+    coachName: cls.coachName, code: cls.code, program: info.program || '', section: info.section || '', access: email ? 'email' : 'google',
+    sheetUrl: cls.url, coachEmail: cls.coachEmail, googleSignupUrl: CONFIG.GOOGLE_SIGNUP_URL, students: students,
+    dashboardUrl: l.dashboard, previewUrl: l.preview, fieldLabel: FIELDS[normField_(cls.field)].label.toLowerCase(), pilot: !!cls.pilot,
+  }));
   if (shareNote) mail_(CONFIG.ADMIN_EMAIL, 'Sharing problem for ' + cls.code, '<p>' + esc_(shareNote) + '</p><p>Sheet: ' + cls.url + '</p>');
 }
 
-function rosterLinksHtml_(cls) {
-  const roster = readRoster_(SpreadsheetApp.openById(cls.sheetId).getSheetByName(COACH.ROSTER)).filter(r => r.name && r.code && r.active);
-  if (!roster.length) return '';
-  return '<p>Send each student their personal join link:</p><table cellpadding="6" style="border-collapse:collapse">' +
-    roster.map(r => '<tr><td style="border-bottom:1px solid #ddd">' + esc_(r.name) + '</td><td style="border-bottom:1px solid #ddd">' +
-      '<a href="' + r.link + '">' + r.link + '</a></td></tr>').join('') + '</table>';
-}
-
 function sendEmailReportsNow() {
-  const n = sendEmailReports();
-  SpreadsheetApp.getUi().alert(n + ' email report(s) sent.');
+  const st = runReports_();
+  SpreadsheetApp.getUi().alert(reportsText_(st).replace(/^sent/, 'Sent') + '.' + tzNote_());
 }
 
-/** Weekly (Mondays): progress summary + branded PDF report + CSV to every active "Email reports" coach. */
+/** Weekly trigger (Mondays): runs the reports. Returns how many were sent. */
 function sendEmailReports() {
-  let sent = 0;
+  return runReports_().sent;
+}
+
+/**
+ * EK.report + PDF + CSV to every active "Email reports" class whose schedule includes today. Logs counts only:
+ * "sent 5, skipped 3 (2 off, 1 out of season)", plus unreadable schedules (the class default was used) and failures.
+ */
+function runReports_() {
+  const now = new Date();
+  const st = { sent: 0, off: 0, season: 0, bad: 0, failed: 0 };
   getClasses_().filter(c => c.active && c.access === ACCESS.EMAIL && c.sheetId).forEach(cls => {
+    const sched = readSchedule_(cls);
+    if (sched.bad) st.bad++;
+    if (sched.mode === 'off') { st.off++; return; }
+    if (!reportDue_(sched, now)) { st.season++; return; }
     try {
       const ss = SpreadsheetApp.openById(cls.sheetId);
-      rebuildSummary_(cls, ss);
-      const vals = ss.getSheetByName(COACH.SUMMARY).getDataRange().getDisplayValues();
-      const table = '<table cellpadding="6" style="border-collapse:collapse;font-size:14px">' + vals.map((r, i) =>
-        '<tr>' + r.map(c => (i === 0 ? '<th style="text-align:left;border-bottom:2px solid #333">' : '<td style="border-bottom:1px solid #ddd">') +
-          esc_(c) + (i === 0 ? '</th>' : '</td>')).join('') + '</tr>').join('') + '</table>';
-      const files = vals.length > 1 ? [buildReportPdf_(cls, ss), buildReportCsv_(cls, ss)] : [];
-      mail_(cls.coachEmail, 'Weekly progress: ' + cls.code,
-        '<p>Hi ' + esc_(String(cls.coachName).split(' ')[0]) + ', here\'s where your students stand this week.</p>' +
-        (vals.length > 1 ? table + '<p>Attached: a printable PDF report and a CSV of every practice check (opens in Excel or Google Sheets).</p>'
-          : '<p>No students on the roster yet.</p>') + '<p>Live dashboard (any time): <a href="' + coachLinks_(cls).dashboard +
-        '">open your dashboard</a></p>' + rosterLinksHtml_(cls) + '<p>— MPR Studios</p>', files);
-      sent++;
-    } catch (e) { log_('report_error', cls.code + ': ' + e); }
+      const m = buildReport_(cls, ss, now);
+      const files = m.rows ? [buildReportPdf_(cls, ss), buildReportCsv_(cls, ss)] : [];
+      sendKit_(cls.coachEmail, m, files);
+      st.sent++;
+    } catch (e) { st.failed++; log_('report_error', cls.code + ': ' + e); }
   });
-  return sent;
+  log_('reports', reportsText_(st));
+  return st;
+}
+
+function reportsText_(st) {
+  return 'sent ' + st.sent + ', skipped ' + (st.off + st.season) + ' (' + st.off + ' off, ' + st.season + ' out of season)' +
+    (st.bad ? '; ' + st.bad + ' unreadable schedule' + (st.bad === 1 ? '' : 's') + ' (used the class default)' : '') +
+    (st.failed ? '; ' + st.failed + ' failed (see report_error)' : '');
+}
+
+/**
+ * The weekly report email for one class (EK.report), from its Summary and Results tabs. Returns { subject, html, text, rows }.
+ * The student table is cut (with "+N more in the attached PDF") if the HTML would pass CONFIG.REPORT_MAX_HTML_BYTES.
+ */
+function buildReport_(cls, ss, now) {
+  const ids = rebuildSummary_(cls, ss);
+  const sum = ss.getSheetByName(COACH.SUMMARY).getDataRange().getValues();
+  const head = summaryHeaders_(), rows = sum.slice(1, ids.length + 1); // rebuildSummary_ writes in this order
+  const col = n => head.indexOf(n);
+  const iName = col('Student'), iPassed = col('Levels passed'), iLast = col('Last active');
+  const levels = CONFIG.ACTIVE_LEVELS;
+  const students = rows.map(r => {
+    const last = r[iLast];
+    return {
+      name: String(r[iName]),
+      notStarted: !last || last === 'Not started',
+      last: isDate_(last) ? dayLabel_(last) : String(last || ''),
+      scores: Array.from({ length: levels }, (_, i) => {
+        const m = /^(\d+) of (\d+)$/.exec(String(r[col('Level ' + (i + 1) + ' best')]).trim());
+        return m ? { text: m[1] + '/' + m[2], pass: Number(m[1]) >= passFor_(i + 1, Number(m[2])) } : {};
+      }),
+    };
+  });
+  const passedAll = rows.filter(r => String(r[iPassed]) !== 'None yet' && String(r[iPassed]).split(',').filter(x => x.trim()).length >= levels).length;
+
+  const rs = ss.getSheetByName(COACH.RESULTS), n = rs.getLastRow() - 1;
+  const since = now.getTime() - 7 * 864e5;
+  const week = n > 0 ? rs.getRange(2, 1, n, COACH.RESULTS_HEADERS.length).getValues().filter(r => isDate_(r[0]) && r[0].getTime() >= since) : [];
+  const counts = {};
+  week.forEach(r => String(r[7]).split(',').map(x => x.trim()).filter(Boolean).forEach(x => { counts[x] = (counts[x] || 0) + 1; }));
+  const weak = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || (a < b ? -1 : 1)).slice(0, 3).map(x => ({ label: x, count: counts[x] }));
+
+  const base = {
+    code: cls.code, coachName: cls.coachName, dateLabel: dayLabel_(now), levels: levels, attachments: rows.length > 0,
+    stats: { students: rows.length, active: new Set(week.map(r => String(r[9]))).size, checks: week.length, passedAll: passedAll },
+    weakSkills: weak, tip: weak.length ? 'Worth five minutes at rehearsal: ' + weak[0].label + '.' : '',
+    dashboardUrl: coachLinks_(cls).dashboard, stopUrl: stopUrl_(cls),
+  };
+  const make = k => EK.report(Object.assign({}, base, { students: students.slice(0, k), more: students.length - k }));
+  let m = make(students.length);
+  if (utf8Len_(m.html) > CONFIG.REPORT_MAX_HTML_BYTES) {
+    let lo = 0, hi = students.length - 1; // largest k that fits
+    while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (utf8Len_(make(mid).html) <= CONFIG.REPORT_MAX_HTML_BYTES) lo = mid; else hi = mid - 1; }
+    m = make(lo);
+  }
+  return Object.assign(m, { rows: rows.length });
+}
+
+/** A Date from a sheet cell (also across script contexts, where instanceof fails). */
+const isDate_ = x => Object.prototype.toString.call(x) === '[object Date]' && !isNaN(x.getTime());
+
+/** UTF-8 size of a string (what Gmail counts toward clipping). */
+function utf8Len_(s) {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x80) n += 1; else if (c < 0x800) n += 2; else if (c >= 0xD800 && c < 0xDC00) { n += 4; i++; } else n += 3;
+  }
+  return n;
 }
 
 /* ============================== Branded report files ============================== */
@@ -627,6 +881,14 @@ function previewReport() {
   ui.alert('Preview saved:\n' + file.getUrl());
 }
 
+/** Sends an EmailKit message ({ subject, html, text }): HTML plus its plain-text version. */
+function sendKit_(to, m, attachments) {
+  const opts = { to: to, subject: m.subject, body: m.text, htmlBody: m.html, name: CONFIG.SENDER_NAME, replyTo: CONFIG.ADMIN_EMAIL };
+  if (attachments && attachments.length) opts.attachments = attachments;
+  MailApp.sendEmail(opts);
+}
+
+/** Plain HTML email (admin alerts, the older sign-up confirmation, coach-link emails). */
 function mail_(to, subject, html, attachments) {
   const opts = { to: to, subject: subject, htmlBody: html, name: CONFIG.SENDER_NAME, replyTo: CONFIG.ADMIN_EMAIL };
   if (attachments && attachments.length) opts.attachments = attachments;
@@ -857,6 +1119,7 @@ function dashboard_(p) {
   return {
     ok: true, classCode: cls.code, coachName: cls.coachName, access: cls.access, field: cls.field, lessonUrl: CONFIG.LESSON_URL,
     sheetUrl: cls.access === ACCESS.GOOGLE ? cls.url : '', levels: levels,
+    reports: cls.access === ACCESS.EMAIL ? reportsInfo_(cls, new Date()) : null,
     summary: { header: sum[0] || [], rows: sum.slice(1, ids.length + 1), ids: ids }, roster: roster, recent: recent,
     generated: Utilities.formatDate(new Date(), tz, "yyyy-MM-dd'T'HH:mm:ssXXX"),
   };
@@ -1345,10 +1608,116 @@ function doPost(e) {
   }
 }
 
-/** POST type:'class': op 'setField'. */
+/** POST type:'class': op 'setField', 'setReports' (dashboard, coach key) or 'reports' (stop page, signed link). */
 function class_(b) {
   if (b.op === 'setField') return setField_(b);
+  if (b.op === 'setReports') return setReports_(b);
+  if (b.op === 'reports') return reportsLink_(b);
   return { ok: false, error: 'unknown_op' };
+}
+
+/** Sheet row of a class on Classes, or -1. */
+function classRow_(cs, code) {
+  const n = cs.getLastRow() - 1;
+  const i = (n > 0 ? cs.getRange(2, 1, n, 1).getValues() : []).findIndex(v => normCode_(v[0]) === code);
+  return i < 0 ? -1 : i + 2;
+}
+
+/** Writes Classes column 11 for a class (needs MPR > Add Report schedule and Pilot columns). Caller holds the lock. */
+function writeSchedule_(code, cell) {
+  const cs = hub_().getSheetByName(TABS.CLASSES);
+  if (String(cs.getRange(1, CLS_REPORTS).getValue()).trim() !== HUB_HEADERS.Classes[CLS_REPORTS - 1]) {
+    log_('reports_schedule_error', code + ': no Report schedule column (run MPR > Add Report schedule and Pilot columns)');
+    return 'not_ready';
+  }
+  const row = classRow_(cs, code);
+  if (row < 0) return 'not_found';
+  cs.getRange(row, CLS_REPORTS).setValue(cell);
+  return '';
+}
+
+/**
+ * Dashboard "Weekly reports": {class, key, schedule}. schedule: "off", "always" (non-pilot classes only: every week), or
+ * { off?: true, fall?, winter?, summer?: ["MM-DD", "MM-DD"] } (real dates, both ends, at least one season unless off).
+ * Logs "reports_schedule CODE: fall 08-01–11-30". Returns { ok, classCode, reports } (see reportsInfo_).
+ */
+function setReports_(b) {
+  const cls = coachAuth_(b, 'rs:', CONFIG.REPORT_SCHEDULE_LIMIT_PER_CLASS_PER_10_MIN);
+  if (cls === 'limited') return { ok: false, error: 'try_later' };
+  if (!cls) return { ok: false, error: 'not_found' };
+  if (cls.access !== ACCESS.EMAIL) return { ok: false, error: 'invalid' };
+  let cell;
+  if (b.schedule === 'off') cell = 'off';
+  else if (b.schedule === 'always') { if (cls.pilot) return { ok: false, error: 'invalid' }; cell = ''; }
+  else {
+    const v = seasonsOf_(b.schedule, true);
+    if (!v) return { ok: false, error: 'invalid' };
+    cell = scheduleCell_(v.off, v.seasons);
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, error: 'busy' };
+  try {
+    const err = writeSchedule_(cls.code, cell);
+    if (err) return { ok: false, error: err };
+    const now = Object.assign({}, cls, { reports: cell });
+    log_('reports_schedule', cls.code + ': ' + scheduleText_(readSchedule_(now)));
+    return { ok: true, classCode: cls.code, reports: reportsInfo_(now, new Date()) };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---- the stop link in each weekly report: signed per class, never the coach key ---- */
+
+/** The link secret (Script Properties). Made the first time a report needs a link; until then no link can be valid. */
+function reportSecret_(create) {
+  const pr = PropertiesService.getScriptProperties();
+  let s = pr.getProperty('REPORTS_LINK_SECRET');
+  if (!s && create) { s = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); pr.setProperty('REPORTS_LINK_SECRET', s); }
+  return s || '';
+}
+function reportSig_(code, secret) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature('reports:' + code, secret)).replace(/=+$/, '').slice(0, 32);
+}
+function stopUrl_(cls) {
+  return CONFIG.STOP_URL + '#class=' + encodeURIComponent(cls.code) + '&sig=' + reportSig_(cls.code, reportSecret_(true));
+}
+function sameText_(a, b) {
+  if (a.length !== b.length) return false;
+  let x = 0;
+  for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return x === 0;
+}
+
+/**
+ * Stop page: {class, sig, on}. on:false turns weekly reports off (seasons are kept: {"off":true,…}); on:true turns them back
+ * on (the kept seasons, or the class default after a bare "off"). Logs reports_off / reports_on CODE.
+ * Returns { ok, classCode, on, next }.
+ */
+function reportsLink_(b) {
+  const code = normCode_(b.class), sig = String(b.sig || '');
+  if (!/^[A-Z0-9-]{3,20}$/.test(code) || !/^[A-Za-z0-9_-]{32}$/.test(sig)) return { ok: false, error: 'not_found' };
+  if (typeof b.on !== 'boolean') return { ok: false, error: 'invalid' };
+  const cache = CacheService.getScriptCache();
+  const bump = (k, max) => { const n = Number(cache.get(k) || 0) + 1; cache.put(k, String(n), 600); return n > max; };
+  if (bump('rl:*', CONFIG.REPORT_LINK_LIMIT_PER_10_MIN) || bump('rl:' + code, CONFIG.REPORT_LINK_LIMIT_PER_CLASS_PER_10_MIN)) return { ok: false, error: 'try_later' };
+  const secret = reportSecret_(false);
+  if (!secret || !sameText_(sig, reportSig_(code, secret))) { log_('reports_link_failed', code); return { ok: false, error: 'not_found' }; }
+  const cls = findClass_(code);
+  if (!cls || !cls.active || cls.access !== ACCESS.EMAIL) return { ok: false, error: 'not_found' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, error: 'busy' };
+  try {
+    const sched = readSchedule_(cls), raw = String(cls.reports || '').trim();
+    const has = Object.keys(sched.seasons).length > 0;
+    let cell = raw;
+    if (!b.on && sched.mode !== 'off') cell = sched.mode === 'seasons' ? scheduleCell_(true, sched.seasons) : 'off';
+    if (b.on && sched.mode === 'off') cell = has ? scheduleCell_(false, sched.seasons) : '';
+    if (cell !== raw) {
+      const err = writeSchedule_(code, cell);
+      if (err) return { ok: false, error: err === 'not_found' ? 'not_found' : 'busy' };
+      log_(b.on ? 'reports_on' : 'reports_off', code);
+    }
+    return { ok: true, classCode: code, on: b.on, next: nextReport_(readSchedule_(Object.assign({}, cls, { reports: cell })), new Date()) };
+  } finally { lock.releaseLock(); }
 }
 
 /**
@@ -1484,6 +1853,68 @@ function rebuildSummary_(cls, coach) {
   return roster.map(st => st.id); // student ID for each Summary row, in order
 }
 
+/* ============================== Pilot launch announcement ============================== */
+
+/** Active pilot classes with a coach email and key; MPR-TEST never gets it. */
+function launchRecipients_() {
+  return getClasses_().filter(c => c.active && c.pilot && String(c.coachEmail || '').trim() && c.key && c.code !== 'MPR-TEST');
+}
+const launchEmail_ = cls => EK.pilotLaunch({ coachName: cls.coachName, dashboardUrl: coachLinks_(cls).dashboard });
+
+/**
+ * Menu: EK.pilotLaunch to every active pilot class's coach (one email per class, each with its own dashboard link), after
+ * a confirm dialog with the count and class codes. Stops if there are none, if the daily mail quota is too low, or if a
+ * send is already running. Warns if it was already sent, or if today isn't the launch date. Logs counts only.
+ */
+function sendPilotLaunch() {
+  const ui = SpreadsheetApp.getUi(), pr = PropertiesService.getScriptProperties();
+  const list = launchRecipients_();
+  if (!list.length) return ui.alert('No active pilot classes (Pilot = Yes, with a coach email and coach key). Nothing sent.');
+  const running = Number(pr.getProperty('PILOT_LAUNCH_RUNNING') || 0);
+  if (running && Date.now() - running < 15 * 60 * 1000) return ui.alert('A launch send is already running (started ' + whenLabel_(new Date(running)) + '). Nothing sent.');
+  const quota = MailApp.getRemainingDailyQuota();
+  if (quota < list.length) return ui.alert('Only ' + quota + ' emails left in today\'s quota; this needs ' + list.length + '. Nothing sent. Try again tomorrow.');
+
+  const notes = [];
+  let before = null;
+  try { before = JSON.parse(pr.getProperty('PILOT_LAUNCH_SENT') || 'null'); } catch (e) { before = null; }
+  if (before && before.at) notes.push('Already sent ' + whenLabel_(new Date(before.at)) + ' to ' + before.sent + ' coach' + (before.sent === 1 ? '' : 'es') + '.');
+  if (localParts_(new Date()).ymd !== CONFIG.PILOT_LAUNCH_DATE) notes.push('Today isn\'t January 4, 2027. The email says the pilot starts today.');
+  const n = list.length, who = n + ' coach' + (n === 1 ? '' : 'es');
+  const ok = ui.alert('Send pilot launch announcement', 'Send the pilot launch announcement to ' + who + '?\n\nClasses: ' +
+    list.map(c => c.code).join(', ') + '\n\nEach coach gets their own dashboard link.' + (notes.length ? '\n\nNote: ' + notes.join('\nNote: ') : ''), ui.ButtonSet.YES_NO);
+  if (ok !== ui.Button.YES) return;
+
+  // claim the send (the script lock only while checking, so the hub keeps answering students)
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return ui.alert('The hub is busy. Nothing sent. Try again in a minute.');
+  try {
+    const again = Number(pr.getProperty('PILOT_LAUNCH_RUNNING') || 0);
+    if (again && Date.now() - again < 15 * 60 * 1000) return ui.alert('A launch send is already running. Nothing sent.');
+    pr.setProperty('PILOT_LAUNCH_RUNNING', String(Date.now()));
+  } finally { lock.releaseLock(); }
+
+  let sent = 0;
+  const failed = [];
+  try {
+    list.forEach(c => { try { sendKit_(c.coachEmail, launchEmail_(c)); sent++; } catch (e) { failed.push(c.code); } });
+  } finally { pr.deleteProperty('PILOT_LAUNCH_RUNNING'); }
+  pr.setProperty('PILOT_LAUNCH_SENT', JSON.stringify({ at: new Date().toISOString(), sent: sent }));
+  log_('pilot_launch', 'sent ' + sent + ' of ' + n + ', failed ' + failed.length);
+  ui.alert('Sent ' + sent + ' of ' + n + '.' + (failed.length ? ' Failed: ' + failed.join(', ') + '. Try those again later.' : ' None failed.'));
+}
+
+/** Menu: one [TEST] launch email to the testing inbox, with the first recipient's real name and dashboard link. */
+function sendPilotLaunchTest() {
+  const ui = SpreadsheetApp.getUi();
+  const list = launchRecipients_();
+  if (!list.length) return ui.alert('No active pilot classes yet (Pilot = Yes, with a coach email and coach key). The test uses the first one\'s data. Nothing sent.');
+  const m = launchEmail_(list[0]);
+  sendKit_(CONFIG.TEST_INBOX, Object.assign({}, m, { subject: '[TEST] ' + m.subject }));
+  log_('pilot_launch_test', 'sent 1');
+  ui.alert('Sent a test to ' + CONFIG.TEST_INBOX + ' with ' + list[0].code + '\'s data (its dashboard link works).');
+}
+
 /* ============================== Test ============================== */
 
 /** Sends a fake result for the first student on the MPR-TEST roster, through the real pipeline. */
@@ -1510,12 +1941,13 @@ function getClasses_() {
   const sh = hub_().getSheetByName(TABS.CLASSES);
   const n = sh.getLastRow() - 1;
   if (n < 1) return [];
-  return sh.getRange(2, 1, n, HUB_HEADERS.Classes.length).getValues()
+  const w = Math.min(HUB_HEADERS.Classes.length, sh.getMaxColumns()); // before the one-time migrations the tab may be narrower
+  return sh.getRange(2, 1, n, w).getValues()
     .filter(v => String(v[0]).trim())
     .map(v => ({
       code: String(v[0]).trim().toUpperCase(), coachName: v[1], coachEmail: v[2], sheetId: String(v[3]).trim(),
       url: v[4], active: v[5] === true, created: v[6], access: String(v[7]).trim() || ACCESS.GOOGLE, key: String(v[8] || '').trim(),
-      field: normField_(v[CLS_FIELD - 1]),
+      field: normField_(v[CLS_FIELD - 1]), reports: String(v[CLS_REPORTS - 1] == null ? '' : v[CLS_REPORTS - 1]).trim(), pilot: isYes_(v[CLS_PILOT - 1]),
     }));
 }
 function findClass_(code) { return getClasses_().find(c => c.code === code) || null; }

@@ -11,6 +11,7 @@
  *  - Pictures the HTML can't draw are hosted PNGs under docs/assets/email/ (2x, with alt text).
  *  - Every value from a sheet or form goes through EK.esc().
  *
+ * Templates: letter (pilotInvite, signupReceived), announcement (pilotLaunch), welcome, report.
  * Each template returns { subject, html, text }. Send with:
  *   const m = EK.welcome({...});
  *   MailApp.sendEmail({ to, subject: m.subject, body: m.text, htmlBody: m.html, name: CONFIG.SENDER_NAME, replyTo: CONFIG.ADMIN_EMAIL });
@@ -26,8 +27,9 @@ const EK = (() => {
     SITE: 'https://mada.mprstudios.com',
     LESSON_URL: 'https://mada.mprstudios.com/lessons/field-reading/',
     REPLY_EMAIL: 'contact@mprstudios.com',
-    ADDRESS: '[Mailing address]',   // TODO: a mailing address or PO box (required in commercial email)
-    CITY: 'Bakersfield, CA',
+    ADDRESS: '6700 Auburn Street',  // mailing address (required in commercial email)
+    CITY: 'Bakersfield, CA 93306',
+    PILOT_WINDOW: 'January 4 – March 31, 2027',
     FROM_NAME: 'Miguel Rodriquez',
     FROM_TITLE: 'MPR Studios · Visual caption head, 15+ years in the marching arts',
     IMG: { hero: 'field-hero-v1.png', mark: 'path-mark-v1.png', bullet: 'checkpoint-v1.png' },
@@ -149,9 +151,11 @@ const EK = (() => {
     const stop = (subject, text) => '<a href="mailto:' + S.REPLY_EMAIL + '?subject=' + encodeURIComponent(subject) + '" style="color:' + C.muted + ';text-decoration:underline;white-space:nowrap">' + text + '</a>';
     let lead;
     if (kind === 'outreach') lead = 'Not the right person, or not interested? Reply "no thanks" and I won\'t follow up.';
-    else if (kind === 'report') lead = 'Sent every Monday at 7am to the coach of ' + esc(o.code) + '. Reply to reach Miguel.';
+    else if (kind === 'report') lead = 'Sent Mondays at 7am during your report weeks to the coach of ' + esc(o.code) + '. Change the weeks on your dashboard. Reply to reach Miguel.';
     else lead = esc(o.reason || 'You\'re getting this because you have a MADA Lessons class.');
-    const tail = kind === 'report' ? ' · ' + stop('Stop weekly reports for ' + (o.code || ''), 'Stop weekly reports')
+    // the stop link opens a page that asks first (mail scanners open links); without one, a reply does it
+    const tail = kind === 'report' ? (o.stopUrl ? ' · <a href="' + esc(o.stopUrl) + '" style="color:' + C.muted + ';text-decoration:underline;white-space:nowrap">Stop weekly reports</a>'
+        : ' · Reply to stop weekly reports')
       : kind === 'product' && o.unsubscribe ? ' · ' + stop('Unsubscribe', 'Unsubscribe') : '';
     return '<tr><td class="ek-pad" align="center" style="padding:16px 24px 0;font-family:' + B + ';font-size:12px;line-height:1.55;color:' + C.muted + '">' +
       lead + '<br>' + addr + tail + '</td></tr>';
@@ -206,6 +210,7 @@ const EK = (() => {
   /** Plain-text version (sent alongside the HTML; helps deliverability). */
   const text = (lines) => lines.filter((l) => l != null).join('\n\n').replace(/\n{3,}/g, '\n\n') + '\n';
   const textFooter = (kind, o) => (kind === 'outreach' ? 'Not the right person, or not interested? Reply "no thanks" and I won\'t follow up.\n' : '') +
+    (kind === 'report' ? (o && o.stopUrl ? 'Stop weekly reports: ' + o.stopUrl : 'Reply to stop weekly reports.') + '\n' : '') +
     'MPR Studios · ' + S.ADDRESS + ' · ' + S.CITY;
 
   /* =================================================================== */
@@ -213,19 +218,27 @@ const EK = (() => {
   /* =================================================================== */
 
   /**
-   * 1 · Personal letter. A note from Miguel, light branding, one button.
-   * o: { subject, preheader, paragraphs: [..], button: {text,url}, after: [..], footer: 'outreach'|'product', footerReason }
+   * 1 · Personal letter. A note from Miguel, light branding, at most one button.
+   * o: { subject, preheader, paragraphs: [..], bullets: [{bold,text}], small, button: {text,url}, after: [..],
+   *      footer: 'outreach'|'product', footerReason }
+   * A paragraph is plain text, or { html, text } when it needs bold (html built with esc() by the caller).
    */
   function letter(o) {
-    const body = row(o.paragraphs.map((t) => p(t)).join('') +
+    const para = (t) => (t && typeof t === 'object' ? p(t.html, { html: true }) : p(t));
+    const plain = (t) => (t && typeof t === 'object' ? t.text : t);
+    const body = row(o.paragraphs.map(para).join('') +
+        (o.bullets ? '<div style="padding:2px 0 4px">' + bullets(o.bullets) + '</div>' : '') +
+        (o.small ? p(o.small, { size: 13, lh: 1.5, color: C.muted }) : '') +
         (o.button ? '<div style="padding:6px 0 18px">' + button(o.button.text, o.button.url) + '</div>' : '') +
-        (o.after || []).map((t) => p(t)).join(''), '6px 36px 4px') +
+        (o.after || []).map(para).join(''), '6px 36px 4px') +
       row(signature(), '6px 36px 28px');
     const kind = o.footer || 'outreach';
     return {
       subject: o.subject,
       html: shell({ subject: o.subject, preheader: o.preheader, body: body, footer: footer(kind, { reason: o.footerReason }), headerPadBottom: 6 }),
-      text: text(o.paragraphs.concat(o.button ? [o.button.text + ': ' + o.button.url] : [], o.after || [],
+      text: text(o.paragraphs.map(plain).concat(
+        o.bullets ? [o.bullets.map((b) => '- ' + (b.bold ? b.bold + ' ' : '') + (b.text || '')).join('\n')] : [],
+        o.small ? [o.small] : [], o.button ? [o.button.text + ': ' + o.button.url] : [], (o.after || []).map(plain),
         [S.FROM_NAME + '\n' + S.FROM_TITLE + '\n' + S.SITE + ' · ' + S.REPLY_EMAIL, textFooter(kind)])),
     };
   }
@@ -254,7 +267,10 @@ const EK = (() => {
   /**
    * 3 · Welcome / class setup.
    * o: { coachName, code, program, section, access: 'email'|'google', sheetUrl, coachEmail,
-   *      students: [{ name, code, link }], dashboardUrl, previewUrl, googleSignupUrl }
+   *      students: [{ name, code, link }], dashboardUrl, previewUrl, googleSignupUrl,
+   *      fieldLabel ('high school hashes'), pilot: true|false }
+   * 'email' classes (every pilot class): add students on the dashboard; a box with the field and, for pilot classes,
+   * the pilot window. 'google' classes (older): the class-sheet version, unchanged.
    */
   function welcome(o) {
     const subject = 'Your MADA Lessons class is ready: ' + o.code;
@@ -264,32 +280,65 @@ const EK = (() => {
     const roster = (o.students || []).filter((s) => s.name && s.link);
     const rosterTable = roster.length ? dataTable([{ label: 'Student' }, { label: 'Join code' }, { label: 'Link' }],
       roster.map((s) => [esc(s.name), '<span style="font-family:' + H + ';font-weight:700;letter-spacing:0.06em">' + esc(s.code) + '</span>', '<span style="white-space:nowrap">' + link('Open link', s.link) + '</span>'])) : '';
-    const step1 = google
-      ? step(1, 'Add your students in the class sheet', 'Open the sheet signed in to Google as ' + o.coachEmail + '. On the Roster tab, type one student per row (first name and last initial). Within about 5 minutes each one gets a join code and link to send them.',
+    const footerHtml = footer('product', { reason: 'You\'re getting this because you signed up for a MADA Lessons class.' });
+    if (google) {
+      const step1 = step(1, 'Add your students in the class sheet', 'Open the sheet signed in to Google as ' + o.coachEmail + '. On the Roster tab, type one student per row (first name and last initial). Within about 5 minutes each one gets a join code and link to send them.',
         '<div style="padding:0 0 4px">' + button('Open class sheet', o.sheetUrl, 'outline') + '</div>' +
         p('Can\'t open it? It needs a Google account for this email. You can make one free with this same email, no Gmail needed: ' +
-          link('accounts.google.com/signup', o.googleSignupUrl || 'https://accounts.google.com/signup') + '. Or reply and I\'ll switch you to weekly email reports.', { html: true, size: 13, lh: 1.5, color: C.muted, mb: 0 }))
-      : step(1, 'Send each student their join link', 'They open it once on their phone. No account, no email, no name box.',
-        rosterTable || p('No students yet. Add them from your dashboard (first name and last initial) and each one gets a join link right away.', { size: 15, mb: 0 }));
+          link('accounts.google.com/signup', o.googleSignupUrl || 'https://accounts.google.com/signup') + '. Or reply and I\'ll switch you to weekly email reports.', { html: true, size: 13, lh: 1.5, color: C.muted, mb: 0 }));
+      const body =
+        row(h1('Your class is ready') + p('Hi ' + firstName(o.coachName) + ', I approved your class' + (o.program ? ' for ' + o.program + (o.section ? ' · ' + o.section : '') : '') +
+          '. Three steps and your students can start.', { mb: 6 }), '22px 36px 8px') +
+        row(step1, '14px 36px 12px') +
+        row(step(2, 'Bookmark your dashboard', 'Scores, weakest skills and recent activity for every student, refreshed every two minutes.',
+          button('Open your dashboard', o.dashboardUrl)), '14px 36px 12px') +
+        row(step(3, 'Try the lesson as a coach', 'Every level is open in preview, and nothing you do is recorded.',
+          button('Preview the lesson', o.previewUrl, 'outline')), '14px 36px 16px') +
+        row(note('Keep your dashboard and preview links to yourself. They open your class\'s results. Students only ever need their own join link.'), '10px 36px 6px') +
+        row(p('Questions? Just reply; it comes straight to me.', { mb: 8 }) + signoff(), '14px 36px 28px');
+      return {
+        subject: subject,
+        html: shell({ subject: subject, preheader: 'Three steps and your students can start: join links, your dashboard, and a coach preview.',
+          label: codeChip, body: body, headerPadBottom: 0, footer: footerHtml }),
+        text: text(['Hi ' + firstName(o.coachName) + ',', 'Your MADA Lessons class ' + o.code + ' is ready. Three steps and your students can start.',
+          '1. Add your students in the class sheet: ' + o.sheetUrl + '\nOn the Roster tab, type one student per row. Each gets a join code and link within about 5 minutes.',
+          '2. Bookmark your dashboard: ' + o.dashboardUrl, '3. Try the lesson as a coach: ' + o.previewUrl,
+          'Keep your dashboard and preview links to yourself. Students only ever need their own join link.', 'Miguel · MPR Studios', textFooter('product')]),
+      };
+    }
+
+    // email-reports classes
+    const fieldText = 'Your students practice on ' + (o.fieldLabel || 'high school hashes') + '. Change it any time on your dashboard.';
+    const pilotText = S.PILOT_WINDOW + '. I\'ll reach out in late January for a quick 15-minute check-in.';
+    const fact = (k, v, first) => '<tr><td valign="top" width="58" style="width:58px;padding:11px 0 11px 16px;' + (first ? '' : 'border-top:1px solid ' + C.line + ';') +
+      'font-family:' + H + ';font-weight:700;font-size:17px;line-height:1.3;color:' + C.ink + '">' + esc(k) + '</td>' +
+      '<td valign="top" style="padding:11px 16px 11px 8px;' + (first ? '' : 'border-top:1px solid ' + C.line + ';') + 'font-family:' + B +
+      ';font-size:15px;line-height:1.5;color:' + C.ink + '">' + v + '</td></tr>';
+    const facts = tbl(fact('Field', 'Your students practice on <b>' + esc(o.fieldLabel || 'high school hashes') + '</b>. Change it any time on your dashboard.', true) +
+      (o.pilot ? fact('Pilot', '<b>' + esc(S.PILOT_WINDOW) + '.</b> I\'ll reach out in late January for a quick 15-minute check-in.') : ''),
+    ' width="100%" bgcolor="' + C.paper + '" style="background:' + C.paper + ';border:1px solid ' + C.line + ';border-radius:8px;border-collapse:separate"');
+    const add = 'On your dashboard, type each student\'s first name and last initial. Each one gets a join link right away. Send each student their own link.';
     const body =
-      row(h1('Your class is ready') + p('Hi ' + firstName(o.coachName) + ', I approved your class' + (o.program ? ' for ' + o.program + (o.section ? ' · ' + o.section : '') : '') +
+      row(h1('Your class is ready') + p('Hi ' + firstName(o.coachName) + ', I approved your class ' + (o.program ? 'for ' + o.program + (o.section ? ' · ' + o.section : '') : o.code) +
         '. Three steps and your students can start.', { mb: 6 }), '22px 36px 8px') +
-      row(step1, '14px 36px 12px') +
+      row(facts, '10px 36px 8px') +
+      row(step(1, 'Add your students', add, rosterTable ? p('Already on your roster:', { size: 14, lh: 1.4, color: C.muted, mb: 8 }) + rosterTable : ''), '18px 36px 12px', rosterTable ? 'ek-tight' : '') +
       row(step(2, 'Bookmark your dashboard', 'Scores, weakest skills and recent activity for every student, refreshed every two minutes.',
         button('Open your dashboard', o.dashboardUrl)), '14px 36px 12px') +
-      row(step(3, 'Try the lesson as a coach', 'Every level is open in preview, and nothing you do is recorded.',
+      row(step(3, 'Preview the lesson', 'Every level is open in coach preview, and nothing you do is recorded.',
         button('Preview the lesson', o.previewUrl, 'outline')), '14px 36px 16px') +
       row(note('Keep your dashboard and preview links to yourself. They open your class\'s results. Students only ever need their own join link.'), '10px 36px 6px') +
-      row(p(google ? 'Questions? Just reply; it comes straight to me.' : 'Add students any time from your dashboard. Need to remove one? Reply and I\'ll update your roster.', { mb: 8 }) + signoff(), '14px 36px 28px');
+      row(p('Add and remove students on your dashboard. Questions? Just reply.', { mb: 8 }) + signoff(), '14px 36px 28px');
     return {
       subject: subject,
-      html: shell({ subject: subject, preheader: 'Three steps and your students can start: join links, your dashboard, and a coach preview.',
-        label: codeChip, body: body, headerPadBottom: 0, footer: footer('product', { reason: 'You\'re getting this because you signed up for a MADA Lessons class.' }) }),
+      html: shell({ subject: subject, preheader: 'Add your students, bookmark your dashboard and preview the lesson.' + (o.pilot ? ' Pilot: Jan 4 – Mar 31.' : ''),
+        label: codeChip, body: body, headerPadBottom: 0, footer: footerHtml }),
       text: text(['Hi ' + firstName(o.coachName) + ',', 'Your MADA Lessons class ' + o.code + ' is ready. Three steps and your students can start.',
-        google ? '1. Add your students in the class sheet: ' + o.sheetUrl + '\nOn the Roster tab, type one student per row. Each gets a join code and link within about 5 minutes.'
-          : '1. Send each student their join link:\n' + (roster.length ? roster.map((s) => s.name + ' (' + s.code + '): ' + s.link).join('\n') : 'No students yet. Add them from your dashboard.'),
-        '2. Bookmark your dashboard: ' + o.dashboardUrl, '3. Try the lesson as a coach: ' + o.previewUrl,
-        'Keep your dashboard and preview links to yourself. Students only ever need their own join link.', 'Miguel · MPR Studios', textFooter('product')]),
+        'Field: ' + fieldText + (o.pilot ? '\nPilot: ' + pilotText : ''),
+        '1. Add your students: ' + add + (roster.length ? '\nAlready on your roster:\n' + roster.map((s) => s.name + ' (' + s.code + '): ' + s.link).join('\n') : ''),
+        '2. Bookmark your dashboard: ' + o.dashboardUrl, '3. Preview the lesson: ' + o.previewUrl,
+        'Keep your dashboard and preview links to yourself. Students only ever need their own join link.',
+        'Add and remove students on your dashboard. Questions? Just reply.', 'Miguel · MPR Studios', textFooter('product')]),
     };
   }
 
@@ -297,7 +346,8 @@ const EK = (() => {
    * 4 · Weekly coach report.
    * o: { code, coachName, lessonTitle, dateLabel, stats: { students, active, checks, passedAll }, levels: 4,
    *      students: [{ name, scores: [{ text, pass }], last, notStarted }], weakSkills: [{ label, count }], tip,
-   *      dashboardUrl, attachments: true }
+   *      dashboardUrl, attachments: true, stopUrl, more: 0 }
+   * more: students left out of the table to keep the email under Gmail's clipping limit (they're in the PDF).
    */
   function report(o) {
     const st = o.stats;
@@ -312,6 +362,7 @@ const EK = (() => {
       row(stats([{ value: st.students, label: 'Students' }, { value: st.active, label: 'Active' },
         { value: st.checks, label: 'Checks done' }, { value: st.passedAll, label: 'Passed Level ' + levels, accent: true }]), '10px 36px 8px') +
       row(h2('Students') + (rows.length ? dataTable(cols, rows) : p('No students on the roster yet.', { mb: 0 })) +
+        (o.more ? p('+' + o.more + ' more in the attached PDF.', { size: 14, lh: 1.4, mb: 0 }).replace('margin:0 0 0px', 'margin:8px 0 0;font-weight:700') : '') +
         p('Green = passing score · red = below passing · – = not attempted yet.' + (o.attachments ? ' Full roster in the attached PDF and CSV.' : ''),
           { size: 12, lh: 1.5, color: C.muted, mb: 0 }).replace('margin:0 0 0px', 'margin:8px 0 0'), '16px 36px 8px', 'ek-tight') +
       (o.weakSkills && o.weakSkills.length ? row(h2('Weakest skills this week') + bars(o.weakSkills) + (o.tip ? '<div style="padding-top:12px">' + note(o.tip) + '</div>' : ''), '18px 36px 8px') : '') +
@@ -321,12 +372,14 @@ const EK = (() => {
     return {
       subject: subject,
       html: shell({ subject: subject, preheader: st.active + ' of ' + st.students + ' active · ' + st.checks + ' checks done · ' + st.passedAll + ' passed Level ' + levels,
-        label: sample + label('Weekly report · ' + o.dateLabel), body: body, headerPadBottom: 0, footer: footer('report', { code: o.code }) }),
+        label: sample + label('Weekly report · ' + o.dateLabel), body: body, headerPadBottom: 0, footer: footer('report', { code: o.code, stopUrl: o.stopUrl }) }),
       text: text(['Hi ' + firstName(o.coachName) + ', here\'s where ' + o.code + ' stands this week (' + o.dateLabel + ').',
         'Students: ' + st.students + ' · Active this week: ' + st.active + ' · Checks done: ' + st.checks + ' · Passed Level ' + levels + ': ' + st.passedAll,
-        (o.students || []).map((s) => s.name + ': ' + (s.notStarted ? 'not started' : (s.scores || []).map((c, i) => 'L' + (i + 1) + ' ' + (c.text || '–')).join(', '))).join('\n'),
+        (o.students || []).map((s) => s.name + ': ' + (s.notStarted ? 'not started' : (s.scores || []).map((c, i) => 'L' + (i + 1) + ' ' + (c.text || '–')).join(', '))).join('\n') +
+          (o.more ? '\n+' + o.more + ' more in the attached PDF.' : ''),
         o.weakSkills && o.weakSkills.length ? 'Weakest skills: ' + o.weakSkills.map((w) => w.label + ' (' + w.count + ')').join(', ') : null,
-        o.tip, 'Dashboard: ' + o.dashboardUrl, 'Sent every Monday at 7am. Reply to reach Miguel.\n' + textFooter('report')]),
+        o.tip, 'Dashboard: ' + o.dashboardUrl, 'Sent Mondays at 7am during your report weeks. Change the weeks on your dashboard. Reply to reach Miguel.\n' +
+          textFooter('report', { stopUrl: o.stopUrl })]),
     };
   }
 
@@ -373,8 +426,39 @@ const EK = (() => {
         { bold: 'Your coach dashboard.', text: 'Every student\'s scores and weakest skills, refreshed as they work.' },
         { bold: 'A report every Monday.', text: 'A one-page summary in your inbox, with a PDF and CSV.' }],
       button: { text: 'Open your dashboard', url: o.dashboardUrl },
-      note: 'Our first feedback call is in late January. I\'ll email to find a time that works around rehearsal.',
+      note: 'I\'ll reach out in late January for a quick 15-minute check-in.',
       footerReason: 'You\'re getting this because your program is in the MADA Lessons pilot.',
+    });
+  }
+
+  /** The pilot terms a coach agrees to on the sign-up page, as the sign-up email sums them up. */
+  const PILOT_TERMS = [
+    { bold: 'What you get.', text: 'Every active lesson level, plus any new lessons released during the pilot; your own class and roster; a join link for each student (no student accounts or emails); a private dashboard and weekly email reports; direct support from me, with a reply within two school days; early input on what gets built next.' },
+    { bold: 'What we ask (about 30 minutes in total).', text: 'Use it with at least one group; two feedback calls of about 15 minutes each, in late January and in March; permission to quote you, after you approve the exact quote.' },
+    { bold: 'Student privacy.', text: 'First name and last initial only; no student emails, accounts, photos or birthdates; results are used only to show you progress and to improve the lessons, and are never sold; only you see your class; after the pilot, we delete your class data if you ask.' },
+    { bold: 'After the pilot.', text: 'Nothing renews and nothing is charged. If you continue, you get a founding price, locked in for the first year. If you don\'t, your class closes and you can download your results first. Either side can end the pilot early with an email, no reason needed.' },
+  ];
+
+  /**
+   * "We got your MADA Lessons pilot sign-up": the reply to the pilot form. It's a request; the welcome on approval says you're in.
+   * o: { coachName, groupName, fieldLabel ('high school hashes'), fieldSteps (28) }
+   */
+  function signupReceived(o) {
+    const thanks = 'for the MADA Lessons free pilot (' + S.PILOT_WINDOW + '). I\'ll confirm your spot and send your class link, usually within a day or two.';
+    const field = ' (the front hash is ' + o.fieldSteps + ' steps from the front sideline). You can change this any time on your dashboard.';
+    return letter({
+      subject: 'We got your MADA Lessons pilot sign-up',
+      preheader: 'I\'ll confirm your spot and send your class link, usually within a day or two.',
+      paragraphs: ['Hi ' + firstName(o.coachName) + ',',
+        { html: 'Thanks for signing up <b>' + esc(o.groupName) + '</b> ' + esc(thanks), text: 'Thanks for signing up ' + o.groupName + ' ' + thanks },
+        'Once you\'re approved, add your students on your dashboard. Each one gets their own join link right away.',
+        { html: 'Your students will practice on <b>' + esc(o.fieldLabel) + '</b>' + esc(field), text: 'Your students will practice on ' + o.fieldLabel + field },
+        'Here\'s a summary of the pilot terms you agreed to:'],
+      bullets: PILOT_TERMS,
+      small: 'This is a good-faith pilot, not a legal contract. MADA Lessons is provided as is during the pilot.',
+      after: ['Questions? Just reply to this email.'],
+      footer: 'product',
+      footerReason: 'You\'re getting this because you signed up for the MADA Lessons pilot.',
     });
   }
 
@@ -387,11 +471,15 @@ const EK = (() => {
       '1-letter-invite-known': pilotInvite({ firstName: '[Name]', variant: 'known' }),
       '1-letter-invite-cold': pilotInvite({ firstName: '[Name]', variant: 'cold' }),
       '2-announcement-pilot-launch': pilotLaunch({ coachName: '[Coach]', dashboardUrl: DASH }),
-      '3-welcome-email-reports': welcome({
-        coachName: '[Coach]', code: 'GVHS-VIS', program: '[Program]', section: '[Section]', access: 'email',
+      '3-welcome-pilot-students': welcome({
+        coachName: '[Coach]', code: 'GVHS-VIS', program: '[Program]', section: '[Section]', access: 'email', pilot: true, fieldLabel: 'high school hashes',
         students: [{ name: 'Student A.', code: 'K7M2P', link: join('K7M2P') }, { name: 'Student B.', code: 'R4T9W', link: join('R4T9W') },
           { name: 'Student C.', code: 'H3N8Q', link: join('H3N8Q') }],
         dashboardUrl: DASH, previewUrl: PREVIEW,
+      }),
+      '3-welcome-pilot-empty': welcome({
+        coachName: '[Coach]', code: 'GVHS-VIS', program: '[Program]', section: '[Section]', access: 'email', pilot: true, fieldLabel: 'high school hashes',
+        students: [], dashboardUrl: DASH, previewUrl: PREVIEW,
       }),
       '3-welcome-google-sheet': welcome({
         coachName: '[Coach]', code: 'GVHS-VIS', program: '[Program]', section: '[Section]', access: 'google',
@@ -399,6 +487,7 @@ const EK = (() => {
       }),
       '4-report-weekly': report({
         sample: true, code: 'GVHS-VIS', coachName: '[Coach]', dateLabel: 'Nov 16', levels: 4, attachments: true, dashboardUrl: DASH,
+        stopUrl: S.SITE + '/reports/stop/#class=GVHS-VIS&sig=SAMPLE',
         stats: { students: 18, active: 14, checks: 63, passedAll: 5 },
         students: [
           { name: 'Student A.', last: 'Sun', scores: [{ text: '8/8', pass: true }, { text: '10/10', pass: true }, { text: '9/10', pass: true }, { text: '7/8', pass: true }] },
@@ -409,15 +498,17 @@ const EK = (() => {
         weakSkills: [{ label: 'Odd-count checkpoint', count: 9 }, { label: 'Diagonal checkpoint', count: 6 }, { label: 'Crossing a yard line', count: 4 }],
         tip: 'Worth five minutes at rehearsal: odd-count checkpoints, where the answer lands between yard markers.',
       }),
+      '5-letter-signup-received': signupReceived({ coachName: '[Coach]', groupName: '[Program]', fieldLabel: 'high school hashes', fieldSteps: 28 }),
     };
   }
 
   return { S: S, C: C, esc: esc, letter: letter, announcement: announcement, welcome: welcome, report: report,
-    pilotInvite: pilotInvite, pilotLaunch: pilotLaunch, samples: samples };
+    pilotInvite: pilotInvite, pilotLaunch: pilotLaunch, signupReceived: signupReceived, samples: samples };
 })();
 
 /**
- * Run from the Apps Script editor: sends every template, filled with sample data, to the testing inbox.
+ * Run from the Apps Script editor: sends every template (invites, launch, welcome with and without students, Google-sheet
+ * welcome, report, sign-up received), filled with sample data, to the testing inbox.
  * Push docs/assets/email/ to the live site first so the images load.
  */
 function sendEmailTemplateTests() {
