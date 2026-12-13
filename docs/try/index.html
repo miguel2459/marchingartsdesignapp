@@ -74,6 +74,13 @@ img,svg{max-width:100%}
 .vh,.trk-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (min-width:860px){.trk{padding:0 8px}.trk-t{position:static;width:auto;height:auto;overflow:visible;clip:auto}}
 
+@media (max-width:699px){
+  .top-in{gap:8px}.brand{gap:6px}.brand-title{font-size:1.1rem}.tag{font-size:.72rem;padding:0 7px}
+  .trk{padding:0 2px}.trk-n{width:26px;height:26px;font-size:.95rem}
+}
+
+/* demo-sync:css:start  Copied from the lesson by tools/demo-sync.mjs. Do not edit here. */
+/* layout: shared by the lesson and the demo (screens, panel, question, start + end, short windows) */
 main{max-width:1120px;margin:0 auto;padding:14px 16px 32px}
 @media (min-width:700px){main{padding-top:24px}}
 /* Desktop: the content block is centred between the header and the window bottom (placeBlock sets the top padding, never under 48px);
@@ -164,8 +171,6 @@ p{margin:.6em 0}
   .q.answered .intro{display:none} /* after answering, the feedback needs the room */
 }
 @media (max-width:699px){
-  .top-in{gap:8px}.brand{gap:6px}.brand-title{font-size:1.1rem}.tag{font-size:.72rem;padding:0 7px}
-  .trk{padding:0 2px}.trk-n{width:26px;height:26px;font-size:.95rem}
   main{padding-top:10px}
   .q .opts{margin-top:10px}
   .q .opts.txt .opt{padding:6px 12px;font-size:.92rem;line-height:1.25}
@@ -173,7 +178,7 @@ p{margin:.6em 0}
   .tg-row{margin:6px 0 2px}
 }
 
-/* demo-sync:css:start  Copied from the lesson by tools/demo-sync.mjs. Do not edit here. */
+/* field, practice and calculator */
 .fig{margin:16px 0;max-width:620px}
 .fig figcaption{font-size:.95rem;color:var(--muted);margin-top:6px}
 table.t{border-collapse:collapse;margin:10px 0;font-size:.95rem;min-width:100%}
@@ -313,7 +318,6 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .calc.sheet.mini .calc-res{min-height:0}
 @media (prefers-reduced-motion:reduce){.calc.sheet{transition:none}}
 
-/* demo-sync:css:end */
 /* Panel: from 700px wide every screen (start, questions, end) sits in one surface panel; phones keep the open layout.
    Inside it the feedback and formula card take the paper shade so they read as their own boxes. */
 @media (min-width:700px){
@@ -350,6 +354,8 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 }
 
 .foot{max-width:1120px;margin:0 auto;padding:18px 16px 30px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;font-size:.9rem;color:var(--muted)}
+
+/* demo-sync:css:end */
 .foot a{color:var(--ink)}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
@@ -1382,6 +1388,68 @@ const Calc=(()=>{
   return {buttonHTML,open,close:ret=>close(!!ret),reset,isOpen:()=>st.open};
 })();
 
+
+/* ---------- layout (shared with the demo): screen modes, the cropped field, centring, feedback scrolling ---------- */
+// Layout mode: 'wide' (two columns, from 860px), 'mid' (stacked, everything open), 'phone' (below 700px, toggles).
+const mode=()=>innerWidth>=860?'wide':innerWidth<700?'phone':'mid';
+// The field is cropped in depth to fit beside or above the answers; yard lines are named under it (honest ruler),
+// and when the crop leaves out the sideline a note says how far away it is.
+function figHTML(spec,o){o=o||{};const md=mode();
+  spec.crop={aspect:md==='phone'?(o.phoneAspect||1.6):md==='mid'?2.2:shortWin()?(o.shortAspect||2.7):2,ys:o.ys};spec.minW=md==='phone'?Math.min(spec.minW||40,32):(spec.minW||40);
+  let svg=fieldSVG(spec);
+  // o.widen (desktop): a move deeper than the crop's shape shows more yard lines instead of a taller field
+  for(let g=0;o.widen&&md==='wide'&&g<4;g++){const [,,w0,h0]=svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+    if(w0/h0>=spec.crop.aspect*0.97||spec.minW>=160)break;spec.minW=Math.min(160,Math.ceil(h0*spec.crop.aspect));svg=fieldSVG(spec);}
+  if(o.labels){ // labels sized for the screen: on phones at least about 13px tall, though the field is scaled down
+    const W=md==='phone'?innerWidth-32:md==='mid'?Math.min(innerWidth,1120)-32:(Math.min(innerWidth,1120)-72)*7/12;
+    const ls=md==='phone'?Math.max(1,13.5/(2*W/+svg.match(/viewBox="([^"]+)"/)[1].split(' ')[2])):1;
+    o.labels(spec,ls);svg=fieldSVG(spec).replace('<svg class="field"',`<svg class="field" style="--ls:${ls.toFixed(3)}"`);}
+  const [vx,vy,vw,vh]=svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);let r='';
+  for(let k=Math.max(0,Math.ceil(vx/8));k<=Math.min(20,Math.floor((vx+vw)/8));k++){
+    const n=k===0||k===20?'G':k===10?'50':lineName(k);const sp=n.indexOf(' ');
+    r+=`<span style="left:${((8*k-vx)/vw*100).toFixed(3)}%">${sp>0?`<small>${n.slice(0,sp)}</small> ${n.slice(sp+1)}`:n}</span>`;}
+  const sideline=vy+vh>=-0.01,hash=-H()>=vy&&-H()<=vy+vh;
+  const note=!sideline?`Front sideline: ${H()} steps in front of the hash (not shown).`:!hash?`Front hash: ${H()} steps from the front sideline (not shown).`:'';
+  return `<div class="fig-wrap"><figure class="fig">${svg}</figure><div class="ruler" aria-hidden="true">${r}</div>${note?`<p class="fnote">${note}</p>`:''}</div>`;}
+
+// Level 4 labels, placed not searched. Start and End sit beyond the ends of the path. Each letter sits beside its dot at right
+// angles to the path, on the upper side, except that neighbours closer than 4 steps go on opposite sides. s scales the labels.
+function l4Labels(spec,s){const a=spec.pts[0],b=spec.pts[1],len=Math.hypot(b.x-a.x,b.y-a.y),ux=(b.x-a.x)/len,uy=(b.y-a.y)/len;
+  const f=ux>=0?1:-1,nx=-uy*f,ny=ux*f,g=1.3+0.2*s; // n: unit normal pointing back up the field
+  Object.assign(a,{lx:-ux*g,ly:-uy*g-0.7*s,anchor:ux>0?'end':'start'});Object.assign(b,{lx:ux*g,ly:uy*g-0.7*s,anchor:ux>0?'start':'end'});
+  const along=p=>(p.x-a.x)*ux+(p.y-a.y)*uy,d=0.9+1.1*s;let side=1,prev=null;
+  spec.pts.filter(p=>p.opt!==undefined).sort((p,q)=>along(p)-along(q)).forEach(p=>{
+    side=prev&&along(p)-along(prev)<4?-side:1;const k=side>0?d:d+0.7*s; // the text box rises higher above its baseline than it drops below
+    Object.assign(p,{lx:side*nx*k,ly:side*ny*k-0.85*s,anchor:'middle'});prev=p;});}
+
+const shortWin=()=>mode()==='wide'&&innerHeight<720; // short desktop window: compact mode
+const layoutKey=()=>mode()+(shortWin()?'-short':'');
+// A practice question's field: the spec copied, answer marks and reveals once answered (st: {answered, choice}).
+// o: figHTML options (phoneAspect; shortAspect, the compact-window shape; labels; widen).
+function qFieldHTML(q,st,o){if(!q.field)return '';const spec=JSON.parse(JSON.stringify(q.field));spec.pts=spec.pts||[];spec.extra=q.reveal||[];
+  if(spec.triangle)spec.pts.forEach(p=>{delete p.lx;delete p.ly;delete p.anchor;}); // placed around the triangle's labels instead of fixed spots
+  let ys;const r=spec.ruler;if(r){spec.extra.push({x:r.x2+(r.x2>r.x1?12:-12),y:r.y});if(r.after&&!st.answered){ys=[r.y-6];delete spec.ruler;}} // room for "= N steps"; same crop once the ruler appears
+  if(st.answered){if(q.pick)spec.pts.forEach(p=>{if(p.opt!==undefined){p.cls+=p.opt===q.correct?' right':p.opt===st.choice?' wrong':' dim';}});
+    if(q.reveal)spec.pts=spec.pts.concat(q.reveal);if(q.triAfter&&spec.triangle)Object.assign(spec.triangle,q.triAfter);}
+  return figHTML(spec,Object.assign({},o,{ys}));}
+
+// Desktop: centre the content block under the header. Answering keeps the block where it was, moving it up only as far as the
+// feedback needs to stay in the window. Content taller than the window simply starts 48px under the header.
+let pinTop=null;
+function placeBlock(keep){const app=document.getElementById('app');if(mode()!=='wide'){app.style.paddingTop='';pinTop=null;return;}
+  const kids=[...app.children];if(!kids.length)return;
+  const h=Math.max(...kids.map(k=>k.getBoundingClientRect().bottom))-Math.min(...kids.map(k=>k.getBoundingClientRect().top));
+  const cn=document.querySelector('.coach-note:not([hidden])'),strip=cn&&cn.offsetHeight?cn.offsetHeight+parseFloat(getComputedStyle(cn).marginTop):0; // the lesson's coach strip, when showing
+  const room=innerHeight-document.querySelector('.top').getBoundingClientRect().height-strip,MIN=shortWin()?24:48,BOTTOM=24;
+  const top=keep&&pinTop!==null?Math.min(pinTop,room-h-BOTTOM):(room-h)/2;
+  const t=Math.round(Math.max(MIN,top));app.style.paddingTop=t+'px';if(!keep)pinTop=t;}
+// After answering on a phone or tablet the feedback sits under the answers: bring the answers, feedback and Next into view.
+function showFeedback(){const nb=document.getElementById('nextBtn');if(!nb)return;nb.focus({preventScroll:true});
+  if(mode()==='wide'){const nbB=nb.getBoundingClientRect().bottom;if(nbB>innerHeight)window.scrollBy(0,nbB+16-innerHeight);return;} // only when the feedback is taller than the window
+  const top=document.querySelector('.top').offsetHeight,y=el=>el.getBoundingClientRect().top+scrollY-top-10;
+  const need=nb.getBoundingClientRect().bottom+scrollY-innerHeight+12; // answers at the top, unless that hides Next
+  window.scrollTo(0,Math.max(0,Math.min(y(document.querySelector('.fb-box')),Math.max(y(document.querySelector('.q .opts')),need))));}
+
 /* demo-sync:js:end */
 
 /* ---------- the demo ---------- */
@@ -1435,35 +1503,6 @@ function trackHTML(){const cur=view==='q'?run.i:view==='end'?4:-1;
   return DEMO.map((d,i)=>`<li class="trk${st(i)}${i===cur?' cur':''}"${i===cur?' aria-current="step"':''}><span class="trk-n">${d.n}</span><span class="trk-t">${d.title}</span>${sr(i)}</li>`).join('')+
     `<li class="trk${view==='end'?' cur':''}"${view==='end'?' aria-current="step"':''}><span class="trk-n">✓</span><span class="trk-t">Score</span></li>`;}
 
-// Layout mode: 'wide' (two columns, from 860px), 'mid' (stacked, everything open), 'phone' (below 700px, toggles).
-const mode=()=>innerWidth>=860?'wide':innerWidth<700?'phone':'mid';
-// The field is cropped in depth to fit beside or above the answers; yard lines are named under it (honest ruler),
-// and when the crop leaves out the sideline a note says how far away it is.
-function figHTML(spec,o){o=o||{};const md=mode();
-  spec.crop={aspect:md==='phone'?(o.phoneAspect||1.6):md==='mid'?2.2:shortWin()?2.7:2,ys:o.ys};spec.minW=md==='phone'?Math.min(spec.minW||40,32):(spec.minW||40);
-  let svg=fieldSVG(spec);
-  if(o.labels){ // labels sized for the screen: on phones at least about 13px tall, though the field is scaled down
-    const W=md==='phone'?innerWidth-32:md==='mid'?Math.min(innerWidth,1120)-32:(Math.min(innerWidth,1120)-72)*7/12;
-    const ls=md==='phone'?Math.max(1,13.5/(2*W/+svg.match(/viewBox="([^"]+)"/)[1].split(' ')[2])):1;
-    o.labels(spec,ls);svg=fieldSVG(spec).replace('<svg class="field"',`<svg class="field" style="--ls:${ls.toFixed(3)}"`);}
-  const [vx,vy,vw,vh]=svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);let r='';
-  for(let k=Math.max(0,Math.ceil(vx/8));k<=Math.min(20,Math.floor((vx+vw)/8));k++){
-    const n=k===0||k===20?'G':k===10?'50':lineName(k);const sp=n.indexOf(' ');
-    r+=`<span style="left:${((8*k-vx)/vw*100).toFixed(3)}%">${sp>0?`<small>${n.slice(0,sp)}</small> ${n.slice(sp+1)}`:n}</span>`;}
-  const sideline=vy+vh>=-0.01,hash=-H()>=vy&&-H()<=vy+vh;
-  const note=!sideline?`Front sideline: ${H()} steps in front of the hash (not shown).`:!hash?`Front hash: ${H()} steps from the front sideline (not shown).`:'';
-  return `<div class="fig-wrap"><figure class="fig">${svg}</figure><div class="ruler" aria-hidden="true">${r}</div>${note?`<p class="fnote">${note}</p>`:''}</div>`;}
-
-// Level 4 labels, placed not searched. Start and End sit beyond the ends of the path. Each letter sits beside its dot at right
-// angles to the path, on the upper side, except that neighbours closer than 4 steps go on opposite sides. s scales the labels.
-function l4Labels(spec,s){const a=spec.pts[0],b=spec.pts[1],len=Math.hypot(b.x-a.x,b.y-a.y),ux=(b.x-a.x)/len,uy=(b.y-a.y)/len;
-  const f=ux>=0?1:-1,nx=-uy*f,ny=ux*f,g=1.3+0.2*s; // n: unit normal pointing back up the field
-  Object.assign(a,{lx:-ux*g,ly:-uy*g-0.7*s,anchor:ux>0?'end':'start'});Object.assign(b,{lx:ux*g,ly:uy*g-0.7*s,anchor:ux>0?'start':'end'});
-  const along=p=>(p.x-a.x)*ux+(p.y-a.y)*uy,d=0.9+1.1*s;let side=1,prev=null;
-  spec.pts.filter(p=>p.opt!==undefined).sort((p,q)=>along(p)-along(q)).forEach(p=>{
-    side=prev&&along(p)-along(prev)<4?-side:1;const k=side>0?d:d+0.7*s; // the text box rises higher above its baseline than it drops below
-    Object.assign(p,{lx:side*nx*k,ly:side*ny*k-0.85*s,anchor:'middle'});prev=p;});}
-
 function heroFig(){const h=H();const a={x:37,y:h},b={x:58,y:h};
   return figHTML({id:'demohero',paths:[{pts:[a,b]}],pts:[{...a,label:'Start'},{...b,cls:'end',label:'End'}],extra:[{x:b.x+12,y:h}],ruler:{x1:a.x,x2:b.x,y:h},minW:40,grid:false,
     aria:'A marcher path from 3 outside the S1 25 to 2 inside the S1 35 on the front hash, 21 steps'},{phoneAspect:2});}
@@ -1477,12 +1516,7 @@ ${best!==null?`<p class="muted best">Best so far: ${best} / 4</p>`:''}
 <div class="play">${heroFig()}</div></section>`;}
 
 // Same card, field and feedback rules as the lesson's practice check.
-function fieldHTML(q){if(!q.field)return '';const spec=JSON.parse(JSON.stringify(q.field));spec.pts=spec.pts||[];spec.extra=q.reveal||[];
-  if(spec.triangle)spec.pts.forEach(p=>{delete p.lx;delete p.ly;delete p.anchor;}); // placed around the triangle's labels instead of fixed spots
-  let ys;const r=spec.ruler;if(r){spec.extra.push({x:r.x2+(r.x2>r.x1?12:-12),y:r.y});if(r.after&&!run.answered){ys=[r.y-6];delete spec.ruler;}} // room for "= N steps"; same crop once the ruler appears
-  if(run.answered){if(q.pick)spec.pts.forEach(p=>{if(p.opt!==undefined){p.cls+=p.opt===q.correct?' right':p.opt===run.choice?' wrong':' dim';}});
-    if(q.reveal)spec.pts=spec.pts.concat(q.reveal);if(q.triAfter&&spec.triangle)Object.assign(spec.triangle,q.triAfter);}
-  return figHTML(spec,{ys,phoneAspect:DEMO[run.i].n===1?2.8:1.6,labels:q.cpCount?l4Labels:null});}
+function fieldHTML(q){return qFieldHTML(q,run,{phoneAspect:DEMO[run.i].n===1?2.8:1.6,labels:q.cpCount?l4Labels:null});}
 function qHTML(){const d=DEMO[run.i],q=run.q,ok=run.answered&&run.choice===q.correct;
   const kind=q.pick?'pick':q.options.every(o=>o.length<=12)?'short':'txt';
   const opts=q.options.map((o,i)=>{let c='opt';if(run.answered){if(i===q.correct)c+=' right';else if(i===run.choice)c+=' wrong';}
@@ -1509,28 +1543,11 @@ function endHTML(){const pass=run.score>=PASS;
 <div class="play"><div class="recap"><h3>Your four questions</h3><ol class="recap-list">${DEMO.map((d,i)=>{const ok=!!run.res[i];
   return `<li class="${ok?'ok':'no'}"><span class="mk" aria-hidden="true">${ok?'✓':'✗'}</span><span class="n">${d.n}</span><span>${d.title}<span class="vh">${ok?', correct':', missed'}</span></span></li>`;}).join('')}</ol></div></div></section>`;}
 
-const shortWin=()=>mode()==='wide'&&innerHeight<720; // short desktop window: compact mode
-const layoutKey=()=>mode()+(shortWin()?'-short':'');
 let lastMode=layoutKey();
 function render(){lastMode=layoutKey();document.getElementById('track').innerHTML=trackHTML();
   document.getElementById('app').innerHTML=view==='q'?qHTML():view==='end'?endHTML():startHTML();
   placeBlock(view==='q'&&run.answered&&!placeBlock.fresh);placeBlock.fresh=false;}
 function go(v){view=v;render();window.scrollTo(0,0);}
-// Desktop: centre the content block under the header. Answering keeps the block where it was, moving it up only as far as the
-// feedback needs to stay in the window. Content taller than the window simply starts 48px under the header.
-let pinTop=null;
-function placeBlock(keep){const app=document.getElementById('app');if(mode()!=='wide'){app.style.paddingTop='';pinTop=null;return;}
-  const kids=[...app.children];if(!kids.length)return;
-  const h=Math.max(...kids.map(k=>k.getBoundingClientRect().bottom))-Math.min(...kids.map(k=>k.getBoundingClientRect().top));
-  const room=innerHeight-document.querySelector('.top').getBoundingClientRect().height,MIN=shortWin()?24:48,BOTTOM=24;
-  const top=keep&&pinTop!==null?Math.min(pinTop,room-h-BOTTOM):(room-h)/2;
-  const t=Math.round(Math.max(MIN,top));app.style.paddingTop=t+'px';if(!keep)pinTop=t;}
-// After answering on a phone or tablet the feedback sits under the answers: bring the answers, feedback and Next into view.
-function showFeedback(){const nb=document.getElementById('nextBtn');if(!nb)return;nb.focus({preventScroll:true});
-  if(mode()==='wide'){const nbB=nb.getBoundingClientRect().bottom;if(nbB>innerHeight)window.scrollBy(0,nbB+16-innerHeight);return;} // only when the feedback is taller than the window
-  const top=document.querySelector('.top').offsetHeight,y=el=>el.getBoundingClientRect().top+scrollY-top-10;
-  const need=nb.getBoundingClientRect().bottom+scrollY-innerHeight+12; // answers at the top, unless that hides Next
-  window.scrollTo(0,Math.max(0,Math.min(y(document.querySelector('.fb-box')),Math.max(y(document.querySelector('.q .opts')),need))));}
 
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
   if(a==='start'||a==='again'){start();render();window.scrollTo(0,0);return;}

@@ -56,7 +56,7 @@ img,svg{max-width:100%}
 
 /* header + level track */
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
-.top-in{max-width:880px;margin:0 auto;padding:10px 16px 0;display:flex;flex-direction:column;gap:8px}
+.top-in{max-width:1120px;margin:0 auto;padding:10px 16px 0;display:flex;flex-direction:column;gap:8px}
 .brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .brand-title{font-family:var(--display);font-weight:700;font-size:1.25rem;letter-spacing:.01em;background:none;border:0;padding:0;cursor:pointer;text-align:left}
 .who{color:var(--muted);font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -70,32 +70,12 @@ img,svg{max-width:100%}
 .trk:disabled{opacity:.4;cursor:not-allowed}
 @media (max-width:600px){.trk-t{display:none}}
 
-main{max-width:880px;margin:0 auto;padding:20px 16px 40px}
-h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.05;margin:0}
-h1{font-size:clamp(2.3rem,7vw,3.6rem);letter-spacing:-.005em}
-h2{font-size:1.9rem}
-h3{font-size:1.4rem;font-weight:600;margin-top:1.6em;margin-bottom:.35em}
-p{margin:.6em 0}
 .prose{max-width:66ch}
 .prose ul{padding-left:1.2em;margin:.4em 0}
 .prose li{margin:.3em 0}
 .muted{color:var(--muted)}
 .note{color:var(--muted);font-size:.95rem;border-left:3px solid var(--signal);padding-left:12px}
 
-/* hero */
-.hero-fig{margin:0 0 18px}
-.hero .lede{font-size:1.1rem;max-width:58ch}
-.levels-list{list-style:none;padding:0;margin:18px 0;display:grid;gap:6px;max-width:58ch}
-.levels-list li{display:grid;grid-template-columns:34px 1fr;align-items:baseline;gap:8px}
-.levels-list .n{font-family:var(--display);font-weight:700;font-size:1.3rem;color:var(--turf)}
-:root:not([data-theme="light"]) .levels-list .n{color:inherit}
-.name-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:14px}
-.name-row p{flex-basis:100%;margin:0}
-
-/* buttons */
-.btn{border:1.5px solid var(--ink);background:transparent;border-radius:8px;padding:10px 16px;cursor:pointer;font-weight:700}
-.btn.primary{background:var(--ink);color:var(--paper)}
-.btn-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .linkbtn{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:.9rem}
 
 /* level */
@@ -106,6 +86,105 @@ p{margin:.6em 0}
 .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--signal)}
 
 /* demo-sync:css:start  Shared with /try/. Edit here, then run: node tools/demo-sync.mjs */
+/* layout: shared by the lesson and the demo (screens, panel, question, start + end, short windows) */
+main{max-width:1120px;margin:0 auto;padding:14px 16px 32px}
+@media (min-width:700px){main{padding-top:24px}}
+/* Desktop: the content block is centred between the header and the window bottom (placeBlock sets the top padding, never under 48px);
+   the footer sits at the window bottom, or below the fold when the content needs the room. */
+@media (min-width:860px){body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}main{width:100%;box-sizing:border-box;flex:1 0 auto;padding-top:48px;padding-bottom:24px}.foot{width:100%;box-sizing:border-box}}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(2.3rem,6vw,3.6rem);letter-spacing:-.005em}
+h2{font-size:1.75rem}
+h3{font-size:1.4rem}
+p{margin:.6em 0}
+.muted{color:var(--muted)}
+.lede{font-size:1.1rem;max-width:52ch}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border:1.5px solid var(--ink);background:transparent;border-radius:8px;padding:10px 16px;cursor:pointer;font-weight:700;color:var(--ink);text-decoration:none;text-align:center}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+@media (max-width:520px){.btn-row .btn{width:100%}}
+
+/* every screen: question side + field side. Phones and tablets stack them; from 860px they sit side by side. */
+.two{display:flex;flex-direction:column}
+.side,.play{display:contents}
+@media (min-width:860px){
+  .two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:40px;align-items:start}
+  .side,.play{display:block}
+}
+.fig-wrap .fig{margin:0;max-width:none}
+.ruler{position:relative;height:22px;margin-top:3px}
+.ruler span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-family:var(--display);font-weight:700;font-size:1rem;line-height:1.3;color:var(--muted)}
+.ruler small{font-size:.78em}
+.fig svg[style] .dot-label{font-size:calc(2px * var(--ls));stroke-width:calc(.4px * var(--ls))}
+.fig svg[style] .dot-label.opt{font-size:calc(2.4px * var(--ls))}
+.fnote{margin:0;color:var(--muted);font-size:.8rem;line-height:1.3}
+
+/* start + end */
+.start .side{display:flex;flex-direction:column}
+.start h1{order:1}.start .lede{order:2}.start .levels-list{order:3}.start .best{order:4}.start .btn-row{order:5}.start .fig-wrap{order:6;margin-top:18px}
+.levels-list{list-style:none;padding:0;margin:14px 0 4px;display:grid;gap:4px}
+.levels-list li{display:grid;grid-template-columns:30px 1fr;align-items:baseline;gap:6px}
+.levels-list .n{font-family:var(--display);font-weight:700;font-size:1.3rem;color:var(--turf)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .levels-list .n{color:inherit}}
+:root[data-theme="dark"] .levels-list .n{color:inherit}
+@media (max-width:699px){.start .btn-row{order:3}.start .levels-list{order:4}.start .best{order:5}}
+@media (min-width:860px){.start .fig-wrap{margin-top:8px}}
+.end .keep{font-weight:700;margin-top:16px}
+.recap{margin-top:22px}
+.recap-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.recap-list li{display:flex;align-items:center;gap:10px;font-size:1.05rem}
+.recap-list .mk{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:700;border:2px solid var(--line)}
+.recap-list .ok .mk{background:var(--turf);border-color:var(--turf);color:#fff}
+.recap-list .no .mk{border-color:var(--bad);color:var(--bad);background:var(--bad-bg)}
+.recap-list .n{font-family:var(--display);font-weight:700;color:var(--muted);min-width:1ch}
+@media (min-width:860px){.recap{margin-top:0;padding-top:6px}}
+
+/* question */
+.q .lvl-head{order:1;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.q .lvl-head .num{order:2;margin:0;color:var(--muted);font-size:.9rem;white-space:nowrap}
+.q .tg-row{order:2}.q .intro{order:3}.q .ask{order:4}.q .card-wrap{order:5}.q .fig-wrap{order:6}.q .opts{order:7}.q .fb-box{order:8}
+.intro{border-left:3px solid var(--signal);padding:1px 0 1px 12px;margin:10px 0 12px;max-width:62ch;font-size:.97rem;line-height:1.5}
+.intro p{margin:0}
+.q .givens{margin-bottom:6px}
+.q .fcard{margin:10px 0 0}
+.q .opts{max-width:none;margin:12px 0 0}
+.q .opts.txt .opt{padding:8px 12px;font-size:.95rem;line-height:1.3}
+.q .opts.short{grid-template-columns:1fr 1fr}
+.q .opts.short .opt{text-align:center}
+.fb-box{margin-top:14px}
+.fb-box .fb{max-width:none}
+.fb-box .btn-row{margin-top:12px}
+.q .calc-open{order:4;align-self:flex-start;margin:4px 0 2px}
+.tg-row{display:none;gap:8px;margin:8px 0 4px}
+.tg{flex:1;display:inline-flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer;font-weight:700;font-size:.9rem;text-align:left}
+.tg::after{content:"";width:7px;height:7px;flex:none;margin-bottom:3px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.tg[aria-expanded="true"]{border-color:var(--ink)}
+.tg[aria-expanded="true"]::after{transform:rotate(-135deg);margin:3px 0 0}
+@media (max-width:699px){
+  .tg-row{display:flex}
+  .q.intro-closed .intro,.q.card-closed .card-wrap{display:none}
+  .q .intro{margin:6px 0 8px}
+  .q .ask .prompt.ask{font-size:1.05rem}
+}
+@media (min-width:600px){.q .opts.short{grid-template-columns:repeat(4,1fr)}.q .opts.txt{grid-template-columns:1fr 1fr}.q .opts.txt .opt{padding:10px 14px;font-size:1rem}}
+@media (min-width:860px){
+  .q .lvl-head{display:block}
+  .q .lvl-head .num{margin:0 0 2px}
+  .q .intro{margin:8px 0 14px}
+  .q .fig-wrap{margin-top:4px}
+  .q.answered .card-wrap{display:none}
+  .q.answered .intro{display:none} /* after answering, the feedback needs the room */
+}
+@media (max-width:699px){
+  main{padding-top:10px}
+  .q .opts{margin-top:10px}
+  .q .opts.txt .opt{padding:6px 12px;font-size:.92rem;line-height:1.25}
+  .q h2{font-size:1.55rem}
+  .tg-row{margin:6px 0 2px}
+}
+
+/* field, practice and calculator */
 .fig{margin:16px 0;max-width:620px}
 .fig figcaption{font-size:.95rem;color:var(--muted);margin-top:6px}
 table.t{border-collapse:collapse;margin:10px 0;font-size:.95rem;min-width:100%}
@@ -245,6 +324,43 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .calc.sheet.mini .calc-res{min-height:0}
 @media (prefers-reduced-motion:reduce){.calc.sheet{transition:none}}
 
+/* Panel: from 700px wide every screen (start, questions, end) sits in one surface panel; phones keep the open layout.
+   Inside it the feedback and formula card take the paper shade so they read as their own boxes. */
+@media (min-width:700px){
+  .two{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px}
+  .two .fb,.two .fcard{background:var(--paper)}
+}
+@media (min-width:860px){.two{padding:30px}}
+@media (min-width:860px) and (max-height:719px){.two{padding:20px 24px}}
+/* Desktop: Next sits under the answers in the field column, right-aligned, once answered. */
+.next-row{display:flex;justify-content:flex-end;margin-top:14px}
+.next-row .btn-row{margin:0}
+@media (min-width:860px) and (max-height:859px){.next-row{margin-top:12px}}
+/* Desktop windows under 860px tall (1280 x 800 included): only the feedback box is set tighter, so the longest Level 4
+   explanations still fit without scrolling. Text size, the 48px gap and the field are unchanged. */
+@media (min-width:860px) and (max-height:859px){
+  .q .fb{line-height:1.45;padding:8px 12px}
+  .q .fb p{margin:6px 0}.q .fb p.fb-h{margin:0 0 2px}
+  .fb-box{margin-top:10px}
+  .fb-box .btn-row{margin-top:8px}
+}
+/* Short desktop windows (under 720px tall, e.g. a laptop at 1366 x 657): the same content, set tighter so an answered question,
+   its givens and Next fit without scrolling. Pairs with the 24px header gap in placeBlock and the flatter field crop in figHTML. */
+@media (min-width:860px) and (max-height:719px){
+  .q .side{font-size:15px;line-height:1.4}
+  .q .givens{font-size:15px;line-height:1.35;margin-bottom:4px}
+  .q .givens li{margin:1px 0}
+  .q .prompt.ask{font-size:15.5px}
+  .q .fcard{font-size:15px;padding:6px 8px;margin-top:8px}
+  .q .fcard p{margin:1px 0}
+  .fb-box{margin-top:10px}
+  .q .fb{font-size:15px;line-height:1.4;padding:8px 12px}
+  .q .fb p{margin:6px 0}.q .fb p.fb-h{margin:0 0 2px}
+  .fb-box .btn-row{margin-top:8px}
+}
+
+.foot{max-width:1120px;margin:0 auto;padding:18px 16px 30px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;font-size:.9rem;color:var(--muted)}
+
 /* demo-sync:css:end */
 
 /* player */
@@ -270,20 +386,12 @@ table.t tr.on td{background:rgba(242,194,48,.28)}
 .field .dot.on .xc{stroke:#fff;stroke-width:.36}
 .field .dot.on .dot-label{font-size:2.6px}
 
-.report{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;max-width:620px}
-/* locked screen (no class joined) */
-.locked .lede{font-size:1.15rem;max-width:44ch}
-.locked a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none;color:var(--ink)}
-.locked a.btn.primary{color:var(--paper)}
-.locked .alt{margin-top:18px}
-@media (max-width:520px){.locked a.btn{width:100%}}
-.foot{max-width:880px;margin:0 auto;padding:18px 16px 30px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;font-size:.9rem;color:var(--muted)}
-.coach-note{max-width:880px;margin:10px auto 0;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:.9rem;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--signal);border-radius:8px}
+.coach-note{max-width:1120px;margin:10px auto 0;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:.9rem;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--signal);border-radius:8px}
 .coach-note[hidden]{display:none}
 a.dash-btn{display:block;text-align:center;text-decoration:none;margin-bottom:10px}
 .brand-r{display:flex;align-items:baseline;gap:10px;min-width:0}
 .cls-chip{flex:none;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:2px 10px;font-size:.8rem;cursor:pointer;white-space:nowrap;max-width:60vw;overflow:hidden;text-overflow:ellipsis}
-.cls-panel{position:absolute;top:100%;right:max(16px,calc((100% - 880px) / 2 + 16px));z-index:6;width:min(360px,calc(100vw - 32px));padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px;box-shadow:0 8px 20px rgba(0,0,0,.18);font-size:.95rem}
+.cls-panel{position:absolute;top:100%;right:max(16px,calc((100% - 1120px) / 2 + 16px));z-index:6;width:min(360px,calc(100vw - 32px));padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px;box-shadow:0 8px 20px rgba(0,0,0,.18);font-size:.95rem}
 @media (max-width:520px){.cls-panel{left:16px;right:16px;width:auto}}
 .cls-panel[hidden]{display:none}
 .cls-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
@@ -293,6 +401,54 @@ a.dash-btn{display:block;text-align:center;text-decoration:none;margin-bottom:10
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);transform:translateX(-50%);z-index:20;max-width:calc(100vw - 32px);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:8px;font-size:.95rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .toast[hidden]{display:none}
 @media (max-width:520px){.tempo{margin-left:0}.opts.pick .opt{font-size:1.3rem}}
+
+/* ---- lesson layout: the demo's screens (shared CSS above) plus what only the lesson has ---- */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.learn h3{font-size:1.4rem;font-weight:600;margin-top:1.6em;margin-bottom:.35em}
+/* Desktop header: one row like the demo's. Title left, level track in the middle (names from 1200px), class chip right.
+   The student's name is in the chip, so the separate name line is hidden here. */
+@media (min-width:860px){
+  .top-in{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:20px;align-items:stretch;padding:0 16px;min-height:52px}
+  .brand{display:contents}
+  .brand-title{grid-column:1;grid-row:1;align-self:center}
+  .brand-r{grid-column:3;grid-row:1;align-self:center}
+  .who{display:none}
+  .track{grid-column:2;grid-row:1;display:flex;justify-content:center;gap:2px}
+  .trk{flex-direction:row;gap:7px;padding:0 6px;border-top:3px solid transparent;min-width:auto}
+  .trk-n{width:28px;height:28px;font-size:1rem}
+  .trk-t{display:none;font-size:.82rem;overflow:visible;max-width:none}
+  .cls-chip{max-width:260px}
+}
+@media (min-width:1200px){.trk{padding:0 8px}.trk-t{display:inline}}
+/* Learn: one panel at the screens' width, scrolling normally; reading stays 66ch */
+.lvl-head .sub{max-width:62ch}
+@media (min-width:700px){.learn{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px}}
+@media (min-width:860px){.learn{padding:30px}}
+.learn .tabs{margin:16px 0 18px}
+/* Practice screens: Learn / Practice check tabs above the panel */
+.prac>.tabs{margin:0 0 12px}
+@media (min-width:860px) and (max-height:719px){.prac>.tabs{margin-bottom:8px}.prac>.tabs .tab{padding:5px 14px}}
+.prac .lvl-head .num,.q .lvl-head.stack .num{color:var(--muted);font-size:.9rem;margin:0 0 2px}
+.q .lvl-head.stack{display:block}
+.q .qbar{margin:8px 0 2px}
+/* the level's own start screen: its rules sit where the demo's level list sits */
+.pstart .rules{order:2;max-width:52ch}
+.start .alt{order:5}
+/* long text answers (over about 34 characters) take one column */
+@media (min-width:600px){.q .opts.txt.long{grid-template-columns:1fr}}
+/* a question with no field: one narrower column */
+@media (min-width:860px){.two.nofield{grid-template-columns:minmax(0,1fr);max-width:720px;margin:0 auto}}
+.recap-list .sk{min-width:0}
+.results .tw{max-width:none}
+.results .score{margin-top:16px}
+/* desktop windows under 860px tall (1280 x 800 included): text answers a little tighter, like the feedback */
+@media (min-width:860px) and (max-height:859px){.q .opts.txt .opt{padding:7px 12px;line-height:1.3}.prac>.tabs{margin-bottom:8px}}
+/* desktop question screens: the coach strip steps aside (the header chip still says Coach preview and opens the dashboard link) */
+@media (min-width:860px){body[data-screen="q"] .coach-note{display:none}}
+/* short desktop windows: text answers set like the rest of compact mode */
+@media (min-width:860px) and (max-height:719px){.q .opts.txt .opt{padding:6px 12px;font-size:15px;line-height:1.3}.q .opts{margin-top:10px;gap:6px}.q h2{font-size:1.55rem}.next-row{margin-top:10px}}
+/* phones: the title stays on one line; the name is in the chip, so the separate name is hidden */
+@media (max-width:699px){.brand-title{font-size:1.1rem;white-space:nowrap}.who{display:none}.brand-r{min-width:0}.cls-chip{max-width:100%}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
@@ -1351,6 +1507,68 @@ const Calc=(()=>{
   return {buttonHTML,open,close:ret=>close(!!ret),reset,isOpen:()=>st.open};
 })();
 
+
+/* ---------- layout (shared with the demo): screen modes, the cropped field, centring, feedback scrolling ---------- */
+// Layout mode: 'wide' (two columns, from 860px), 'mid' (stacked, everything open), 'phone' (below 700px, toggles).
+const mode=()=>innerWidth>=860?'wide':innerWidth<700?'phone':'mid';
+// The field is cropped in depth to fit beside or above the answers; yard lines are named under it (honest ruler),
+// and when the crop leaves out the sideline a note says how far away it is.
+function figHTML(spec,o){o=o||{};const md=mode();
+  spec.crop={aspect:md==='phone'?(o.phoneAspect||1.6):md==='mid'?2.2:shortWin()?(o.shortAspect||2.7):2,ys:o.ys};spec.minW=md==='phone'?Math.min(spec.minW||40,32):(spec.minW||40);
+  let svg=fieldSVG(spec);
+  // o.widen (desktop): a move deeper than the crop's shape shows more yard lines instead of a taller field
+  for(let g=0;o.widen&&md==='wide'&&g<4;g++){const [,,w0,h0]=svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+    if(w0/h0>=spec.crop.aspect*0.97||spec.minW>=160)break;spec.minW=Math.min(160,Math.ceil(h0*spec.crop.aspect));svg=fieldSVG(spec);}
+  if(o.labels){ // labels sized for the screen: on phones at least about 13px tall, though the field is scaled down
+    const W=md==='phone'?innerWidth-32:md==='mid'?Math.min(innerWidth,1120)-32:(Math.min(innerWidth,1120)-72)*7/12;
+    const ls=md==='phone'?Math.max(1,13.5/(2*W/+svg.match(/viewBox="([^"]+)"/)[1].split(' ')[2])):1;
+    o.labels(spec,ls);svg=fieldSVG(spec).replace('<svg class="field"',`<svg class="field" style="--ls:${ls.toFixed(3)}"`);}
+  const [vx,vy,vw,vh]=svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);let r='';
+  for(let k=Math.max(0,Math.ceil(vx/8));k<=Math.min(20,Math.floor((vx+vw)/8));k++){
+    const n=k===0||k===20?'G':k===10?'50':lineName(k);const sp=n.indexOf(' ');
+    r+=`<span style="left:${((8*k-vx)/vw*100).toFixed(3)}%">${sp>0?`<small>${n.slice(0,sp)}</small> ${n.slice(sp+1)}`:n}</span>`;}
+  const sideline=vy+vh>=-0.01,hash=-H()>=vy&&-H()<=vy+vh;
+  const note=!sideline?`Front sideline: ${H()} steps in front of the hash (not shown).`:!hash?`Front hash: ${H()} steps from the front sideline (not shown).`:'';
+  return `<div class="fig-wrap"><figure class="fig">${svg}</figure><div class="ruler" aria-hidden="true">${r}</div>${note?`<p class="fnote">${note}</p>`:''}</div>`;}
+
+// Level 4 labels, placed not searched. Start and End sit beyond the ends of the path. Each letter sits beside its dot at right
+// angles to the path, on the upper side, except that neighbours closer than 4 steps go on opposite sides. s scales the labels.
+function l4Labels(spec,s){const a=spec.pts[0],b=spec.pts[1],len=Math.hypot(b.x-a.x,b.y-a.y),ux=(b.x-a.x)/len,uy=(b.y-a.y)/len;
+  const f=ux>=0?1:-1,nx=-uy*f,ny=ux*f,g=1.3+0.2*s; // n: unit normal pointing back up the field
+  Object.assign(a,{lx:-ux*g,ly:-uy*g-0.7*s,anchor:ux>0?'end':'start'});Object.assign(b,{lx:ux*g,ly:uy*g-0.7*s,anchor:ux>0?'start':'end'});
+  const along=p=>(p.x-a.x)*ux+(p.y-a.y)*uy,d=0.9+1.1*s;let side=1,prev=null;
+  spec.pts.filter(p=>p.opt!==undefined).sort((p,q)=>along(p)-along(q)).forEach(p=>{
+    side=prev&&along(p)-along(prev)<4?-side:1;const k=side>0?d:d+0.7*s; // the text box rises higher above its baseline than it drops below
+    Object.assign(p,{lx:side*nx*k,ly:side*ny*k-0.85*s,anchor:'middle'});prev=p;});}
+
+const shortWin=()=>mode()==='wide'&&innerHeight<720; // short desktop window: compact mode
+const layoutKey=()=>mode()+(shortWin()?'-short':'');
+// A practice question's field: the spec copied, answer marks and reveals once answered (st: {answered, choice}).
+// o: figHTML options (phoneAspect; shortAspect, the compact-window shape; labels; widen).
+function qFieldHTML(q,st,o){if(!q.field)return '';const spec=JSON.parse(JSON.stringify(q.field));spec.pts=spec.pts||[];spec.extra=q.reveal||[];
+  if(spec.triangle)spec.pts.forEach(p=>{delete p.lx;delete p.ly;delete p.anchor;}); // placed around the triangle's labels instead of fixed spots
+  let ys;const r=spec.ruler;if(r){spec.extra.push({x:r.x2+(r.x2>r.x1?12:-12),y:r.y});if(r.after&&!st.answered){ys=[r.y-6];delete spec.ruler;}} // room for "= N steps"; same crop once the ruler appears
+  if(st.answered){if(q.pick)spec.pts.forEach(p=>{if(p.opt!==undefined){p.cls+=p.opt===q.correct?' right':p.opt===st.choice?' wrong':' dim';}});
+    if(q.reveal)spec.pts=spec.pts.concat(q.reveal);if(q.triAfter&&spec.triangle)Object.assign(spec.triangle,q.triAfter);}
+  return figHTML(spec,Object.assign({},o,{ys}));}
+
+// Desktop: centre the content block under the header. Answering keeps the block where it was, moving it up only as far as the
+// feedback needs to stay in the window. Content taller than the window simply starts 48px under the header.
+let pinTop=null;
+function placeBlock(keep){const app=document.getElementById('app');if(mode()!=='wide'){app.style.paddingTop='';pinTop=null;return;}
+  const kids=[...app.children];if(!kids.length)return;
+  const h=Math.max(...kids.map(k=>k.getBoundingClientRect().bottom))-Math.min(...kids.map(k=>k.getBoundingClientRect().top));
+  const cn=document.querySelector('.coach-note:not([hidden])'),strip=cn&&cn.offsetHeight?cn.offsetHeight+parseFloat(getComputedStyle(cn).marginTop):0; // the lesson's coach strip, when showing
+  const room=innerHeight-document.querySelector('.top').getBoundingClientRect().height-strip,MIN=shortWin()?24:48,BOTTOM=24;
+  const top=keep&&pinTop!==null?Math.min(pinTop,room-h-BOTTOM):(room-h)/2;
+  const t=Math.round(Math.max(MIN,top));app.style.paddingTop=t+'px';if(!keep)pinTop=t;}
+// After answering on a phone or tablet the feedback sits under the answers: bring the answers, feedback and Next into view.
+function showFeedback(){const nb=document.getElementById('nextBtn');if(!nb)return;nb.focus({preventScroll:true});
+  if(mode()==='wide'){const nbB=nb.getBoundingClientRect().bottom;if(nbB>innerHeight)window.scrollBy(0,nbB+16-innerHeight);return;} // only when the feedback is taller than the window
+  const top=document.querySelector('.top').offsetHeight,y=el=>el.getBoundingClientRect().top+scrollY-top-10;
+  const need=nb.getBoundingClientRect().bottom+scrollY-innerHeight+12; // answers at the top, unless that hides Next
+  window.scrollTo(0,Math.max(0,Math.min(y(document.querySelector('.fb-box')),Math.max(y(document.querySelector('.q .opts')),need))));}
+
 /* demo-sync:js:end */
 
 /* ---------- level 5: Charlie Brown ---------- */
@@ -1740,57 +1958,82 @@ ${!calc3.shown&&!same?`<div class="btn-row"><button class="btn primary" data-act
 
 /* ---------- app state + views ---------- */
 let view={name:'intro'};let quiz=null;let hero=0;
-function startQuiz(n){quiz={n,i:0,score:0,answered:false,choice:null,used:new Set(),missed:new Set(),done:false,fields:[]};quiz.q=genQ();}
+// preQuiz: the check whose first question is drawn on its start screen; Start uses it (made again if the class's field changed).
+let preQuiz=null;
+const newQuiz=n=>({n,i:0,score:0,answered:false,choice:null,used:new Set(),missed:new Set(),done:false,fields:[],res:[],fbh:''});
+function startQuiz(n){syncField();
+  if(preQuiz&&preQuiz.n===n&&preQuiz.q.hash===S.hash)quiz=preQuiz;else{quiz=newQuiz(n);quiz.q=genQ(quiz);}
+  preQuiz=null;}
 // The next question, made on the class's field now; the field is kept with the question and counted for the check.
-function genQ(){syncField();FIELD_Q=null;const q=GEN[quiz.n](quiz);q.hash=S.hash;quiz.fields.push(S.hash);return q;}
+function genQ(qz=quiz){syncField();FIELD_Q=null;const q=GEN[qz.n](qz);q.hash=S.hash;qz.fields.push(S.hash);return q;}
+// "How to solve it" on phones: closed at first; once opened it stays open for the rest of that level (memory only).
+const CARD={n:0,open:false};
+const cardOpen=()=>CARD.open&&CARD.n===view.n;
 // The field a check reports: the one most of its questions used (tie: the last question's).
 function checkField(qz){const c={},f=qz.fields||[],last=f[f.length-1]||S.hash;f.forEach(x=>{c[x]=(c[x]||0)+1;});
   return Object.keys(c).reduce((a,x)=>c[x]>(c[a]||0)?x:a,last);}
 function trackHTML(){return ACTIVE.map(L=>{const locked=!levelOpen(L.n);const cur=view.name==='level'&&view.n===L.n;const passed=(S.best[L.n]||0)>=passFor(L.n);
   return `<button class="trk${passed?' passed':''}${cur?' cur':''}" data-act="goto" data-n="${L.n}"${locked?' disabled':''}${cur?' aria-current="step"':''} aria-label="Level ${L.n}: ${L.title}${passed?', passed':''}${locked?', locked':''}"><span class="trk-n">${L.n}</span><span class="trk-t">${L.title}</span></button>`;}).join('')+
   `<button class="trk${view.name==='results'?' cur':''}" data-act="results" aria-label="Results"><span class="trk-n">✓</span><span class="trk-t">Results</span></button>`;}
-function introHTML(){const h=H();const cont=S.unlocked>1;
-  const a={x:HERO.x1,y:h},b={x:HERO.x2,y:h};
-  return `<section class="hero"><figure class="hero-fig">${fieldSVG({id:'hero',paths:[{pts:[a,b]}],pts:[{...a,label:'Start'},{...b,cls:'end',label:'End'}],marcher:{...a},ruler:{x1:a.x,x2:b.x,y:h},minW:48,grid:false,aria:'A marcher moving from 3 outside the S1 25 to 2 inside the S1 35 on the front hash, 21 steps'})}</figure>
+function heroSpec(id,marcher){const h=H();const a={x:HERO.x1,y:h},b={x:HERO.x2,y:h};
+  return {id,paths:[{pts:[a,b]}],pts:[{...a,label:'Start'},{...b,cls:'end',label:'End'}],extra:[{x:b.x+12,y:h}],ruler:{x1:a.x,x2:b.x,y:h},minW:40,grid:false,
+    ...(marcher?{marcher:{...(heroDone||reduced?b:a)}}:{}),
+    aria:`A marcher ${marcher?'moving':'path'} from 3 outside the S1 25 to 2 inside the S1 35 on the front hash, 21 steps`};}
+function introHTML(){const cont=S.unlocked>1;
+  return `<section class="two start hero"><div class="side">
 <h1>Field Reading &amp; Step Size</h1>
 <p class="lede">Built for marchers who want to read the field like the best: fast, accurate, and confident. Four short levels take you from naming your spot on the field to calculating the right step size for any move. Each level is a short lesson and a practice check. Pass one to unlock the next.</p>
 <ol class="levels-list">${ACTIVE.map(L=>`<li><span class="n">${L.n}</span><span><b>${L.title}.</b> ${L.sub}</span></li>`).join('')}</ol>
-<div class="name-row">${PREVIEW?`<p><b>Coach preview.</b> <span class="muted">Nothing here is recorded.</span></p>`:CLS?`<p>${CLS.name?`Practicing as <b>${esc(CLS.name)}</b> (${esc(CLS.classCode)})`:`Practicing with class <b>${esc(CLS.classCode)}</b>`}</p>`:`<p class="muted">Practicing on your own. Have a class code? <button class="linkbtn" data-act="clsopen">Join a class</button> to send results to your coach.</p>`}
-<button class="btn primary" data-act="start">${cont?`Continue with level ${Math.min(ACTIVE_LEVELS,S.unlocked)}`:'Start level 1'}</button></div></section>`;}
-function levelHTML(){const L=LEVELS[view.n-1];return `<section class="lvl"><div class="lvl-head"><p class="num">Level ${L.n} of ${ACTIVE_LEVELS}</p><h2>${L.title}</h2><p class="sub">${L.sub}</p></div>
-<div class="tabs" role="tablist"><button class="tab" role="tab" data-act="tab" data-tab="learn" aria-selected="${view.tab==='learn'}">Learn</button><button class="tab" role="tab" data-act="tab" data-tab="practice" aria-selected="${view.tab==='practice'}">Practice check</button></div>
-<div role="tabpanel">${view.tab==='learn'?LEARN[view.n]()+`<div class="btn-row"><button class="btn primary" data-act="tab" data-tab="practice">Start the practice check</button></div>`:practiceHTML()}</div></section>`;}
+${PREVIEW?`<p class="best"><b>Coach preview.</b> <span class="muted">Nothing here is recorded.</span></p>`:CLS?`<p class="best">${CLS.name?`Practicing as <b>${esc(CLS.name)}</b> (${esc(CLS.classCode)})`:`Practicing with class <b>${esc(CLS.classCode)}</b>`}</p>`:`<p class="best muted">Practicing on your own. Have a class code? <button class="linkbtn" data-act="clsopen">Join a class</button> to send results to your coach.</p>`}
+<div class="btn-row"><button class="btn primary" data-act="start">${cont?`Continue with level ${Math.min(ACTIVE_LEVELS,S.unlocked)}`:'Start level 1'}</button></div></div>
+<div class="play">${figHTML(heroSpec('hero',true),{phoneAspect:2})}</div></section>`;}
+function tabsHTML(){return `<div class="tabs" role="tablist"><button class="tab" role="tab" data-act="tab" data-tab="learn" aria-selected="${view.tab==='learn'}">Learn</button><button class="tab" role="tab" data-act="tab" data-tab="practice" aria-selected="${view.tab==='practice'}">Practice check</button></div>`;}
+function levelHTML(){const L=LEVELS[view.n-1];
+  if(view.tab==='learn')return `<section class="lvl learn"><div class="lvl-head"><p class="num">Level ${L.n} of ${ACTIVE_LEVELS}</p><h2>${L.title}</h2><p class="sub">${L.sub}</p></div>
+${tabsHTML()}<div role="tabpanel">${LEARN[view.n]()}<div class="btn-row"><button class="btn primary" data-act="tab" data-tab="practice">Start the practice check</button></div></div></section>`;
+  return `<section class="lvl prac">${tabsHTML()}<div role="tabpanel">${practiceHTML()}</div></section>`;}
 const FB_RIGHT=['Nailed it.','Exactly right.','That\'s it.','Yes!'];
 const FB_WRONG=['Not quite. Let\'s walk it.','Close! Here\'s the count.','Good try. Let\'s look at it together.'];
 function fbHeader(n,ok){if(n<2||n>4)return ok?'Correct.':'Not quite.';return ok?pick(FB_RIGHT):pick(FB_WRONG);}
-function practiceHTML(){
-  if(!quiz||quiz.n!==view.n){const b=S.best[view.n];const qn=qnFor(view.n),pf=passFor(view.n);
-    const intro=view.n===2?'10 questions, 8 to pass. Same three moves every time: count, gut check, calculate. You\'ve got this.':view.n===3?'10 questions, 8 to pass. Same moves every time: A, B, C, gut check, step size. Grab your phone calculator. You\'ve got this.':view.n===4?'8 questions, 6 to pass. Same three questions every time: how far through the counts, how far through the move, where does that put me. You\'ve got this.':`${qn} questions. Get ${pf} right to pass. You'll see the reasoning after every answer, right or wrong, and the questions change every time you run it.`;
-    return `<div class="prose"><p>${intro}</p>${b!==undefined?`<p class="muted">Best score so far: ${b} / ${qn}</p>`:''}</div><div class="btn-row"><button class="btn primary" data-act="begin">Start the check</button></div>`;}
-  if(quiz.done){const pf=passFor(quiz.n);const pass=quiz.score>=pf;const n=view.n;
-    return `<div class="score"><span class="big">${quiz.score}</span><span class="of">/ ${qnFor(n)}</span></div>
+const plain=o=>String(o).replace(/<[^>]+>/g,'');
+function practiceHTML(){const n=view.n,L=LEVELS[n-1],qn=qnFor(n),pf=passFor(n);
+  if(!quiz||quiz.n!==n){const b=S.best[n];
+    if(!preQuiz||preQuiz.n!==n){preQuiz=newQuiz(n);preQuiz.q=genQ(preQuiz);}
+    const intro=n===2?'10 questions, 8 to pass. Same three moves every time: count, gut check, calculate. You\'ve got this.':n===3?'10 questions, 8 to pass. Same moves every time: A, B, C, gut check, step size. Grab your phone calculator. You\'ve got this.':n===4?'8 questions, 6 to pass. Same three questions every time: how far through the counts, how far through the move, where does that put me. You\'ve got this.':`${qn} questions. Get ${pf} right to pass. You'll see the reasoning after every answer, right or wrong, and the questions change every time you run it.`;
+    return `<div class="two start pstart"><div class="side">
+<div class="lvl-head"><p class="num">Level ${n} of ${ACTIVE_LEVELS} · Practice check</p><h2>${L.title}</h2></div>
+<p class="lede">${L.sub}</p><p class="rules">${intro}</p>${b!==undefined?`<p class="muted best">Best score so far: ${b} / ${qn}</p>`:''}
+<div class="btn-row"><button class="btn primary" data-act="begin">Start the check</button></div></div>
+<div class="play">${qFieldHTML(preQuiz.q,{answered:false},{phoneAspect:2.4,widen:true})}</div></div>`;}
+  if(quiz.done){const pass=quiz.score>=pf;
+    return `<div class="two end"><div class="side">
+<div class="lvl-head"><p class="num">Level ${n} of ${ACTIVE_LEVELS} · Practice check</p><h2>${L.title}</h2></div>
+<div class="score"><span class="big">${quiz.score}</span><span class="of">/ ${qn}</span></div>
 <p class="prompt">${pass?(n<ACTIVE_LEVELS?`Passed. Level ${n+1} is unlocked.`:'Passed. That\'s the whole lesson.'):`You need ${pf} to pass. Look back at the lesson and run it again; you'll get new questions.`}</p>
-<div class="btn-row">${pass?(n<ACTIVE_LEVELS?`<button class="btn primary" data-act="goto" data-n="${n+1}">Go to level ${n+1}</button>`:`<button class="btn primary" data-act="results">See your results</button>`):`<button class="btn primary" data-act="tab" data-tab="learn">Review the lesson</button>`}<button class="btn" data-act="begin">${pass?'Run it again':'Try again'}</button></div>`;}
-  const q=quiz.q;let field='',card='';
-  card=formulaCard(q,quiz.n);
-  if(q.field){const spec=JSON.parse(JSON.stringify(q.field));spec.pts=spec.pts||[];spec.extra=q.reveal||[];
-    if(spec.ruler&&spec.ruler.after&&!quiz.answered)delete spec.ruler; // ruler would give the answer away
-    if(quiz.answered){if(q.pick)spec.pts.forEach(p=>{if(p.opt!==undefined){p.cls+=p.opt===q.correct?' right':p.opt===quiz.choice?' wrong':' dim';}});if(q.reveal)spec.pts=spec.pts.concat(q.reveal);if(q.triAfter&&spec.triangle)Object.assign(spec.triangle,q.triAfter);}
-    field=`<figure class="fig">${fieldSVG(spec)}</figure>`;}
-  const ok=quiz.answered&&quiz.choice===q.correct;
+<div class="btn-row">${pass?(n<ACTIVE_LEVELS?`<button class="btn primary" data-act="goto" data-n="${n+1}">Go to level ${n+1}</button>`:`<button class="btn primary" data-act="results">See your results</button>`):`<button class="btn primary" data-act="tab" data-tab="learn">Review the lesson</button>`}<button class="btn" data-act="begin">${pass?'Run it again':'Try again'}</button></div></div>
+<div class="play"><div class="recap"><h3>Your ${qn} questions</h3><ol class="recap-list">${quiz.res.map((ok,i)=>`<li class="${ok?'ok':'no'}"><span class="mk" aria-hidden="true">${ok?'✓':'✗'}</span><span class="n">${i+1}</span><span class="sk">${skillLabel(n,i)}<span class="vh">${ok?', correct':', missed'}</span></span></li>`).join('')}</ol></div></div></div>`;}
+  const q=quiz.q,ok=quiz.answered&&quiz.choice===q.correct,wide=mode()==='wide';
+  const kind=q.pick?'pick':q.options.every(o=>plain(o).length<=12)?'short':q.options.some(o=>plain(o).length>34)?'txt long':'txt';
   const opts=q.options.map((o,i)=>{let c='opt';if(quiz.answered){if(i===q.correct)c+=' right';else if(i===quiz.choice)c+=' wrong';}
     return `<button class="${c}" data-act="answer" data-i="${i}"${quiz.answered?' disabled':''}>${o}</button>`;}).join('');
-  const qn=qnFor(quiz.n);
-  return `<div class="qmeta"><span>Question ${quiz.i+1} of ${qn}</span><span>${quiz.score} correct</span></div><div class="qbar"><span style="width:${(quiz.i/qn)*100}%"></span></div>
-${promptHTML(q)}${card}${field}<div class="opts${q.pick?' pick':''}" role="group" aria-label="Answers">${opts}</div>
-${quiz.answered?`<div class="fb ${ok?'ok':'no'}" role="status"><p class="fb-h">${fbHeader(quiz.n,ok)}</p><p>${q.explain}</p>${!ok&&q.why&&q.why[q.options[quiz.choice]]?`<p>${q.why[q.options[quiz.choice]]}</p>`:''}</div><div class="btn-row"><button class="btn primary" data-act="next" id="nextBtn">${quiz.i===qn-1?'See your score':'Next question'}</button></div>`:''}`;}
+  const card=formulaCard(q,n);
+  const nextBtn=`<div class="btn-row"><button class="btn primary" data-act="next" id="nextBtn">${quiz.i===qn-1?'See your score':'Next question'}</button></div>`;
+  return `<div class="two q${quiz.answered?' answered':''}${cardOpen()?'':' card-closed'}${q.field?'':' nofield'}"><div class="side">
+<div class="lvl-head stack"><p class="num">Level ${n} · Question ${quiz.i+1} of ${qn} · ${quiz.score} correct</p><h2>${L.title}</h2><div class="qbar" aria-hidden="true"><span style="width:${(quiz.i/qn)*100}%"></span></div></div>
+${card?`<div class="tg-row"><button class="tg" data-act="tg" aria-controls="q-card" aria-expanded="${cardOpen()}">How to solve it</button></div>`:''}
+<div class="ask">${promptHTML(q)}</div>
+${card?`<div class="card-wrap" id="q-card">${card}</div>`:''}
+${quiz.answered?`<div class="fb-box"><div class="fb ${ok?'ok':'no'}" role="status"><p class="fb-h">${quiz.fbh}</p><p>${q.explain}</p>${!ok&&q.why&&q.why[q.options[quiz.choice]]?`<p>${q.why[q.options[quiz.choice]]}</p>`:''}</div>
+${wide?'':nextBtn}</div>`:''}
+</div><div class="play">${qFieldHTML(q,quiz,{phoneAspect:n===1?2.8:1.6,shortAspect:q.pick?2:0,widen:true})}<div class="opts ${kind}${q.pick?' pick':''}" role="group" aria-label="Answers">${opts}</div>${quiz.answered&&wide?`<div class="next-row">${nextBtn}</div>`:''}</div></div>`;}
 function resultsHTML(){const tot=ACTIVE.reduce((s,L)=>s+(S.best[L.n]||0),0);const d=new Date().toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'});
-  return `<section><h2>Results</h2>
-<div class="report"><p>${S.name?`<b>${esc(S.name)}</b><br>`:''}<span class="muted">${d}, ${S.hash==='hs'?'high school':'college'} hashes</span></p>
-<div class="tw"><table class="t"><thead><tr><th>Level</th><th>Best</th><th>Status</th></tr></thead><tbody>
+  return `<section class="two end results"><div class="side"><h2>Results</h2>
+<p>${S.name?`<b>${esc(S.name)}</b><br>`:''}<span class="muted">${d}, ${S.hash==='hs'?'high school':'college'} hashes</span></p>
+<div class="score"><span class="big">${tot}</span><span class="of">/ ${ACTIVE.reduce((s,L)=>s+qnFor(L.n),0)}</span></div>
+${CLS?`<p class="muted">${sendStatus()}</p>`:''}</div>
+<div class="play"><div class="tw"><table class="t"><thead><tr><th>Level</th><th>Best</th><th>Status</th></tr></thead><tbody>
 ${ACTIVE.map(L=>{const b=S.best[L.n];return `<tr><td>${L.n}. ${L.title}</td><td class="c">${b===undefined?'–':`${b} / ${qnFor(L.n)}`}</td><td>${b===undefined?'Not taken':b>=passFor(L.n)?'Passed':'Not passed yet'}</td></tr>`;}).join('')}
-</tbody></table></div><div class="score"><span class="big">${tot}</span><span class="of">/ ${ACTIVE.reduce((s,L)=>s+qnFor(L.n),0)}</span></div></div>
-${CLS?`<p class="muted">${sendStatus()}</p>`:''}</section>`;}
+</tbody></table></div></div></section>`;}
 function sendStatus(){const pending=queuePending(),checks=pending||!!CLS.lastSent||Object.values(CLS.attempts||{}).some(v=>v>0);
   if(!checks)return 'Nothing to send yet…';
   if(pending)return "Saved; will send when you're back online";
@@ -1804,15 +2047,27 @@ function render(){
   document.getElementById('resetBtn').hidden=!OPEN();
   document.getElementById('who').textContent=S.name?S.name:'';
   const app=document.getElementById('app');
-  if(CHECKING||!OPEN()){app.innerHTML=lockedHTML();return;}
+  lastMode=layoutKey();
+  document.body.dataset.screen=answeredOnScreen()||view.name==='level'&&view.tab==='practice'&&!!quiz&&quiz.n===view.n&&!quiz.done?'q':'';
+  if(CHECKING||!OPEN()){app.innerHTML=lockedHTML();placeBlock(false);return;}
   app.innerHTML=view.name==='intro'?introHTML():view.name==='results'?resultsHTML():levelHTML();
+  placeBlock(answeredOnScreen()&&!placeBlock.fresh);placeBlock.fresh=false;
   if(view.name==='intro')heroAnim();
   if(view.name==='level'&&view.tab==='learn'&&view.n===5){player.shown=-1;playerDraw();}
   if(view.name==='level'&&view.tab==='learn'&&view.n===4){cpPlayer.shown=-1;playerDraw(cpPlayer);}
 }
 const HERO={x1:37,x2:58}; // 3 outside the S1 25 → 2 inside the S1 35: 3 + 8 + 8 + 2 = 21 steps
-function heroAnim(){const m=document.getElementById('herom');if(!m)return;let t=0,last=performance.now();const L=HERO.x2-HERO.x1;
-  const loop=now=>{t+=(now-last)/1000*2;last=now;if(t>L+4)t=0;moveMarcher(m,HERO.x1+Math.min(L,t),+m.dataset.y);hero=requestAnimationFrame(loop);};hero=requestAnimationFrame(loop);}
+// The home field's marcher walks the move once (about 10 seconds) and stops on the end dot; later visits to home show it there.
+// With reduced motion it is drawn on the end dot from the start.
+let heroDone=false;
+function heroAnim(){const m=document.getElementById('herom');if(!m||heroDone||reduced){heroDone=true;return;}let t=0,last=performance.now();const L=HERO.x2-HERO.x1;
+  const loop=now=>{t+=(now-last)/1000*2;last=now;if(t>=L){heroDone=true;moveMarcher(m,HERO.x2,+m.dataset.y);return;}moveMarcher(m,HERO.x1+t,+m.dataset.y);hero=requestAnimationFrame(loop);};hero=requestAnimationFrame(loop);}
+const answeredOnScreen=()=>view.name==='level'&&view.tab==='practice'&&!!quiz&&quiz.n===view.n&&!quiz.done&&quiz.answered;
+let lastMode=layoutKey();
+// The crop and the layout change at 700px, 860px and 720px tall: redraw when the window crosses one, otherwise recentre.
+addEventListener('resize',()=>{if(layoutKey()!==lastMode){const f=document.activeElement&&document.activeElement.id;placeBlock.fresh=true;render();if(f&&document.getElementById(f))document.getElementById(f).focus({preventScroll:true});}
+  else placeBlock(false);});
+if(document.fonts)document.fonts.ready.then(()=>placeBlock(answeredOnScreen())); // web fonts change the block's height
 function go(v){view=v;render();window.scrollTo(0,0);}
 
 const LOCKED_ACTS=['start','goto','results','tab','begin','answer','next','reset'];
@@ -1822,10 +2077,12 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   if(a==='start')return go({name:'level',n:Math.min(ACTIVE_LEVELS,S.unlocked),tab:'learn'});
   if(a==='goto'){const n=+el.dataset.n;if(!levelOpen(n))return;return go({name:'level',n,tab:'learn'});}
   if(a==='results')return go({name:'results'});
-  if(a==='tab'){view.tab=el.dataset.tab;render();return;}
-  if(a==='begin'){startQuiz(view.n);view.tab='practice';render();return;}
-  if(a==='answer'&&quiz&&!quiz.answered){quiz.answered=true;quiz.choice=+el.dataset.i;if(quiz.choice===quiz.q.correct)quiz.score++;else quiz.missed.add(skillLabel(quiz.n,quiz.i));render();const nb=document.getElementById('nextBtn');if(nb)nb.focus({preventScroll:true});return;}
-  if(a==='next'&&quiz){quiz.i++;quiz.answered=false;quiz.choice=null;
+  if(a==='tab'){view.tab=el.dataset.tab;render();window.scrollTo(0,0);return;}
+  if(a==='begin'){startQuiz(view.n);view.tab='practice';render();window.scrollTo(0,0);return;}
+  if(a==='answer'&&quiz&&!quiz.answered){quiz.answered=true;quiz.choice=+el.dataset.i;const ok=quiz.choice===quiz.q.correct;if(ok)quiz.score++;else quiz.missed.add(skillLabel(quiz.n,quiz.i));
+    quiz.res[quiz.i]=ok;quiz.fbh=fbHeader(quiz.n,ok);render();showFeedback();return;}
+  if(a==='tg'){CARD.n=view.n;CARD.open=!cardOpen();el.setAttribute('aria-expanded',String(CARD.open));const q=document.querySelector('.q');if(q)q.classList.toggle('card-closed',!CARD.open);return;}
+  if(a==='next'&&quiz){quiz.i++;quiz.answered=false;quiz.choice=null;quiz.fbh='';
     if(quiz.i>=qnFor(quiz.n)){quiz.done=true;const n=quiz.n;S.best[n]=Math.max(S.best[n]||0,quiz.score);S.unlocked=calcUnlocked();save();
       if(CLS)queueResult({level:n,score:quiz.score,total:qnFor(n),passed:quiz.score>=passFor(n),missed:[...quiz.missed],field:checkField(quiz)});}
     else quiz.q=genQ();
@@ -1969,13 +2226,12 @@ async function classBoot(){classLoad();classRender();let u;try{u=new URL(locatio
   else toast(MSG_TRY_LATER);}
 
 // ---- Lock. Without a joined class or a coach preview the lesson shows this screen instead.
-function lockedHTML(){const h=H();const a={x:HERO.x1,y:h},b={x:HERO.x2,y:h};
-  const fig=fieldSVG({id:'lockfig',paths:[{pts:[a,b]}],pts:[{...a,label:'Start'},{...b,cls:'end',label:'End'}],ruler:{x1:a.x,x2:b.x,y:h},minW:48,grid:false,aria:'A marcher path from 3 outside the S1 25 to 2 inside the S1 35 on the front hash, 21 steps'});
-  if(CHECKING)return `<section class="locked"><figure class="hero-fig">${fig}</figure><h1>Field Reading &amp; Step Size</h1><p class="lede" role="status">Checking your link…</p></section>`;
-  return `<section class="locked"><figure class="hero-fig">${fig}</figure><h1>Field Reading &amp; Step Size</h1>
+function lockedHTML(){const fig=`<div class="play">${figHTML(heroSpec('lockfig',false),{phoneAspect:2})}</div>`;
+  if(CHECKING)return `<section class="two start locked"><div class="side"><h1>Field Reading &amp; Step Size</h1><p class="lede" role="status">Checking your link…</p></div>${fig}</section>`;
+  return `<section class="two start locked"><div class="side"><h1>Field Reading &amp; Step Size</h1>
 <p class="lede">This lesson is for students in a MADA Lessons class. Open the join link from your coach.</p>
 <div class="btn-row"><a class="btn primary" href="/try/">Try Demo</a><a class="btn" href="/pilot/">Directors: join the free pilot</a></div>
-<p class="muted alt">Have a class code and join code? <button class="linkbtn" data-act="clsopen">Join a class</button></p></section>`;}
+<p class="muted alt">Have a class code and join code? <button class="linkbtn" data-act="clsopen">Join a class</button></p></div>${fig}</section>`;}
 // "Checking your link…" while a coach link, or a join link on a device with no class yet, is checked. Never longer than CHECK_MS.
 function checkStart(){let u;try{u=new URL(location.href);}catch(e){return;}
   const hp=new URLSearchParams(location.hash.slice(1));

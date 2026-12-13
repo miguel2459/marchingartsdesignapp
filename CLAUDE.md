@@ -56,6 +56,7 @@ The lesson keeps the localStorage key `cb-lesson-v1` so saved progress from the 
 
 `docs/try/index.html` contains copies of the lesson's shared CSS and JS (between `demo-sync` markers).
 After editing the lesson's shared code, run node tools/demo-sync.mjs (and --check before committing).
+The screens' layout (panel, two columns, centring, compact mode, the cropped field) is shared too; tools/tests/lesson-layout.browser.js checks the lesson's fit on both field types and that every demo screen is unchanged.
 
 ## Scene Architecture
 

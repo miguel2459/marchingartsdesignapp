@@ -83,15 +83,36 @@ number, bad input, 4-decimal formatting, and that the demo's copy matches the le
 `demo-calc.browser.js` serves `docs/` itself (no other server needed) and drives headless Chrome:
 - no-scroll fits of the demo at 1280 × 800, 1366 × 657 and 375 × 700, Levels 2–4, before and after answering, against
   the `--base` version (default `Unity6_Dev`, served from git under `/__before/`)
-- the lesson before and after: 13 screens at 1280 (light, dark) and 375, compared pixel for pixel and DOM for DOM
-  (the calculator is off in the lesson; the class is set to college, and the old footer field selector is hidden in the
-  old version, so the class-field change compares too)
+- the calculator stays off in the lesson (Levels 2–4 at 1280 and 375: no button, no panel). The lesson's layout checks
+  are in `lesson-layout.browser.js` (below).
 - the calculator: keys and keyboard, history, errors, dragging and clamping, resize, Escape and ×, outside clicks that
   close without answering (and the 400 ms swallow expiring), the phone bottom sheet (touch: full, mini, scrolling)
 - screenshots (default folder: `<tmp>/mada-calc-shots`)
 
 `Math.random` is seeded so both versions draw the same questions; `fetch` is stubbed, so nothing is sent.
 Chrome runs with software rendering so the same page gives the same pixels.
+
+## Lesson layout
+
+```
+node --experimental-websocket tools/tests/lesson-layout.browser.js [--base <git ref>] [--quick] [--size WxH] [--seeds N]
+```
+
+The full lesson uses the demo's screens (shared CSS and layout code between the `demo-sync` markers). This serves `docs/`
+itself and drives headless Chrome:
+- lesson fit, on high school (28) and college (32) hashes, at 1280 × 800, 1366 × 657, 1440 × 900, 1920 × 1080,
+  375 × 700, 390 × 844 and 768 × 1024: home, each level's Learn tab, start screen, every practice question (unanswered,
+  then answered, right and wrong in turn), end screen, and Results. No sideways scrolling anywhere; at the four desktop
+  sizes every question, its feedback and Next fit in the window with the page at the top (the footer may sit below the
+  fold, as in the demo); answer letters on the field never overlap. Two seeds per field type, so each question type is
+  seen 4 times per size (`--seeds N` for a wider sample, `--size` for one size, `--quick` for one seed on high school)
+- coach preview: Levels 3 and 4 still fit (the coach strip steps aside on desktop question screens)
+- the home field's marcher: walks once and stops on the end dot; still on the end dot with reduced motion
+- the demo before (`--base`, default `Unity6_Dev`) and after: every screen (start, each question unanswered and
+  answered, the calculator open, the score) identical, pixels, DOM and page height, at all 7 sizes and in dark at
+  1366 × 657 and 390 × 844 (`DEMO_ONLY=1` runs only this; `DIAG=1` prints where a DOM differs)
+- screenshots for review in `tools/tests/out/phase3/` (gitignored): high school, 1366 × 657 and 390 × 844, every
+  level's Learn, start, a question, its answer and the end, plus home, Results and two dark ones
 
 ## Class field
 

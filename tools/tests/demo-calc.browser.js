@@ -1,4 +1,4 @@
-// Demo calculator: behaviour checks, no-scroll fit measurements, the lesson before/after comparison, and screenshots.
+// Demo calculator: behaviour checks, no-scroll fit measurements, the lesson's calculator staying off, and screenshots.
 // Drives headless Chrome over the DevTools protocol. Serves docs/ itself; /__before/... serves the same file from git
 // (default ref Unity6_Dev) so the lesson and the demo can be compared with the version before this branch.
 //   node --experimental-websocket tools/tests/demo-calc.browser.js [outDir] [--base <git ref>]
@@ -179,40 +179,21 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
       check(`${f.size} Level ${f.lvl}: no new scrolling (answered)`, f.an <= Math.max(0, b.an), { before: b.an, after: f.an });
     }
 
-    // ====================== 2. Lesson: before and after look and behave the same ======================
-    console.log('\nLesson: ' + BASE_REF + ' vs this branch (pixels and DOM)');
-    let same = 0, diff = [];
-    for (const [w, h, dark] of [[1280, 800, false], [1280, 800, true], [375, 700, false]]) {
-      await viewport(w, h, dark, w < 700);
-      const run = async ver => {
-        const out = [];
-        await load(`${ver === 'before' ? '/__before' : ''}/lessons/field-reading/?seed=5&freeze=1`);
-        // The class chip in the header is hidden in both versions: its left edge differed by a few pixels between two loads of the
-        // same unchanged page (a before-vs-before control run). The style goes in <head>, so the compared body DOM is untouched.
-        const snap = async label => { await ev(`window.scrollTo(0,0)`); await ev(`(()=>{if(!document.getElementById('t-mask')){const m=document.createElement('style');m.id='t-mask';m.textContent='#clsChip{visibility:hidden}.foot label:has(#hashSel){display:none}';document.head.appendChild(m);}return document.fonts.ready.then(()=>1)})()`); await sleep(350);
-          out.push({ label, png: await shot(null, true), dom: await ev(`[...document.body.children].filter(e=>e.tagName!=='SCRIPT').map(e=>{const c=e.cloneNode(true);c.querySelectorAll('label:has(#hashSel)').forEach(x=>x.remove());return c.outerHTML.replace(/>\\s+</g,'><')}).join('\\n')`) }); };
-        await snap('intro');
-        for (const n of [1, 2, 3, 4]) {
-          await ev(`document.querySelector('[data-act=goto][data-n="${n}"]').click()`); await snap(`L${n} learn`);
-          await ev(`(()=>{const t=document.querySelector('[data-act=tab][data-tab=practice]');if(t)t.click();const b=document.querySelector('[data-act=begin]');if(b)b.click();return 1})()`);
-          await snap(`L${n} question`);
-          await ev(`document.querySelector('[data-act=answer]').click()`); await snap(`L${n} answered`);
-        }
-        out.extra = await ev(`({panel:!!document.getElementById('calcPanel'),btn:!!document.getElementById('calcBtn'),on:typeof CALC_ON!=='undefined'?CALC_ON:'none',calc:typeof Calc})`);
-        return out;
-      };
-      const B = await run('before'), A = await run(process.env.CONTROL ? 'before' : 'after');
-      check(`lesson ${w}x${h}${dark ? ' dark' : ''}: same screens visited`, B.length === A.length && B.length === 13);
-      B.forEach((b, i) => { const a = A[i]; if (a && b.dom === a.dom && (b.png.equals(a.png) || pixelDiff(b.png, a.png).n === 0)) same++; else {
-        diff.push(`${w}x${h}${dark ? ' dark' : ''} ${b.label}`);
-        if (process.env.DIAG) { let k = 0; while (k < b.dom.length && b.dom[k] === a.dom[k]) k++;
-          console.log(`    ${b.label}: pixels ${JSON.stringify(pixelDiff(b.png, a.png))}, dom ${b.dom === a.dom ? 'same' : 'differs at ' + k + ': before …' + b.dom.slice(k - 60, k + 80) + '… after …' + a.dom.slice(k - 60, k + 80)}`); } } });
-      check(`lesson ${w}x${h}${dark ? ' dark' : ''}: calculator off (no button, no panel)`, !A.extra.btn && !A.extra.panel && A.extra.on === false && A.extra.calc === 'object', A.extra);
-      if (dark) { fs.writeFileSync(path.join(OUT, 'lesson-before-L2-question-dark.png'), B[6].png); fs.writeFileSync(path.join(OUT, 'lesson-after-L2-question-dark.png'), A[6].png); }
-      if (w === 375) { fs.writeFileSync(path.join(OUT, 'lesson-before-L4-question-375.png'), B[12].png); fs.writeFileSync(path.join(OUT, 'lesson-after-L4-question-375.png'), A[12].png); }
+    // ====================== 2. Lesson: the calculator stays off ======================
+    // (The lesson now uses the demo's layout on purpose; its fit checks and the demo-unchanged comparison are in
+    // tools/tests/lesson-layout.browser.js.)
+    console.log('\nLesson: calculator off');
+    for (const [w, h] of [[1280, 800], [375, 700]]) {
+      await viewport(w, h, false, w < 700);
+      await load('/lessons/field-reading/?seed=5');
+      const seen = [];
+      for (const n of [2, 3, 4]) {
+        await ev(`(go({name:'level',n:${n},tab:'practice'}),document.querySelector('[data-act=begin]').click(),1)`); await sleep(60);
+        seen.push(await ev(`({btn:!!document.getElementById('calcBtn')||!!document.querySelector('.calc-open'),panel:!!document.getElementById('calcPanel')})`));
+      }
+      const on = await ev(`({on:typeof CALC_ON!=='undefined'?CALC_ON:'none',calc:typeof Calc})`);
+      check(`lesson ${w}x${h}: calculator off on Levels 2-4 (no button, no panel)`, seen.every(x => !x.btn && !x.panel) && on.on === false && on.calc === 'object', { seen, on });
     }
-    console.log(`  ${same} screens identical (pixels and DOM), ${diff.length} different`);
-    check('lesson: every screen identical before and after', diff.length === 0, diff);
 
     // ====================== 3. Demo, desktop 1280 x 800 ======================
     console.log('\nDemo, desktop 1280x800');
