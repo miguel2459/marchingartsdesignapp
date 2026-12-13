@@ -5,7 +5,10 @@
 //      and 768x1024: home, every level's Learn tab, start screen, every practice question (unanswered, then answered: right
 //      and wrong in turn) and end screen, and Results. No sideways scrolling anywhere. At the four desktop sizes a question,
 //      its feedback and Next fit in the window with the page at the top (the footer may sit below the fold, as in the demo).
-//      Answer letters on the field never overlap. Two seeds per field type: each question type is seen 4 times per size.
+//      Answer letters on the field never overlap. Every screen starts the same gap under the header (the lesson doesn't
+//      centre), the panel never moves (answering, next question, other levels, Learn vs Practice), and the tabs sit in one
+//      place. Two seeds per field type: each question type is seen 4 times per size. Also: the home and locked screens'
+//      main button in view at 1280x800 and 1366x657, and on phones "How to solve it" after the question.
 //   2. The demo, before (git ref, default Unity6_Dev) and after: every screen identical (the window's pixels, the DOM and the
 //      page height) at all 7 sizes
 //      (and dark at 1366x657 and 390x844).
@@ -75,7 +78,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
   if(sd!==null){let a=+sd>>>0;Math.random=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
   window.fetch=()=>Promise.reject(new TypeError('offline (test)'));
   if(q.get('freeze')){window.requestAnimationFrame=()=>0;}
-  if(location.pathname.includes('/lessons/')){const f=q.get('field')||'college';localStorage.clear();
+  if(location.pathname.includes('/lessons/')){const f=q.get('field')||'college';localStorage.clear();if(!q.get('locked'))
     localStorage.setItem('mpr-class-v1',JSON.stringify({classCode:'TEST-01',studentId:'S000000000001',name:'Alex R.',field:f,joinedAt:'2026-01-01T00:00:00Z'}));
     localStorage.setItem('cb-lesson-v1',JSON.stringify({name:'',hash:f,grid:true,best:{1:8,2:10,3:10},unlocked:4,owner:'S000000000001',l2v:2,l3v:3}));}
   if(location.pathname.includes('/try/'))localStorage.removeItem('mpr-demo-v1');})();`;
@@ -131,7 +134,9 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     const L=[...document.querySelectorAll('#app svg.field text.dot-label')].map(t=>({t:t.textContent,r:t.getBoundingClientRect()}));
     const ov=[];if(document.querySelector('#app .dot.opt'))for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i].r,b=L[j].r;
       const w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(w>1&&h>1)ov.push(L[i].t+'/'+L[j].t);}
-    return {over:Math.round(bottom-innerHeight),sy:Math.round(scrollY),sw:document.documentElement.scrollWidth,iw:innerWidth,ov,
+    const pg=e=>e?Math.round(e.getBoundingClientRect().top+scrollY):null,tabs=app.querySelector('.lvl>.tabs');
+    const panel=app.querySelector('[role=tabpanel]>.two,[role=tabpanel].learn')||app.querySelector('#app>.two');
+    return {anchor:pg(tabs||app.firstElementChild),tabs:pg(tabs),panel:pg(panel),over:Math.round(bottom-innerHeight),sy:Math.round(scrollY),sw:document.documentElement.scrollWidth,iw:innerWidth,ov,
       type:typeof quiz!=='undefined'&&quiz&&!quiz.done?PLANS[quiz.n][quiz.i]:'',field:typeof S!=='undefined'?S.hash:''}})()`;
 
   try {
@@ -142,12 +147,17 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     const stats = {}; // per size+field: wide screens, per-level worst question, overlaps
     let questions = 0;
     for (const fld of FIELDS) for (const [w, h] of SIZES) {
-      const key = `${w}x${h} ${fld}`, st = stats[key] = { wide: [], worst: {}, ov: [], seen: new Set() };
+      const key = `${w}x${h} ${fld}`, st = stats[key] = { wide: [], worst: {}, ov: [], seen: new Set(), anchor: {}, panel: {}, tabs: {} };
       const desk = w >= 860;
       await viewport(w, h, false);
       for (const seed of SEEDS) {
         await load(`/lessons/field-reading/?seed=${seed}&field=${fld}`);
-        const look = async label => { const m = await ev(MEASURE); if (m.sw > m.iw) st.wide.push(`${label} (${m.sw}px)`); return m; };
+        // anchor: where the screen starts (the tabs on level screens); panel: the panel's top. Both in page coordinates.
+        const note = (map, v, label) => { if (v !== null) (map[v] = map[v] || []).push(label); };
+        const look = async label => { const m = await ev(MEASURE); if (m.sw > m.iw) st.wide.push(`${label} (${m.sw}px)`);
+          note(st.anchor, m.anchor, label); if (m.tabs !== null) note(st.panel, m.panel, label);
+          const lv = (label.match(/^L(\d)/) || [])[1]; if (lv && m.tabs !== null) (st.tabs[lv] = st.tabs[lv] || new Set()).add(m.tabs);
+          return m; };
         await look('home');
         for (const n of [1, 2, 3, 4]) {
           await click(`[data-act=goto][data-n="${n}"]`); await sleep(30);
@@ -177,6 +187,11 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     for (const [key, st] of Object.entries(stats)) {
       check(`${key}: no sideways scrolling on any screen`, st.wide.length === 0, st.wide);
       check(`${key}: answer letters on the field never overlap`, st.ov.length === 0, st.ov);
+      const sum = map => Object.fromEntries(Object.entries(map).map(([v, l]) => [v, l.length + ' screens, e.g. ' + l.slice(0, 3).join(', ')]));
+      check(`${key}: every screen starts the same gap under the header (home, Learn, start, questions, end, Results)`, Object.keys(st.anchor).length === 1, sum(st.anchor));
+      check(`${key}: the panel never moves (Learn, start, every question before and after answering, end; all levels)`, Object.keys(st.panel).length === 1, sum(st.panel));
+      check(`${key}: the tabs sit in the same place on Learn and Practice, every level`, Object.values(st.tabs).every(s => s.size === 1) && new Set(Object.values(st.tabs).map(s => [...s][0])).size === 1,
+        Object.fromEntries(Object.entries(st.tabs).map(([k, s]) => [k, [...s]])));
       if (key.split('x')[0] >= 860) for (const n of [1, 2, 3, 4]) {
         const wv = st.worst[n];
         check(`${key} Level ${n}: every question fits with feedback and Next, no scrolling (tightest: ${wv.type}, ${-wv.o}px spare)`, wv.o <= 0, wv);
@@ -189,11 +204,13 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     console.log('\nLesson fit in coach preview (the strip showing)');
     for (const [w, h] of [[1366, 657], [1280, 800]]) {
       await viewport(w, h, false);
-      let worst = -1e9, at = '';
+      let worst = -1e9, at = ''; const cpTabs = [];
       for (const seed of SEEDS) for (const n of [3, 4]) {
         await load(`/lessons/field-reading/?seed=${seed}&field=hs`);
         await ev(`(()=>{const c=document.getElementById('coachNote');c.firstElementChild.textContent='Coach preview: all levels unlocked. Nothing here is recorded.';c.hidden=false;return 1})()`);
-        await click(`[data-act=goto][data-n="${n}"]`); await ev(`(go({name:'level',n:${n},tab:'practice'}),1)`); await click('[data-act=begin]'); await sleep(30);
+        await click(`[data-act=goto][data-n="${n}"]`); await sleep(30); const tl = (await ev(MEASURE)).tabs;
+        await ev(`(go({name:'level',n:${n},tab:'practice'}),1)`); await click('[data-act=begin]'); await sleep(30);
+        const tp = (await ev(MEASURE)).tabs; if (tl !== tp) cpTabs.push(`L${n}: Learn ${tl}, Practice ${tp}`);
         for (let i = 0; i < 12 && await ev('!!quiz&&!quiz.done'); i++) {
           const un = await ev(MEASURE); await ev(`(document.querySelector('[data-act=answer][data-i="'+(quiz.q.correct?0:1)+'"]').click(),1)`); await sleep(20);
           const an = await ev(MEASURE); const o = Math.max(un.over, an.over + an.sy, an.sy ? 1 : -1e9);
@@ -201,7 +218,37 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
           await click('#nextBtn'); await sleep(20);
         }
       }
-      check(`${w}x${h} in coach preview: Levels 3 and 4 fit (the strip steps aside on question screens) (tightest: ${at}, ${-worst}px spare)`, worst <= 0, { worst, at });
+      check(`${w}x${h} in coach preview: Levels 3 and 4 fit (the strip steps aside on level screens) (tightest: ${at}, ${-worst}px spare)`, worst <= 0, { worst, at });
+      check(`${w}x${h} in coach preview: the tabs don't move between Learn and Practice`, cpTabs.length === 0, cpTabs);
+    }
+
+    // Home and locked: the main button is under the intro, above the level list, in view without scrolling
+    console.log('\nHome and locked: main button in view');
+    for (const fld of FIELDS) for (const [w, h] of [[1280, 800], [1366, 657]]) {
+      await viewport(w, h, false);
+      await load(`/lessons/field-reading/?seed=3&field=${fld}`);
+      const hm = await ev(`(()=>{const b=document.querySelector('[data-act=start]').getBoundingClientRect(),l=document.querySelector('.hero .levels-list').getBoundingClientRect(),p=document.querySelector('.hero .lede').getBoundingClientRect();
+        return {bottom:Math.round(b.bottom),ih:innerHeight,afterIntro:b.top>=p.bottom,beforeList:b.bottom<=l.top}})()`);
+      check(`home ${w}x${h} ${fld}: Start/Continue under the intro, above the level list, in view`, hm.afterIntro && hm.beforeList && hm.bottom <= hm.ih, hm);
+      await load(`/lessons/field-reading/?seed=3&field=${fld}&locked=1`);
+      const lk = await ev(`(()=>{const s=document.querySelector('.locked');const b=s&&s.querySelector('.btn.primary');if(!b)return null;const r=b.getBoundingClientRect(),p=s.querySelector('.lede').getBoundingClientRect();
+        return {bottom:Math.round(r.bottom),ih:innerHeight,afterIntro:r.top>=p.bottom,text:b.textContent}})()`);
+      check(`locked ${w}x${h} ${fld}: "${lk && lk.text}" under the intro, in view`, !!lk && lk.afterIntro && lk.bottom <= lk.ih, lk);
+    }
+    // Phones: givens, question, "How to solve it", (card), field, answers; the card stays open for the level only
+    console.log('\nPhones: "How to solve it" after the question');
+    for (const [w, h] of [[375, 700], [390, 844]]) {
+      await viewport(w, h, false); await load('/lessons/field-reading/?seed=3&field=hs');
+      await ev(`(go({name:'level',n:3,tab:'practice'}),1)`); await click('[data-act=begin]'); await sleep(40);
+      const order = () => ev(`(()=>{const r=s=>{const e=document.querySelector(s);return e&&e.offsetParent!==null?e.getBoundingClientRect():null};
+        const g=r('.q .givens'),a=r('.q .prompt.ask'),t=r('.q .tg-row'),c=r('.q .card-wrap'),f=r('.q .fig-wrap'),o=r('.q .opts');
+        return {ok:!!(a&&t&&f&&o)&&(!g||g.bottom<=a.top)&&a.bottom<=t.top&&t.bottom<=(c?c.top:f.top)&&(!c||c.bottom<=f.top)&&f.bottom<=o.top,open:!!c}})()`);
+      const o1 = await order();
+      await click('.q .tg'); await sleep(30); const o2 = await order();
+      await ev(`(document.querySelector('[data-act=answer]').click(),document.getElementById('nextBtn').click(),1)`); await sleep(30); const o3 = await order();
+      await ev(`(go({name:'level',n:4,tab:'practice'}),1)`); await click('[data-act=begin]'); await sleep(30); const o4 = await order();
+      check(`${w}x${h}: givens, question, How to solve it, field, answers (closed, then open)`, o1.ok && !o1.open && o2.ok && o2.open, { o1, o2 });
+      check(`${w}x${h}: once opened the card stays open for the level, and starts closed on a new level`, o3.open && o3.ok && !o4.open && o4.ok, { o3, o4 });
     }
 
     // Home: the marcher is drawn on the end dot with reduced motion (the tests run with reduced motion) and never loops
@@ -209,7 +256,6 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     check('home: the marcher stands still on the end dot with reduced motion', await ev(`(()=>{const m=document.getElementById('herom');return !!m&&heroDone&&+m.getAttribute('transform').match(/translate\\(([-\\d.]+)/)[1]===HERO.x2})()`),
       await ev(`(()=>{const m=document.getElementById('herom');return m&&m.getAttribute('transform')})()`));
 
-    }
     // With motion allowed: it walks the move once (about 10 seconds), stops on the end dot and stays there
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'no-preference' }] });
     await load('/lessons/field-reading/?seed=3&field=hs');
@@ -217,6 +263,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     const x0 = await mx(); await sleep(2500); const x1 = await mx();
     await until('heroDone', 15000); const x2 = await mx(); await sleep(2500); const x3 = await mx();
     check('home: with motion the marcher walks once and stops on the end dot (no loop)', x0 < x1 && x1 < 58 && x2 === 58 && x3 === 58, { x0, x1, x2, x3 });
+    }
 
     // ====================== 2. The demo: unchanged ======================
     console.log(`\nDemo: ${BASE_REF} vs this branch (pixels and DOM)`);

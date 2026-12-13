@@ -106,7 +106,12 @@ itself and drives headless Chrome:
   sizes every question, its feedback and Next fit in the window with the page at the top (the footer may sit below the
   fold, as in the demo); answer letters on the field never overlap. Two seeds per field type, so each question type is
   seen 4 times per size (`--seeds N` for a wider sample, `--size` for one size, `--quick` for one seed on high school)
-- coach preview: Levels 3 and 4 still fit (the coach strip steps aside on desktop question screens)
+- the lesson is anchored to the top (no centring, unlike the demo): every screen starts the same gap under the header,
+  the panel never moves (answering, the next question, other levels, Learn vs Practice), and the tabs sit in one place
+- coach preview: Levels 3 and 4 still fit and the tabs don't move (the coach strip steps aside on desktop level screens)
+- home and locked: the main button under the intro (above the level list) and in view at 1280 × 800 and 1366 × 657
+- phones: givens, question, "How to solve it", field, answers; the card stays open for the level and starts closed on
+  the next level
 - the home field's marcher: walks once and stops on the end dot; still on the end dot with reduced motion
 - the demo before (`--base`, default `Unity6_Dev`) and after: every screen (start, each question unanswered and
   answered, the calculator open, the score) identical, pixels, DOM and page height, at all 7 sizes and in dark at

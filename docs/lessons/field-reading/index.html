@@ -424,10 +424,13 @@ a.dash-btn{display:block;text-align:center;text-decoration:none;margin-bottom:10
 .lvl-head .sub{max-width:62ch}
 @media (min-width:700px){.learn{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px}}
 @media (min-width:860px){.learn{padding:30px}}
-.learn .tabs{margin:16px 0 18px}
-/* Practice screens: Learn / Practice check tabs above the panel */
-.prac>.tabs{margin:0 0 12px}
-@media (min-width:860px) and (max-height:719px){.prac>.tabs{margin-bottom:8px}.prac>.tabs .tab{padding:5px 14px}}
+/* Every lesson screen is anchored to the top (no centring, unlike the demo): the same gap under the header on every
+   screen, so answering, switching tabs or changing level never moves the panel. */
+@media (min-width:860px){main{padding-top:24px}}
+@media (min-width:860px) and (max-height:719px){main{padding-top:16px}}
+/* Level screens: Learn / Practice check tabs above the panel, in the same place on both tabs; the level title is in the panel */
+.lvl>.tabs{margin:0 0 12px}
+@media (min-width:860px) and (max-height:719px){.lvl>.tabs{margin-bottom:8px}.lvl>.tabs .tab{padding:5px 14px}}
 .prac .lvl-head .num,.q .lvl-head.stack .num{color:var(--muted);font-size:.9rem;margin:0 0 2px}
 .q .lvl-head.stack{display:block}
 .q .qbar{margin:8px 0 2px}
@@ -436,15 +439,18 @@ a.dash-btn{display:block;text-align:center;text-decoration:none;margin-bottom:10
 .start .alt{order:5}
 /* long text answers (over about 34 characters) take one column */
 @media (min-width:600px){.q .opts.txt.long{grid-template-columns:1fr}}
-/* a question with no field: one narrower column */
-@media (min-width:860px){.two.nofield{grid-template-columns:minmax(0,1fr);max-width:720px;margin:0 auto}}
+/* Home and locked: the main button under the intro, above the level list, on every screen size (as the demo does on phones) */
+.hero .btn-row,.locked .btn-row{order:3}.hero .levels-list{order:4}.hero .best{order:5}
+/* phones: "How to solve it" after the question (givens, question, toggle, card, field, answers) */
+@media (max-width:699px){.q .tg-row{order:4;margin:8px 0 10px}.q .card-wrap{margin-bottom:10px}}
 .recap-list .sk{min-width:0}
 .results .tw{max-width:none}
 .results .score{margin-top:16px}
 /* desktop windows under 860px tall (1280 x 800 included): text answers a little tighter, like the feedback */
-@media (min-width:860px) and (max-height:859px){.q .opts.txt .opt{padding:7px 12px;line-height:1.3}.prac>.tabs{margin-bottom:8px}}
-/* desktop question screens: the coach strip steps aside (the header chip still says Coach preview and opens the dashboard link) */
-@media (min-width:860px){body[data-screen="q"] .coach-note{display:none}}
+@media (min-width:860px) and (max-height:859px){.q .opts.txt .opt{padding:7px 12px;line-height:1.3}.lvl>.tabs{margin-bottom:8px}}
+/* desktop level screens: the coach strip steps aside, so the tabs and panel sit at the same place on every level screen
+   (the header chip still says Coach preview and opens the dashboard link) */
+@media (min-width:860px){body[data-screen="lvl"] .coach-note{display:none}}
 /* short desktop windows: text answers set like the rest of compact mode */
 @media (min-width:860px) and (max-height:719px){.q .opts.txt .opt{padding:6px 12px;font-size:15px;line-height:1.3}.q .opts{margin-top:10px;gap:6px}.q h2{font-size:1.55rem}.next-row{margin-top:10px}}
 /* phones: the title stays on one line; the name is in the chip, so the separate name is hidden */
@@ -1989,8 +1995,8 @@ ${PREVIEW?`<p class="best"><b>Coach preview.</b> <span class="muted">Nothing her
 <div class="play">${figHTML(heroSpec('hero',true),{phoneAspect:2})}</div></section>`;}
 function tabsHTML(){return `<div class="tabs" role="tablist"><button class="tab" role="tab" data-act="tab" data-tab="learn" aria-selected="${view.tab==='learn'}">Learn</button><button class="tab" role="tab" data-act="tab" data-tab="practice" aria-selected="${view.tab==='practice'}">Practice check</button></div>`;}
 function levelHTML(){const L=LEVELS[view.n-1];
-  if(view.tab==='learn')return `<section class="lvl learn"><div class="lvl-head"><p class="num">Level ${L.n} of ${ACTIVE_LEVELS}</p><h2>${L.title}</h2><p class="sub">${L.sub}</p></div>
-${tabsHTML()}<div role="tabpanel">${LEARN[view.n]()}<div class="btn-row"><button class="btn primary" data-act="tab" data-tab="practice">Start the practice check</button></div></div></section>`;
+  if(view.tab==='learn')return `<section class="lvl">${tabsHTML()}<div role="tabpanel" class="learn"><div class="lvl-head"><p class="num">Level ${L.n} of ${ACTIVE_LEVELS}</p><h2>${L.title}</h2><p class="sub">${L.sub}</p></div>
+${LEARN[view.n]()}<div class="btn-row"><button class="btn primary" data-act="tab" data-tab="practice">Start the practice check</button></div></div></section>`;
   return `<section class="lvl prac">${tabsHTML()}<div role="tabpanel">${practiceHTML()}</div></section>`;}
 const FB_RIGHT=['Nailed it.','Exactly right.','That\'s it.','Yes!'];
 const FB_WRONG=['Not quite. Let\'s walk it.','Close! Here\'s the count.','Good try. Let\'s look at it together.'];
@@ -2018,10 +2024,10 @@ function practiceHTML(){const n=view.n,L=LEVELS[n-1],qn=qnFor(n),pf=passFor(n);
     return `<button class="${c}" data-act="answer" data-i="${i}"${quiz.answered?' disabled':''}>${o}</button>`;}).join('');
   const card=formulaCard(q,n);
   const nextBtn=`<div class="btn-row"><button class="btn primary" data-act="next" id="nextBtn">${quiz.i===qn-1?'See your score':'Next question'}</button></div>`;
-  return `<div class="two q${quiz.answered?' answered':''}${cardOpen()?'':' card-closed'}${q.field?'':' nofield'}"><div class="side">
+  return `<div class="two q${quiz.answered?' answered':''}${cardOpen()?'':' card-closed'}"><div class="side">
 <div class="lvl-head stack"><p class="num">Level ${n} · Question ${quiz.i+1} of ${qn} · ${quiz.score} correct</p><h2>${L.title}</h2><div class="qbar" aria-hidden="true"><span style="width:${(quiz.i/qn)*100}%"></span></div></div>
-${card?`<div class="tg-row"><button class="tg" data-act="tg" aria-controls="q-card" aria-expanded="${cardOpen()}">How to solve it</button></div>`:''}
 <div class="ask">${promptHTML(q)}</div>
+${card?`<div class="tg-row"><button class="tg" data-act="tg" aria-controls="q-card" aria-expanded="${cardOpen()}">How to solve it</button></div>`:''}
 ${card?`<div class="card-wrap" id="q-card">${card}</div>`:''}
 ${quiz.answered?`<div class="fb-box"><div class="fb ${ok?'ok':'no'}" role="status"><p class="fb-h">${quiz.fbh}</p><p>${q.explain}</p>${!ok&&q.why&&q.why[q.options[quiz.choice]]?`<p>${q.why[q.options[quiz.choice]]}</p>`:''}</div>
 ${wide?'':nextBtn}</div>`:''}
@@ -2048,10 +2054,9 @@ function render(){
   document.getElementById('who').textContent=S.name?S.name:'';
   const app=document.getElementById('app');
   lastMode=layoutKey();
-  document.body.dataset.screen=answeredOnScreen()||view.name==='level'&&view.tab==='practice'&&!!quiz&&quiz.n===view.n&&!quiz.done?'q':'';
-  if(CHECKING||!OPEN()){app.innerHTML=lockedHTML();placeBlock(false);return;}
+  document.body.dataset.screen=OPEN()&&!CHECKING&&view.name==='level'?'lvl':'';
+  if(CHECKING||!OPEN()){app.innerHTML=lockedHTML();return;}
   app.innerHTML=view.name==='intro'?introHTML():view.name==='results'?resultsHTML():levelHTML();
-  placeBlock(answeredOnScreen()&&!placeBlock.fresh);placeBlock.fresh=false;
   if(view.name==='intro')heroAnim();
   if(view.name==='level'&&view.tab==='learn'&&view.n===5){player.shown=-1;playerDraw();}
   if(view.name==='level'&&view.tab==='learn'&&view.n===4){cpPlayer.shown=-1;playerDraw(cpPlayer);}
@@ -2062,12 +2067,10 @@ const HERO={x1:37,x2:58}; // 3 outside the S1 25 → 2 inside the S1 35: 3 + 8 +
 let heroDone=false;
 function heroAnim(){const m=document.getElementById('herom');if(!m||heroDone||reduced){heroDone=true;return;}let t=0,last=performance.now();const L=HERO.x2-HERO.x1;
   const loop=now=>{t+=(now-last)/1000*2;last=now;if(t>=L){heroDone=true;moveMarcher(m,HERO.x2,+m.dataset.y);return;}moveMarcher(m,HERO.x1+t,+m.dataset.y);hero=requestAnimationFrame(loop);};hero=requestAnimationFrame(loop);}
-const answeredOnScreen=()=>view.name==='level'&&view.tab==='practice'&&!!quiz&&quiz.n===view.n&&!quiz.done&&quiz.answered;
 let lastMode=layoutKey();
-// The crop and the layout change at 700px, 860px and 720px tall: redraw when the window crosses one, otherwise recentre.
-addEventListener('resize',()=>{if(layoutKey()!==lastMode){const f=document.activeElement&&document.activeElement.id;placeBlock.fresh=true;render();if(f&&document.getElementById(f))document.getElementById(f).focus({preventScroll:true});}
-  else placeBlock(false);});
-if(document.fonts)document.fonts.ready.then(()=>placeBlock(answeredOnScreen())); // web fonts change the block's height
+// The crop and the layout change at 700px, 860px and 720px tall: redraw when the window crosses one. (The lesson doesn't
+// centre its screens, so it never calls placeBlock: every screen starts the same gap under the header.)
+addEventListener('resize',()=>{if(layoutKey()!==lastMode){const f=document.activeElement&&document.activeElement.id;render();if(f&&document.getElementById(f))document.getElementById(f).focus({preventScroll:true});}});
 function go(v){view=v;render();window.scrollTo(0,0);}
 
 const LOCKED_ACTS=['start','goto','results','tab','begin','answer','next','reset'];
