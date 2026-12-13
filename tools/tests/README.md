@@ -29,6 +29,10 @@ Covers:
   stop link (`op:'reports'`: off keeps seasons, back on restores them, bad signatures, rate limits, lock), which classes get
   a report, the report email (stop link, no join links, size cap), welcome / sign-up received / plain emails,
   `sendEmailTemplateTests`, and the launch announcement (confirm dialog, warnings, quota, running flag, failures, test send)
+- report seasons required: no every-week choice, the older-class every-week default (`pickSeason`), one-day seasons refused,
+  Add class… seasons, failed stop-link signatures counted only in the all-classes bucket, Requests column 19 (migration,
+  sign-up `schedule`, approval copy, columns 1–18 unchanged), the welcome Reports row, each class's first report in the
+  launch email, and that the dashboard and pilot page carry the same `season-picker` block
 
 The regression baseline is `Code.gs` from commit `868d975` (read with `git show`). Use `--old <file.gs>` to compare against another version.
 Exit code 1 if anything fails.
@@ -58,7 +62,8 @@ node tools/tests/mock-hub.js
 node --experimental-websocket tools/tests/reports.browser.js [outDir]
 ```
 
-The dashboard's Weekly reports section (pilot and every-week classes, validation, edits kept across the auto-refresh,
+The dashboard's Weekly reports section (Month + Day dropdowns, the day list following the month, "Runs into the next
+year.", the "Pick your season" prompt for older every-week classes, validation, edits kept across the auto-refresh,
 saving, busy, 375px) and the stop page (asks before acting, off / back on, bad links, no key sent), with screenshots
 (default `<tmp>/mada-reports-shots`). It resets the schedule cells it uses, so it can run before or after
 `dashboard.browser.js`. The mock hub's `GET /sig?class=CODE` gives a valid stop link and `GET /cell?class=CODE&col=11[&v=…]`
@@ -97,6 +102,8 @@ node --experimental-websocket tools/tests/field.browser.js [outDir]
 Serves `docs/` itself and stubs the hub inside the page (nothing is sent). Checks:
 - pilot sign-up: the field question (high school by default, hint, layout at 375 and desktop, 44px choices) and the
   `field` sent with the sign-up
+- pilot sign-up: the report seasons question (Winter checked with Jan 11 – Apr 5, the Winter-unchecked note, at least
+  one season, one-day seasons refused, February's 29 days, "Runs into the next year.", `schedule` in the payload, 375px)
 - the lesson: no footer selector; the field comes from the join (saved in `mpr-class-v1`), from progress (also when the
   tab comes back, at most every 5 minutes) and from coachcheck in a coach preview; missing or unknown -> `hs`; a
   question on screen keeps its field and the next one uses the new field; a check reports the field most of its

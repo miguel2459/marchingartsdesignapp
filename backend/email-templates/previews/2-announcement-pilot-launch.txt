@@ -8,7 +8,7 @@ Hi [Coach], your class is open. Here's what's ready for your students this seaso
 
 × Your coach dashboard. Every student's scores and weakest skills, refreshed as they work.
 
-× A report every Monday. A one-page summary in your inbox, with a PDF and CSV.
+× Weekly reports on Mondays. Your first one comes Monday, Jan 11: a one-page summary in your inbox, with a PDF and CSV.
 
 Open your dashboard: https://mada.mprstudios.com/coach/dashboard/#class=GVHS-VIS&key=SAMPLE
 

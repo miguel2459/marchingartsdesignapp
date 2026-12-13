@@ -17,8 +17,8 @@ Branded, email-safe HTML for every MADA Lessons email. The look matches the less
 | Template | Function | Use for |
 | --- | --- | --- |
 | 1 · Personal letter | `EK.letter()`, preset `EK.pilotInvite({ firstName, variant: 'known' \| 'cold' })` | Pilot invites, follow-ups, check-ins. Reads like a note from Miguel. |
-| 2 · Announcement | `EK.announcement()`, preset `EK.pilotLaunch({ coachName, dashboardUrl })` | Pilot launch, new levels, event invites. |
-| 3 · Welcome / setup | `EK.welcome({ coachName, code, program, section, access, students, sheetUrl, coachEmail, dashboardUrl, previewUrl, fieldLabel, pilot })` | Class approved (`sendWelcome_`). `access: 'email'`: a field box (plus the pilot window when `pilot`), three steps, join links for students already on the roster. `'google'` points to the class sheet. |
+| 2 · Announcement | `EK.announcement()`, preset `EK.pilotLaunch({ coachName, dashboardUrl, firstReport })` (`firstReport`: "Monday, Jan 11", or blank for "Weekly reports start in your season") | Pilot launch, new levels, event invites. |
+| 3 · Welcome / setup | `EK.welcome({ coachName, code, program, section, access, students, sheetUrl, coachEmail, dashboardUrl, previewUrl, fieldLabel, pilot, reportsWhen })` | Class approved (`sendWelcome_`). `access: 'email'`: a box with the field, the pilot window when `pilot`, and a Reports row from the class's own schedule (`reportsWhen`: "Mondays, Jan 11 – Apr 5", "Every Monday" or "Off"), three steps, join links for students already on the roster. `'google'` points to the class sheet. |
 | 4 · Weekly report | `EK.report({ code, coachName, dateLabel, stats, levels, students, weakSkills, tip, dashboardUrl, attachments, stopUrl, more })` | Monday coach report (`runReports_`). `stopUrl` is the signed stop link; `more` adds "+N more in the attached PDF" when the hub cuts a long roster. |
 | 5 · Sign-up received | `EK.signupReceived({ coachName, groupName, fieldLabel, fieldSteps })` | Pilot sign-up confirmation: a personal letter with the terms summary. |
 

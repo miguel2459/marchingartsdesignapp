@@ -37,8 +37,12 @@ const mode = m => fetch(BASE + '/mode?m=' + m);
   const until = async (expr, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await ev(expr)) return true; await sleep(100); } return false; };
   const click = sel => ev(`(()=>{const b=document.querySelector(${JSON.stringify(sel)});if(!b)return false;b.click();return true})()`);
   const text = sel => ev(`(document.querySelector(${JSON.stringify(sel)})||{}).innerText||''`);
-  // set a date input the way a person would (fires change)
-  const setDate = (k, which, v) => ev(`(()=>{const i=document.querySelector('[data-act="rep-${which}"][data-key="${k}"]');i.value=${JSON.stringify(v)};i.dispatchEvent(new Event('change',{bubbles:true}));return i.value})()`);
+  // pick a month and day the way a person would (each fires change); md "MM-DD"
+  const setMD = (k, end, md) => ev(`(()=>{const p=document.querySelector('.sp-m[data-sp-key="${k}"][data-sp-end="${end}"]').closest('.sp-pick');
+    const m=p.querySelector('.sp-m');m.value=String(+'${md}'.slice(0,2));m.dispatchEvent(new Event('change',{bubbles:true}));
+    const d=p.querySelector('.sp-d');d.value=String(+'${md}'.slice(3));d.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`);
+  const readMD = (k, end) => ev(`(()=>{const p=document.querySelector('.sp-m[data-sp-key="${k}"][data-sp-end="${end}"]').closest('.sp-pick');
+    const z=n=>(n<10?'0':'')+n;return z(+p.querySelector('.sp-m').value)+'-'+z(+p.querySelector('.sp-d').value)})()`);
   const tick = (k, on) => ev(`(()=>{const c=document.querySelector('[data-act="rep-on"][data-key="${k}"]');if(c.checked!==${on})c.click();return c.checked})()`);
   const pick = m => click(`[data-act="rep-mode"][value="${m}"]`);
   const posts = () => ev('window.__posts.length');
@@ -70,58 +74,63 @@ const mode = m => fetch(BASE + '/mode?m=' + m);
   await dash(PILOT, 1280, false);
   check('section sits after the join links, before the footer links', await ev(`(()=>{const b=document.getElementById('part-b'),r=document.getElementById('part-r'),c=document.getElementById('part-c');
     return !!(b.compareDocumentPosition(r)&Node.DOCUMENT_POSITION_FOLLOWING) && !!(r.compareDocumentPosition(c)&Node.DOCUMENT_POSITION_FOLLOWING) && /lesson/.test(c.innerText)})()`));
-  check('status: Next report: Monday, Jan 4 (pilot window)', (await text('#rep-status')) === 'Next report: Monday, Jan 4.', await text('#rep-status'));
-  check('pilot class: During my seasons + Off only (no Every week)', JSON.stringify(await ev(`[...document.querySelectorAll('[data-act="rep-mode"]')].map(r=>r.value)`)) === '["seasons","off"]');
-  check('During my seasons is chosen', await ev(`document.querySelector('[data-act="rep-mode"][value="seasons"]').checked`));
-  const rows = await ev(`[...document.querySelectorAll('.season')].map(s=>{const i=s.querySelectorAll('input');return [i[0].dataset.key,i[0].checked,i[1].value,i[2].value,i[1].disabled]})`);
-  check('Winter ticked with Jan 4 – Mar 31; Fall and Summer unticked, dates disabled, preset dates shown', JSON.stringify(rows.map(r => [r[0], r[1], r[2].slice(5), r[3].slice(5), r[4]])) ===
-    JSON.stringify([['fall', false, '08-01', '11-30', true], ['winter', true, '01-04', '03-31', false], ['summer', false, '06-01', '08-15', true]]), rows);
-  check('winter dates are the coming season (start before end, same school year)', rows[1][2] < rows[1][3] && /^20\d\d-01-04$/.test(rows[1][2]), rows[1]);
-  check('hint next to the dates, tied to every date input', (await text('#rep-hint')) === 'Repeats every year (only the month and day are used).' &&
-    await ev(`[...document.querySelectorAll('.season input[type=date]')].every(i=>i.getAttribute('aria-describedby')==='rep-hint')`));
-  check('date inputs and checkboxes have names (Fall start, …)', await ev(`document.querySelector('[data-act="rep-from"][data-key="fall"]').getAttribute('aria-label')==='Fall start'`));
-  check('controls are 44px tall', await ev(`[...document.querySelectorAll('.reports .choice, .season-on, .season input[type=date], [data-act="rep-save"]')].every(x=>x.getBoundingClientRect().height>=44)`));
+  check('status: Next report: Monday, Jan 11 (pilot report weeks)', (await text('#rep-status')) === 'Next report: Monday, Jan 11.', await text('#rep-status'));
+  check('two choices: During my seasons + Off (no Every week)', JSON.stringify(await ev(`[...document.querySelectorAll('[data-act="rep-mode"]')].map(r=>r.value)`)) === '["seasons","off"]');
+  check('During my seasons is chosen; no "Pick your season" prompt', await ev(`document.querySelector('[data-act="rep-mode"][value="seasons"]').checked && !document.getElementById('rep-prompt')`));
+  const rows = await ev(`[...document.querySelectorAll('.season')].map(s=>{const z=n=>(n<10?'0':'')+n,p=s.querySelectorAll('.sp-pick'),md=x=>z(+x.querySelector('.sp-m').value)+'-'+z(+x.querySelector('.sp-d').value);
+    return [s.dataset.season,s.querySelector('[data-act="rep-on"]').checked,md(p[0]),md(p[1]),p[0].querySelector('select').disabled]})`);
+  check('Winter ticked with Jan 11 – Apr 5; Fall and Summer unticked with preset dates, dropdowns disabled', JSON.stringify(rows) ===
+    JSON.stringify([['fall', false, '08-01', '11-30', true], ['winter', true, '01-11', '04-05', false], ['summer', false, '06-01', '08-15', true]]), rows);
+  check('Month + Day dropdowns, no date inputs, no year, no "Repeats every year" hint', await ev(`!document.querySelector('#part-r input[type=date]') && document.querySelectorAll('#part-r .sp-m').length===6 &&
+    document.querySelectorAll('#part-r .sp-d').length===6 && !/Repeats every year/.test(document.getElementById('part-r').innerText) && !/20\\d\\d/.test(document.querySelector('.seasons').innerText)`));
+  check('dropdowns are named (Winter start month / day)', await ev(`document.querySelector('.sp-m[data-sp-key="winter"][data-sp-end="from"]').getAttribute('aria-label')==='Winter start month' &&
+    document.querySelector('.sp-d[data-sp-key="winter"][data-sp-end="to"]').getAttribute('aria-label')==='Winter end day'`));
+  check('controls are 44px tall', await ev(`[...document.querySelectorAll('.reports .choice, .season-on, .sp-pick select, [data-act="rep-save"]')].every(x=>x.getBoundingClientRect().height>=44)`));
   await shot('desktop-light-reports', '#rep-h', 760);
+
+  // the day list follows the month
+  await setMD('winter', 'from', '02-29');
+  check('February offers 29 days', await ev(`document.querySelector('.sp-d[data-sp-key="winter"][data-sp-end="from"]').options.length===29`) && (await readMD('winter', 'from')) === '02-29');
+  await setMD('winter', 'from', '01-31');
+  await ev(`(()=>{const m=document.querySelector('.sp-m[data-sp-key="winter"][data-sp-end="from"]');m.value='4';m.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`);
+  check('Jan 31 -> April: the day drops to 30 (April has 30 days)', (await readMD('winter', 'from')) === '04-30' && await ev(`document.querySelector('.sp-d[data-sp-key="winter"][data-sp-end="from"]').options.length===30`));
+  check('changing a dropdown keeps focus on it (no re-render)', await ev(`(()=>{const m=document.querySelector('.sp-m[data-sp-key="winter"][data-sp-end="to"]');m.focus();m.value='5';m.dispatchEvent(new Event('change',{bubbles:true}));return document.activeElement===m})()`));
+  await setMD('winter', 'from', '11-15'); await setMD('winter', 'to', '02-28');
+  check('Nov 15 – Feb 28 shows "Runs into the next year."', !(await ev(`document.getElementById('cross-winter').hidden`)) && (await text('#cross-winter')) === 'Runs into the next year.');
+  await setMD('winter', 'from', '01-11'); await setMD('winter', 'to', '04-05');
+  check('back to Jan 11 – Apr 5: the note goes away', await ev(`document.getElementById('cross-winter').hidden`));
 
   // validation: nothing is sent
   await tick('winter', false); await click('[data-act="rep-save"]');
   check('no season ticked -> "Choose at least one season, or pick Off." (nothing sent)', /Choose at least one season, or pick Off\./.test(await text('#part-r .msg.err')) && await posts() === 0);
-  await tick('winter', true); await setDate('winter', 'to', (rows[1][2].slice(0, 4)) + '-01-02');
+  await tick('winter', true); await setMD('winter', 'to', '01-11');
   await click('[data-act="rep-save"]');
-  check('end before start -> error, season marked invalid, focus on its start date', /end date for Winter must be after the start/.test(await text('#part-r .msg.err')) &&
-    await ev(`document.querySelector('[data-act="rep-to"][data-key="winter"]').getAttribute('aria-invalid')==='true' && document.activeElement.dataset.key==='winter'`) && await posts() === 0);
-  await setDate('winter', 'to', (+rows[1][2].slice(0, 4) + 1) + '-03-31');
-  await click('[data-act="rep-save"]');
-  check('longer than a year -> error', /Winter can't be longer than a year\./.test(await text('#part-r .msg.err')) && await posts() === 0, await text('#part-r .msg.err'));
-  await setDate('winter', 'to', rows[1][3]);
-  await tick('fall', false);
-  await tick('summer', true);
-  await setDate('summer', 'from', '');
-  await click('[data-act="rep-save"]');
-  check('missing date -> "Pick a start and end date for Summer."', /Pick a start and end date for Summer\./.test(await text('#part-r .msg.err')) && await posts() === 0);
+  check('same start and end -> error, season marked, focus on its end month', /Pick an end date for Winter that isn.t the same day as the start\./.test(await text('#part-r .msg.err')) &&
+    await ev(`document.querySelector('.sp-m[data-sp-key="winter"][data-sp-end="to"]').getAttribute('aria-invalid')==='true' && document.activeElement.dataset.spKey==='winter' && document.activeElement.dataset.spEnd==='to'`) && await posts() === 0);
   await shot('desktop-light-reports-error', '#rep-h', 760);
+  await setMD('winter', 'to', '04-05');
+  check('fixing it clears the mark', await ev(`!document.querySelector('.sp-pick select[aria-invalid]')`));
 
   // edits survive the 2-minute refresh
-  await tick('summer', false); await tick('fall', true);
-  await setDate('fall', 'from', rows[0][2].slice(0, 4) + '-08-10');
+  await tick('fall', true); await setMD('fall', 'from', '08-10');
   await ev('load()'); await sleep(900);
-  check('unsaved edits survive the auto-refresh', await ev(`document.querySelector('[data-act="rep-on"][data-key="fall"]').checked && document.querySelector('[data-act="rep-from"][data-key="fall"]').value.endsWith('-08-10') && !document.querySelector('[data-act="rep-on"][data-key="summer"]').checked`));
+  check('unsaved edits survive the auto-refresh', await ev(`document.querySelector('[data-act="rep-on"][data-key="fall"]').checked`) && (await readMD('fall', 'from')) === '08-10');
 
   // save seasons
   await click('[data-act="rep-save"]');
   await until(`!!document.getElementById('rep-msg')`);
-  check('Save -> "Saved. Next report: Monday, Jan 4."', (await text('#rep-msg')) === 'Saved. Next report: Monday, Jan 4.', await text('#rep-msg'));
-  check('stored as month-days, in season order', (await cell('MPR-TEST')) === '{"fall":["08-10","11-30"],"winter":["01-04","03-31"]}', await cell('MPR-TEST'));
+  check('Save -> "Saved. Next report: Monday, Jan 11."', (await text('#rep-msg')) === 'Saved. Next report: Monday, Jan 11.', await text('#rep-msg'));
+  check('stored as month-days, in season order', (await cell('MPR-TEST')) === '{"fall":["08-10","11-30"],"winter":["01-11","04-05"]}', await cell('MPR-TEST'));
   const body = JSON.parse(await ev('window.__posts[0]'));
-  check('the post: op setReports with month-days, the key only as the coach key field', body.op === 'setReports' && body.type === 'class' &&
-    JSON.stringify(body.schedule) === '{"fall":["08-10","11-30"],"winter":["01-04","03-31"]}', body);
+  check('the post: op setReports with month-days', body.op === 'setReports' && body.type === 'class' &&
+    JSON.stringify(body.schedule) === '{"fall":["08-10","11-30"],"winter":["01-11","04-05"]}', body);
   check('focus stays on Save', await ev(`document.activeElement.dataset.act==='rep-save'`));
   await ev('load()'); await sleep(900);
-  check('after a refresh, the saved seasons show', await ev(`document.querySelector('[data-act="rep-from"][data-key="fall"]').value.endsWith('-08-10') && document.querySelector('[data-act="rep-on"][data-key="winter"]').checked`));
+  check('after a refresh, the saved seasons show', (await readMD('fall', 'from')) === '08-10' && await ev(`document.querySelector('[data-act="rep-on"][data-key="winter"]').checked`));
 
   // off keeps the seasons; busy
   await pick('off');
-  check('Off disables the season dates', await ev(`document.querySelector('.seasons').disabled`));
+  check('Off disables the season dropdowns', await ev(`document.querySelector('.seasons').disabled`));
   await mode('busy'); await click('[data-act="rep-save"]');
   await until(`!!document.querySelector('#part-r .msg.err')`);
   check('busy -> "Couldn\'t save right now. Try again in a minute." and the choice is kept', /Couldn't save right now\. Try again in a minute\./.test(await text('#part-r .msg.err')) &&
@@ -129,24 +138,27 @@ const mode = m => fetch(BASE + '/mode?m=' + m);
   await mode('ok'); await click('[data-act="rep-save"]');
   await until(`!!document.getElementById('rep-msg')`);
   check('Off -> "Saved. Weekly reports are off." and status says off', (await text('#rep-msg')) === 'Saved. Weekly reports are off.' && (await text('#rep-status')) === 'Weekly reports are off.');
-  check('off keeps the seasons', (await cell('MPR-TEST')) === '{"off":true,"fall":["08-10","11-30"],"winter":["01-04","03-31"]}', await cell('MPR-TEST'));
+  check('off keeps the seasons', (await cell('MPR-TEST')) === '{"off":true,"fall":["08-10","11-30"],"winter":["01-11","04-05"]}', await cell('MPR-TEST'));
   await shot('desktop-light-reports-off', '#rep-h', 760);
   await pick('seasons');
   check('back to seasons: the kept seasons are still ticked', await ev(`document.querySelector('[data-act="rep-on"][data-key="fall"]').checked && !document.querySelector('.seasons').disabled`));
 
-  // ---------- dashboard, class that isn't a pilot ----------
-  console.log('Dashboard 1280, dark: class that isn\'t a pilot');
+  // ---------- dashboard, older class on every week (blank schedule, not a pilot) ----------
+  console.log('Dashboard 1280, dark: older class still on every week');
   await dash(OTHER, 1280, true);
-  check('Every week is offered and chosen (blank cell)', JSON.stringify(await ev(`[...document.querySelectorAll('[data-act="rep-mode"]')].map(r=>r.value+(r.checked?'*':''))`)) === '["seasons","always*","off"]');
-  check('status: Next report: Monday, Dec 14', (await text('#rep-status')) === 'Next report: Monday, Dec 14.', await text('#rep-status'));
-  check('season dates disabled while Every week is chosen', await ev(`document.querySelector('.seasons').disabled`));
-  await shot('desktop-dark-reports-every-week', '#rep-h', 760);
-  await pick('seasons'); await tick('fall', true); await click('[data-act="rep-save"]');
+  check('two choices only; During my seasons chosen', JSON.stringify(await ev(`[...document.querySelectorAll('[data-act="rep-mode"]')].map(r=>r.value+(r.checked?'*':''))`)) === '["seasons*","off"]');
+  check('"Pick your season" prompt above the seasons', (await text('#rep-prompt')) === 'Pick your season. Reports go out every Monday until you pick your season.' &&
+    await ev(`(()=>{const p=document.getElementById('rep-prompt'),s=document.querySelector('.season');return !!(p.compareDocumentPosition(s)&Node.DOCUMENT_POSITION_FOLLOWING)})()`));
+  check('no season pre-checked', await ev(`[...document.querySelectorAll('[data-act="rep-on"]')].every(c=>!c.checked)`));
+  check('status: Next report: Monday, Dec 14 (still every week)', (await text('#rep-status')) === 'Next report: Monday, Dec 14.', await text('#rep-status'));
+  await shot('desktop-dark-reports-pick-season', '#rep-h', 820);
+  await click('[data-act="rep-save"]');
+  check('Save with no season -> inline message, nothing sent', /Choose at least one season, or pick Off\./.test(await text('#part-r .msg.err')) && await posts() === 0);
+  await tick('fall', true); await click('[data-act="rep-save"]');
   await until(`!!document.getElementById('rep-msg')`);
-  check('seasons saved', (await cell('RHS-BAND')) === '{"fall":["08-01","11-30"]}', await cell('RHS-BAND'));
-  await pick('always'); await click('[data-act="rep-save"]');
-  await until(`/Monday, Dec 14/.test((document.getElementById('rep-msg')||{}).innerText||'')`);
-  check('Every week saved: the cell is blank again', (await cell('RHS-BAND')) === '');
+  check('saved: a normal season schedule; the prompt is gone', (await cell('RHS-BAND')) === '{"fall":["08-01","11-30"]}' && await ev(`!document.getElementById('rep-prompt')`), await cell('RHS-BAND'));
+  check('status follows the season (next Monday in fall)', /^Saved\. Next report: Monday, Aug 2\.$/.test(await text('#rep-msg')), await text('#rep-msg'));
+  await cell('RHS-BAND', '');
 
   // ---------- 375 ----------
   for (const dark of [false, true]) {
@@ -155,10 +167,14 @@ const mode = m => fetch(BASE + '/mode?m=' + m);
     await dash(PILOT, 375, dark);
     await tick('fall', true);
     check('no horizontal overflow at 375', await ev(`document.documentElement.scrollWidth<=375`), await ev('document.documentElement.scrollWidth'));
-    check('date inputs side by side, under their season name', await ev(`(()=>{const s=document.querySelectorAll('.season')[0],[c,a,b]=[...s.querySelectorAll('.season-on,label.d')].map(x=>x.getBoundingClientRect());return a.top>=c.bottom-1&&Math.abs(a.top-b.top)<2&&b.left>a.left})()`));
-    check('controls 44px at 375', await ev(`[...document.querySelectorAll('.reports .choice, .season-on, .season input[type=date], [data-act="rep-save"]')].every(x=>x.getBoundingClientRect().height>=44)`));
-    await shot('phone-' + (dark ? 'dark' : 'light') + '-reports', '#rep-h', 1100);
+    check('Start and End stacked under the season name, month and day side by side', await ev(`(()=>{const s=document.querySelectorAll('.season')[0],[c,a,b]=[...s.querySelectorAll('.season-on,.sp-end')].map(x=>x.getBoundingClientRect());
+      const [m,d]=[...s.querySelectorAll('.sp-end')[0].querySelectorAll('select')].map(x=>x.getBoundingClientRect());return a.top>=c.bottom-1&&b.top>=a.bottom-1&&Math.abs(m.top-d.top)<2&&d.left>m.left})()`));
+    check('controls 44px at 375', await ev(`[...document.querySelectorAll('.reports .choice, .season-on, .sp-pick select, [data-act="rep-save"]')].every(x=>x.getBoundingClientRect().height>=44)`));
+    await shot('phone-' + (dark ? 'dark' : 'light') + '-reports', '#rep-h', 1300);
   }
+  await dash(OTHER, 375, false);
+  check('375: the prompt fits', await ev(`document.documentElement.scrollWidth<=375`));
+  await shot('phone-light-reports-pick-season', '#rep-h', 1300);
 
   // ---------- stop page ----------
   console.log('Stop page');

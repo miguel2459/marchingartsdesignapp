@@ -144,6 +144,24 @@ fieldset.fld{border:0;margin:0 0 16px;padding:0;min-width:0}
 .choice:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
 .choice input:focus-visible{outline:none}
 .check input{margin:4px 0 0;width:20px;height:20px;flex:none;accent-color:var(--turf)}
+/* report seasons: a checkbox per season, Month + Day dropdowns for start and end (no year) */
+.season{display:grid;grid-template-columns:7.5em minmax(0,1fr) minmax(0,1fr);gap:6px 12px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
+.season:first-child{border-top:0;padding-top:4px}
+.season-on{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;cursor:pointer}
+.season-on input{margin:0;width:20px;height:20px;flex:none;accent-color:var(--turf)}
+.season-on input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.sp-end{display:grid;gap:3px;min-width:0}
+.sp-cap{font-size:.88rem;color:var(--muted)}
+.sp-pick{display:flex;gap:6px;min-width:0}
+.fld .sp-pick select{width:auto;min-width:0;padding:8px 6px;font-size:1rem}
+.fld .sp-pick .sp-m{flex:1 1 auto}
+.fld .sp-pick .sp-d{flex:0 0 4.4em}
+.fld .sp-pick select:disabled{opacity:.55}
+.sp-cross{grid-column:2/-1;margin:0;color:var(--muted);font-size:.88rem}
+.sp-cross[hidden]{display:none}
+.sp-note{margin:6px 0 0;padding-left:12px;border-left:3px solid var(--signal);font-size:.92rem}
+.sp-note:empty{display:none}
+@media (max-width:560px){.season{grid-template-columns:minmax(0,1fr)}.sp-cross{grid-column:1}}
 .hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
 .btn-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
 @media (max-width:599px){.btn-row .btn{width:100%;min-height:48px}}
@@ -288,6 +306,13 @@ fieldset.fld{border:0;margin:0 0 16px;padding:0;min-width:0}
         </div>
         <p class="err" id="field-err"></p>
       </fieldset>
+      <fieldset class="fld" id="seasons" aria-describedby="seasons-hint">
+        <legend>When do your students practice?</legend>
+        <p class="hint" id="seasons-hint">Weekly reports come on Mondays between these dates. You can change them on your dashboard.</p>
+        <div id="seasonRows"></div>
+        <p class="sp-note" id="winter-note" aria-live="polite"></p>
+        <p class="err" id="seasons-err"></p>
+      </fieldset>
       <div class="two">
         <div class="fld">
           <label for="location">City / state</label>
@@ -339,10 +364,68 @@ const form = $('form'), btn = $('submitBtn'), formErr = $('formErr');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MSG_INVALID = 'Please check your name, title, email, and group name.';
 const MSG_LATER = "Couldn't send right now. Please try again in a few minutes.";
-const FIELDS = ['coachName','title','email','groupName','section','field','location','estStudents','agreed'];
+const FIELDS = ['coachName','title','email','groupName','section','field','seasons','location','estStudents','agreed'];
 const fieldChoice = () => { const c = form.querySelector('input[name="field"]:checked'); return c ? c.value : ''; };
 
 const val = id => $(id).value.trim();
+
+/* season-picker: Month + Day dropdowns (no year) for a season's start or end. The same block is in docs/coach/dashboard
+   and docs/pilot; tools/tests/hub.test.js checks the two copies match. Values are "MM-DD"; a start after its end means
+   the season runs into the next year. */
+const SP_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const SP_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const SP_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]; // February allows 29
+const spPad = n => (n < 10 ? '0' : '') + n;
+const spLabel = md => { const m = /^(\d{2})-(\d{2})$/.exec(md || ''); return m ? SP_SHORT[+m[1] - 1] + ' ' + (+m[2]) : ''; };
+const spCrosses = (from, to) => to < from;
+function spDayOptions(month, day){
+  let h = '';
+  for (let d = 1; d <= SP_DAYS[month - 1]; d++) h += '<option value="' + d + '"' + (d === day ? ' selected' : '') + '>' + d + '</option>';
+  return h;
+}
+// one start or end. o: { act, key, end: 'from'|'to', label: 'Fall start', md: '08-01', disabled, invalid }
+function spPickHtml(o){
+  const m = +o.md.slice(0, 2), d = +o.md.slice(3);
+  const at = ' data-act="' + o.act + '" data-sp-key="' + o.key + '" data-sp-end="' + o.end + '"' + (o.disabled ? ' disabled' : '') + (o.invalid ? ' aria-invalid="true"' : '');
+  return '<span class="sp-pick" role="group" aria-label="' + o.label + '">' +
+    '<select class="sp-m"' + at + ' data-key="' + o.key + '-' + o.end + '-m" aria-label="' + o.label + ' month">' +
+    SP_MONTHS.map((n, i) => '<option value="' + (i + 1) + '"' + (i + 1 === m ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>' +
+    '<select class="sp-d"' + at + ' data-key="' + o.key + '-' + o.end + '-d" aria-label="' + o.label + ' day">' + spDayOptions(m, d) + '</select></span>';
+}
+// after the month changes, the day list follows it (a day the month doesn't have drops to its last day)
+function spFixDays(monthSel){
+  const day = monthSel.parentNode.querySelector('.sp-d'), m = +monthSel.value, d = Math.min(+day.value || 1, SP_DAYS[m - 1]);
+  day.innerHTML = spDayOptions(m, d);
+}
+// "MM-DD" from a .sp-pick
+const spRead = pick => spPad(+pick.querySelector('.sp-m').value) + '-' + spPad(+pick.querySelector('.sp-d').value);
+/* end season-picker */
+
+// Report seasons: Winter starts checked with the pilot's report weeks (the first Monday after launch through the Monday after it ends).
+const SIGNUP_SEASONS = {fall: {label: 'Fall', from: '08-01', to: '11-30'}, winter: {label: 'Winter', from: '01-11', to: '04-05'},
+  summer: {label: 'Summer', from: '06-01', to: '08-15'}};
+const WINTER_NOTE = 'You won’t get weekly reports during the pilot (' + spLabel(SIGNUP_SEASONS.winter.from) + ' – ' + spLabel(SIGNUP_SEASONS.winter.to) + ').';
+$('seasonRows').innerHTML = Object.keys(SIGNUP_SEASONS).map(k => {
+  const p = SIGNUP_SEASONS[k], on = k === 'winter';
+  const end = e => '<div class="sp-end"><span class="sp-cap" aria-hidden="true">' + (e === 'from' ? 'Start' : 'End') + '</span>' +
+    spPickHtml({act: 'season-date', key: k, end: e, label: p.label + (e === 'from' ? ' start' : ' end'), md: p[e], disabled: !on}) + '</div>';
+  return '<div class="season" data-season="' + k + '"><label class="season-on"><input type="checkbox" id="season-' + k + '" data-key="' + k + '"' + (on ? ' checked' : '') + '>' +
+    '<span>' + p.label + '</span></label>' + end('from') + end('to') +
+    '<p class="sp-cross" id="cross-' + k + '"' + (spCrosses(p.from, p.to) ? '' : ' hidden') + '>Runs into the next year.</p></div>';
+}).join('');
+// { seasons: {winter: ['01-11','04-05'], …}, bad: 'winter' (starts and ends on the same day) }
+function pickedSeasons(){
+  const seasons = {};
+  let bad = '';
+  Object.keys(SIGNUP_SEASONS).forEach(k => {
+    if (!$('season-' + k).checked) return;
+    const row = document.querySelector('.season[data-season="' + k + '"]'), picks = row.querySelectorAll('.sp-pick');
+    const a = spRead(picks[0]), b = spRead(picks[1]);
+    if (a === b) { bad = bad || k; return; }
+    seasons[k] = [a, b];
+  });
+  return {seasons, bad};
+}
 
 function setErr(id, msg){
   const el = $(id + '-err');
@@ -363,6 +446,9 @@ function validate(){
   if (!val('groupName')) errs.groupName = 'Please enter your school or group name.';
   if (!val('section')) errs.section = 'Please choose a section.';
   if (fieldChoice() !== 'hs' && fieldChoice() !== 'college') errs.field = 'Please choose a field.';
+  const ps = pickedSeasons();
+  if (ps.bad) errs.seasons = 'Pick an end date for ' + SIGNUP_SEASONS[ps.bad].label + ' that isn’t the same day as the start.';
+  else if (!Object.keys(ps.seasons).length) errs.seasons = 'Please choose at least one season.';
   if (!val('location')) errs.location = 'Please enter your city and state.';
   const n = val('estStudents');
   if (!n) errs.estStudents = 'Please enter about how many students.';
@@ -371,7 +457,8 @@ function validate(){
   FIELDS.forEach(k => setErr(k, errs[k]));
   const first = FIELDS.find(k => errs[k]);
   if (first) {
-    (first === 'field' ? form.querySelector('input[name="field"]') : $(first)).focus();
+    (first === 'field' ? form.querySelector('input[name="field"]') :
+      first === 'seasons' ? (ps.bad ? document.querySelector('.sp-m[data-sp-key="' + ps.bad + '"][data-sp-end="to"]') : $('season-fall')) : $(first)).focus();
   }
   return !first;
 }
@@ -390,6 +477,18 @@ form.addEventListener('input', e => {
 form.addEventListener('change', e => {
   if (e.target.id === 'agreed' && e.target.checked) setErr('agreed', '');
   if (e.target.name === 'field') setErr('field', '');
+  const t = e.target;
+  if (/^season-/.test(t.id)) {
+    const k = t.dataset.key;
+    document.querySelectorAll('.season[data-season="' + k + '"] select').forEach(x => { x.disabled = !t.checked; });
+    if (k === 'winter') $('winter-note').textContent = t.checked ? '' : WINTER_NOTE;
+    setErr('seasons', '');
+  } else if (t.classList && t.classList.contains('sp-m') || t.classList && t.classList.contains('sp-d')) {
+    if (t.classList.contains('sp-m')) spFixDays(t);
+    const k = t.dataset.spKey, picks = document.querySelectorAll('.season[data-season="' + k + '"] .sp-pick');
+    $('cross-' + k).hidden = !spCrosses(spRead(picks[0]), spRead(picks[1]));
+    setErr('seasons', '');
+  }
 });
 
 form.addEventListener('submit', async e => {
@@ -400,7 +499,7 @@ form.addEventListener('submit', async e => {
   const payload = {
     type: 'signup', pilot: true, agreed: true,
     coachName: val('coachName'), title: val('title'), email: val('email'), groupName: val('groupName'),
-    section: val('section'), field: fieldChoice(), location: val('location'), estStudents: val('estStudents'),
+    section: val('section'), field: fieldChoice(), schedule: pickedSeasons().seasons, location: val('location'), estStudents: val('estStudents'),
     notes: val('notes'),
     website: $('website').value,
   };

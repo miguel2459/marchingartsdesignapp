@@ -268,9 +268,9 @@ const EK = (() => {
    * 3 · Welcome / class setup.
    * o: { coachName, code, program, section, access: 'email'|'google', sheetUrl, coachEmail,
    *      students: [{ name, code, link }], dashboardUrl, previewUrl, googleSignupUrl,
-   *      fieldLabel ('high school hashes'), pilot: true|false }
-   * 'email' classes (every pilot class): add students on the dashboard; a box with the field and, for pilot classes,
-   * the pilot window. 'google' classes (older): the class-sheet version, unchanged.
+   *      fieldLabel ('high school hashes'), pilot: true|false, reportsWhen ('Mondays, Jan 11 – Apr 5' | 'Every Monday' | 'Off') }
+   * 'email' classes (every pilot class): add students on the dashboard; a box with the field, the pilot window for pilot
+   * classes, and when weekly reports come (from the class's own schedule). 'google' classes (older): the class-sheet version, unchanged.
    */
   function welcome(o) {
     const subject = 'Your MADA Lessons class is ready: ' + o.code;
@@ -310,12 +310,16 @@ const EK = (() => {
     // email-reports classes
     const fieldText = 'Your students practice on ' + (o.fieldLabel || 'high school hashes') + '. Change it any time on your dashboard.';
     const pilotText = S.PILOT_WINDOW + '. I\'ll reach out in late January for a quick 15-minute check-in.';
-    const fact = (k, v, first) => '<tr><td valign="top" width="58" style="width:58px;padding:11px 0 11px 16px;' + (first ? '' : 'border-top:1px solid ' + C.line + ';') +
+    const reportsText = o.reportsWhen === 'Off' ? 'Off. Turn them on from your dashboard.' :
+      o.reportsWhen + '. A progress email with a PDF and CSV. Change the weeks on your dashboard.';
+    const fact = (k, v, first) => '<tr><td valign="top" width="76" style="width:76px;padding:11px 0 11px 16px;' + (first ? '' : 'border-top:1px solid ' + C.line + ';') +
       'font-family:' + H + ';font-weight:700;font-size:17px;line-height:1.3;color:' + C.ink + '">' + esc(k) + '</td>' +
       '<td valign="top" style="padding:11px 16px 11px 8px;' + (first ? '' : 'border-top:1px solid ' + C.line + ';') + 'font-family:' + B +
       ';font-size:15px;line-height:1.5;color:' + C.ink + '">' + v + '</td></tr>';
     const facts = tbl(fact('Field', 'Your students practice on <b>' + esc(o.fieldLabel || 'high school hashes') + '</b>. Change it any time on your dashboard.', true) +
-      (o.pilot ? fact('Pilot', '<b>' + esc(S.PILOT_WINDOW) + '.</b> I\'ll reach out in late January for a quick 15-minute check-in.') : ''),
+      (o.pilot ? fact('Pilot', '<b>' + esc(S.PILOT_WINDOW) + '.</b> I\'ll reach out in late January for a quick 15-minute check-in.') : '') +
+      (o.reportsWhen ? fact('Reports', o.reportsWhen === 'Off' ? '<b>Off.</b> Turn them on from your dashboard.' :
+        '<b>' + esc(o.reportsWhen) + '.</b> A progress email with a PDF and CSV. Change the weeks on your dashboard.') : ''),
     ' width="100%" bgcolor="' + C.paper + '" style="background:' + C.paper + ';border:1px solid ' + C.line + ';border-radius:8px;border-collapse:separate"');
     const add = 'On your dashboard, type each student\'s first name and last initial. Each one gets a join link right away. Send each student their own link.';
     const body =
@@ -334,7 +338,7 @@ const EK = (() => {
       html: shell({ subject: subject, preheader: 'Add your students, bookmark your dashboard and preview the lesson.' + (o.pilot ? ' Pilot: Jan 4 – Mar 31.' : ''),
         label: codeChip, body: body, headerPadBottom: 0, footer: footerHtml }),
       text: text(['Hi ' + firstName(o.coachName) + ',', 'Your MADA Lessons class ' + o.code + ' is ready. Three steps and your students can start.',
-        'Field: ' + fieldText + (o.pilot ? '\nPilot: ' + pilotText : ''),
+        'Field: ' + fieldText + (o.pilot ? '\nPilot: ' + pilotText : '') + (o.reportsWhen ? '\nReports: ' + reportsText : ''),
         '1. Add your students: ' + add + (roster.length ? '\nAlready on your roster:\n' + roster.map((s) => s.name + ' (' + s.code + '): ' + s.link).join('\n') : ''),
         '2. Bookmark your dashboard: ' + o.dashboardUrl, '3. Preview the lesson: ' + o.previewUrl,
         'Keep your dashboard and preview links to yourself. Students only ever need their own join link.',
@@ -413,18 +417,24 @@ const EK = (() => {
     });
   }
 
-  /** Pilot launch announcement (Jan 4). */
+  /**
+   * Pilot launch announcement (Jan 4). o: { coachName, dashboardUrl, firstReport }
+   * firstReport: "Monday, Jan 11" (the class's first weekly report, if one falls in the pilot), or '' when its seasons start later.
+   */
   function pilotLaunch(o) {
+    const reports = o.firstReport ?
+      { bold: 'Weekly reports on Mondays.', text: 'Your first one comes ' + o.firstReport + ': a one-page summary in your inbox, with a PDF and CSV.' } :
+      { bold: 'Weekly reports start in your season.', text: 'A one-page summary on Mondays, with a PDF and CSV. Change the weeks on your dashboard.' };
     return announcement({
       subject: 'The MADA Lessons pilot starts today',
-      preheader: 'Your class is open: Levels 1–4, your coach dashboard and a report every Monday.',
+      preheader: 'Your class is open: Levels 1–4 and your coach dashboard.' + (o.firstReport ? ' First weekly report: ' + o.firstReport + '.' : ''),
       label: 'Pilot · Jan 4, 2027',
       headline: 'The pilot starts today',
       intro: 'Hi ' + firstName(o.coachName) + ', your class is open. Here\'s what\'s ready for your students this season.',
       bullets: [
         { bold: 'Levels 1–4 of Field Reading & Step Size.', text: 'Reading the field, step size, diagonals and checkpoints.' },
         { bold: 'Your coach dashboard.', text: 'Every student\'s scores and weakest skills, refreshed as they work.' },
-        { bold: 'A report every Monday.', text: 'A one-page summary in your inbox, with a PDF and CSV.' }],
+        reports],
       button: { text: 'Open your dashboard', url: o.dashboardUrl },
       note: 'I\'ll reach out in late January for a quick 15-minute check-in.',
       footerReason: 'You\'re getting this because your program is in the MADA Lessons pilot.',
@@ -470,16 +480,17 @@ const EK = (() => {
     return {
       '1-letter-invite-known': pilotInvite({ firstName: '[Name]', variant: 'known' }),
       '1-letter-invite-cold': pilotInvite({ firstName: '[Name]', variant: 'cold' }),
-      '2-announcement-pilot-launch': pilotLaunch({ coachName: '[Coach]', dashboardUrl: DASH }),
+      '2-announcement-pilot-launch': pilotLaunch({ coachName: '[Coach]', dashboardUrl: DASH, firstReport: 'Monday, Jan 11' }),
       '3-welcome-pilot-students': welcome({
         coachName: '[Coach]', code: 'GVHS-VIS', program: '[Program]', section: '[Section]', access: 'email', pilot: true, fieldLabel: 'high school hashes',
+        reportsWhen: 'Mondays, Jan 11 – Apr 5',
         students: [{ name: 'Student A.', code: 'K7M2P', link: join('K7M2P') }, { name: 'Student B.', code: 'R4T9W', link: join('R4T9W') },
           { name: 'Student C.', code: 'H3N8Q', link: join('H3N8Q') }],
         dashboardUrl: DASH, previewUrl: PREVIEW,
       }),
       '3-welcome-pilot-empty': welcome({
         coachName: '[Coach]', code: 'GVHS-VIS', program: '[Program]', section: '[Section]', access: 'email', pilot: true, fieldLabel: 'high school hashes',
-        students: [], dashboardUrl: DASH, previewUrl: PREVIEW,
+        reportsWhen: 'Mondays, Jan 11 – Apr 5', students: [], dashboardUrl: DASH, previewUrl: PREVIEW,
       }),
       '3-welcome-google-sheet': welcome({
         coachName: '[Coach]', code: 'GVHS-VIS', program: '[Program]', section: '[Section]', access: 'google',

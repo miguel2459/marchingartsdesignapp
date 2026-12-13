@@ -120,6 +120,56 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);
   await click('input[name="field"][value="hs"]');
   check('picking one clears the error', await ev(`document.getElementById('field-err').textContent===''`));
 
+  // ---------------- pilot sign-up: report seasons ----------------
+  console.log('Pilot sign-up: report seasons');
+  const md = (k, end) => ev(`(()=>{const p=document.querySelector('.sp-m[data-sp-key="${k}"][data-sp-end="${end}"]').closest('.sp-pick'),z=n=>(n<10?'0':'')+n;
+    return z(+p.querySelector('.sp-m').value)+'-'+z(+p.querySelector('.sp-d').value)})()`);
+  const setMD = (k, end, v) => ev(`(()=>{const p=document.querySelector('.sp-m[data-sp-key="${k}"][data-sp-end="${end}"]').closest('.sp-pick');
+    const m=p.querySelector('.sp-m');m.value=String(+'${v}'.slice(0,2));m.dispatchEvent(new Event('change',{bubbles:true}));
+    const d=p.querySelector('.sp-d');d.value=String(+'${v}'.slice(3));d.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`);
+  await open('/pilot/', 1280, false, {});
+  check('"When do your students practice?" after the field question, with the helper line', await ev(`(()=>{const s=document.getElementById('seasons');
+    return s.previousElementSibling.id==='field' && s.querySelector('legend').textContent==='When do your students practice?' && s.getAttribute('aria-describedby')==='seasons-hint' &&
+    document.getElementById('seasons-hint').textContent==='Weekly reports come on Mondays between these dates. You can change them on your dashboard.'})()`));
+  check('Fall / Winter / Summer; only Winter checked, Jan 11 – Apr 5; others prefilled from the presets and disabled', JSON.stringify(await ev(`[...document.querySelectorAll('#seasonRows .season')].map(r=>[r.dataset.season,r.querySelector('input[type=checkbox]').checked,r.querySelector('select').disabled])`)) ===
+    JSON.stringify([['fall', false, true], ['winter', true, false], ['summer', false, true]]) &&
+    JSON.stringify([await md('winter', 'from'), await md('winter', 'to'), await md('fall', 'from'), await md('fall', 'to'), await md('summer', 'from'), await md('summer', 'to')]) ===
+    JSON.stringify(['01-11', '04-05', '08-01', '11-30', '06-01', '08-15']));
+  check('no Winter note while Winter is checked', (await ev(`document.getElementById('winter-note').textContent`)) === '');
+  check('dropdowns and checkboxes 44px', await ev(`[...document.querySelectorAll('#seasons .season-on, #seasons select')].every(x=>x.getBoundingClientRect().height>=44)`));
+  await shot('pilot-seasons-1280', '#seasons', 520);
+  await click('#season-winter');
+  check('Winter unchecked -> "You won\'t get weekly reports during the pilot (Jan 11 – Apr 5)."', (await ev(`document.getElementById('winter-note').textContent`)) ===
+    'You won\u2019t get weekly reports during the pilot (Jan 11 \u2013 Apr 5).' && await ev(`document.querySelector('.sp-m[data-sp-key="winter"]').disabled`));
+  await ev(fill); await click('#submitBtn'); await sleep(200);
+  check('no season -> "Please choose at least one season.", focus on Fall, nothing sent', await ev(`document.getElementById('seasons-err').textContent==='Please choose at least one season.' &&
+    document.activeElement.id==='season-fall' && !window.__reqs.length`));
+  await shot('pilot-seasons-error-1280', '#seasons', 560);
+  await click('#season-fall');
+  check('ticking a season clears the error and enables its dropdowns', await ev(`document.getElementById('seasons-err').textContent==='' && !document.querySelector('.sp-m[data-sp-key="fall"]').disabled`));
+  await setMD('fall', 'to', '08-01'); await click('#submitBtn'); await sleep(200);
+  check('same start and end -> error naming the season, focus on its end month, nothing sent', /Pick an end date for Fall that isn.t the same day as the start\./.test(await ev(`document.getElementById('seasons-err').textContent`)) &&
+    await ev(`document.activeElement.dataset.spKey==='fall' && document.activeElement.dataset.spEnd==='to' && !window.__reqs.length`));
+  await setMD('fall', 'from', '11-15'); await setMD('fall', 'to', '02-28');
+  check('Nov 15 – Feb 28 -> "Runs into the next year."', await ev(`!document.getElementById('cross-fall').hidden`));
+  await setMD('summer', 'from', '02-29');
+  check('February offers 29 days', await ev(`document.querySelector('.sp-d[data-sp-key="summer"][data-sp-end="from"]').options.length===29`));
+  await click('#season-winter');
+  check('Winter checked again: the note goes away', (await ev(`document.getElementById('winter-note').textContent`)) === '');
+  pl = await submitted();
+  check('payload: schedule with the checked seasons as month-days', JSON.stringify(pl.schedule) === '{"fall":["11-15","02-28"],"winter":["01-11","04-05"]}', pl.schedule);
+  await open('/pilot/', 1280, false, {}); await ev(fill);
+  pl = await submitted();
+  check('default payload: schedule {winter: [01-11, 04-05]}', JSON.stringify(pl.schedule) === '{"winter":["01-11","04-05"]}', pl.schedule);
+  for (const dark of [false, true]) {
+    await open('/pilot/', 375, dark, {});
+    await click('#season-fall'); await click('#season-winter');
+    check(`375${dark ? ' dark' : ''}: no overflow; Start and End stacked; month and day side by side`, await ev(`(()=>{const r=document.querySelector('.season[data-season="fall"]'),[a,b]=[...r.querySelectorAll('.sp-end')].map(x=>x.getBoundingClientRect());
+      const [m,d]=[...r.querySelectorAll('.sp-end')[0].querySelectorAll('select')].map(x=>x.getBoundingClientRect());
+      return document.documentElement.scrollWidth<=375&&b.top>=a.bottom-1&&Math.abs(m.top-d.top)<2&&d.left>m.left})()`));
+    await shot('pilot-seasons-375' + (dark ? '-dark' : ''), '#seasons', 900);
+  }
+
   // ---------------- lesson ----------------
   const L = '/lessons/field-reading/';
   const qField = `(quiz&&quiz.q&&quiz.q.hash)`;

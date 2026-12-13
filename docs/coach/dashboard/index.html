@@ -100,7 +100,7 @@ p{margin:.6em 0}
 @media (max-width:620px){.field-panel{padding:12px}.field-panel .q-btns .btn{flex:1 1 9em}}
 .field-msg{max-width:560px}
 
-/* weekly reports: Off / seasons (/ every week), season dates, Save. Kept while edited (the 2-minute refresh skips it). */
+/* weekly reports: seasons (Month + Day, no year) or Off. Kept while edited (the 2-minute refresh skips it). */
 .reports{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0;max-width:620px}
 .reports fieldset{border:0;margin:0;padding:0;min-width:0}
 .reports legend{font-weight:700;padding:0;margin-bottom:8px}
@@ -109,20 +109,26 @@ p{margin:.6em 0}
 .reports .choices{grid-template-columns:1fr}
 .reports .seasons{margin-top:18px}
 .reports .seasons[disabled]{opacity:.55}
-.season{display:grid;grid-template-columns:8.5em minmax(0,1fr) minmax(0,1fr);gap:8px 12px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
+.rep-prompt{margin:0 0 10px;padding:8px 0 8px 12px;border-left:3px solid var(--signal);font-size:.95rem}
+.season{display:grid;grid-template-columns:8.5em minmax(0,1fr) minmax(0,1fr);gap:6px 12px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
 .season:first-of-type{border-top:0}
 .season-on{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;cursor:pointer}
 .season-on input{margin:0;width:20px;height:20px;flex:none;accent-color:var(--turf)}
 .season-on small{display:block;color:var(--muted);font-weight:400;font-size:.85rem}
-.season label.d{display:grid;gap:3px;font-size:.9rem;color:var(--muted)}
-.season input[type="date"]{font:inherit;color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:6px;padding:8px 10px;min-height:44px;width:100%;min-width:0}
-.season input[type="date"]:disabled{opacity:.6}
-.season input[aria-invalid="true"]{border-color:var(--bad)}
-.season input[type="date"]:focus-visible,.season-on input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.rep-hint{color:var(--muted);font-size:.9rem;margin:8px 0 0}
+.sp-end{display:grid;gap:3px;min-width:0}
+.sp-cap{font-size:.9rem;color:var(--muted)}
+.sp-pick{display:flex;gap:6px;min-width:0}
+.sp-pick select{font:inherit;color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:6px;padding:8px 6px;min-height:44px;min-width:0}
+.sp-pick .sp-m{flex:1 1 auto}
+.sp-pick .sp-d{flex:0 0 4.4em}
+.sp-pick select:disabled{opacity:.6}
+.sp-pick select[aria-invalid="true"]{border-color:var(--bad)}
+.sp-pick select:focus-visible,.season-on input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.sp-cross{grid-column:2/-1;margin:0;color:var(--muted);font-size:.88rem}
+.sp-cross[hidden]{display:none}
 .reports .q-btns{margin-top:14px}
 .reports .q-btns .btn{flex:0 1 auto;min-width:8em}
-@media (max-width:520px){.reports{padding:12px}.season{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.season-on{grid-column:1/-1}.reports .q-btns .btn{flex:1 1 9em}}
+@media (max-width:520px){.reports{padding:12px}.season{grid-template-columns:minmax(0,1fr)}.sp-cross{grid-column:1}.reports .q-btns .btn{flex:1 1 9em}}
 
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0 0}
 @media (max-width:620px){.tiles{grid-template-columns:repeat(2,1fr)}}
@@ -474,20 +480,43 @@ async function saveField(){
 
 /* ---------- Weekly reports ---------- */
 
+/* season-picker: Month + Day dropdowns (no year) for a season's start or end. The same block is in docs/coach/dashboard
+   and docs/pilot; tools/tests/hub.test.js checks the two copies match. Values are "MM-DD"; a start after its end means
+   the season runs into the next year. */
+const SP_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const SP_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const SP_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]; // February allows 29
+const spPad = n => (n < 10 ? '0' : '') + n;
+const spLabel = md => { const m = /^(\d{2})-(\d{2})$/.exec(md || ''); return m ? SP_SHORT[+m[1] - 1] + ' ' + (+m[2]) : ''; };
+const spCrosses = (from, to) => to < from;
+function spDayOptions(month, day){
+  let h = '';
+  for (let d = 1; d <= SP_DAYS[month - 1]; d++) h += '<option value="' + d + '"' + (d === day ? ' selected' : '') + '>' + d + '</option>';
+  return h;
+}
+// one start or end. o: { act, key, end: 'from'|'to', label: 'Fall start', md: '08-01', disabled, invalid }
+function spPickHtml(o){
+  const m = +o.md.slice(0, 2), d = +o.md.slice(3);
+  const at = ' data-act="' + o.act + '" data-sp-key="' + o.key + '" data-sp-end="' + o.end + '"' + (o.disabled ? ' disabled' : '') + (o.invalid ? ' aria-invalid="true"' : '');
+  return '<span class="sp-pick" role="group" aria-label="' + o.label + '">' +
+    '<select class="sp-m"' + at + ' data-key="' + o.key + '-' + o.end + '-m" aria-label="' + o.label + ' month">' +
+    SP_MONTHS.map((n, i) => '<option value="' + (i + 1) + '"' + (i + 1 === m ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>' +
+    '<select class="sp-d"' + at + ' data-key="' + o.key + '-' + o.end + '-d" aria-label="' + o.label + ' day">' + spDayOptions(m, d) + '</select></span>';
+}
+// after the month changes, the day list follows it (a day the month doesn't have drops to its last day)
+function spFixDays(monthSel){
+  const day = monthSel.parentNode.querySelector('.sp-d'), m = +monthSel.value, d = Math.min(+day.value || 1, SP_DAYS[m - 1]);
+  day.innerHTML = spDayOptions(m, d);
+}
+// "MM-DD" from a .sp-pick
+const spRead = pick => spPad(+pick.querySelector('.sp-m').value) + '-' + spPad(+pick.querySelector('.sp-d').value);
+/* end season-picker */
+
 // d.reports (email-reports classes only): { state: 'seasons'|'always'|'off', seasons: {fall: ['08-01','11-30'], …}, next: 'YYYY-MM-DD'|null,
-// pilot, presets: {fall: {label, from, to}, …} }. The coach picks full dates; only the month and day are saved (they repeat every year).
+// pilot, presets: {fall: {label, from, to}, …}, pickSeason }. Coaches choose seasons or Off; pickSeason marks an older class
+// still on every week (a blank schedule), which keeps getting reports every Monday until the coach picks a season.
 const SEASON_NOTE = {fall: 'Aug – Nov', winter: 'Jan – Apr', summer: 'Jun – Aug'};
 const repUI = {dirty: false, busy: false, mode: '', on: {}, from: {}, to: {}, msg: '', err: '', bad: []};
-const pad2 = n => String(n).padStart(2, '0');
-const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-// the next (or current) time a month-day range happens, as two full dates for the date inputs
-function spanOf(from, to){
-  const now = new Date(), Y = now.getFullYear(), md = pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
-  const cross = to < from, inside = cross ? (md >= from || md <= to) : (md >= from && md <= to);
-  let y = inside ? (cross && md <= to ? Y - 1 : Y) : (md < from ? Y : Y + 1);
-  while ((from === '02-29' && !isLeap(y)) || (to === '02-29' && !isLeap(cross ? y + 1 : y))) y++;
-  return [y + '-' + from, (cross ? y + 1 : y) + '-' + to];
-}
 function nextLabel(ymd){
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
   return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', {weekday: 'long', month: 'short', day: 'numeric'}) : '';
@@ -497,11 +526,10 @@ function statusText(r){
   return r.next ? 'Next report: ' + nextLabel(r.next) : 'No report in the next year. Check your season dates';
 }
 function resetReports(r){
-  Object.assign(repUI, {dirty: false, mode: r.state, on: {}, from: {}, to: {}, bad: []});
+  Object.assign(repUI, {dirty: false, mode: r.state === 'off' ? 'off' : 'seasons', on: {}, from: {}, to: {}, bad: []});
   Object.keys(r.presets || {}).forEach(k => {
     const saved = (r.seasons || {})[k], p = r.presets[k];
-    const span = spanOf(saved ? saved[0] : p.from, saved ? saved[1] : p.to);
-    repUI.on[k] = !!saved; repUI.from[k] = span[0]; repUI.to[k] = span[1];
+    repUI.on[k] = !!saved; repUI.from[k] = saved ? saved[0] : p.from; repUI.to[k] = saved ? saved[1] : p.to;
   });
 }
 function renderReports(force){
@@ -512,11 +540,8 @@ function renderReports(force){
   if (!force && (repUI.dirty || repUI.busy) && box.firstChild) return;
   if (!repUI.dirty && !repUI.busy) resetReports(r);
   const fk = focusKey(document.activeElement);
-  const modes = [['seasons', 'During my seasons', 'Mondays at 7am, in the weeks you pick below']]
-    .concat(r.pilot ? [] : [['always', 'Every week', 'Every Monday at 7am, all year']])
-    .concat([['off', 'Off', 'No weekly emails. Your dashboard still works.']]);
+  const modes = [['seasons', 'During my seasons', 'Mondays at 7am, in the weeks you pick below'], ['off', 'Off', 'No weekly emails. Your dashboard still works.']];
   const dis = repUI.busy ? ' disabled' : '', seasonsOn = repUI.mode === 'seasons' && !repUI.busy;
-  const bad = k => repUI.bad.indexOf(k) >= 0 ? ' aria-invalid="true"' : '';
   box.innerHTML = '<h2 id="rep-h">Weekly reports</h2><section class="reports" aria-labelledby="rep-h">' +
     '<p class="rep-status" role="status" id="rep-status"><b>' + esc(statusText(r)) + '.</b></p>' +
     '<fieldset><legend>Send me a progress email with a PDF and CSV</legend><div class="choices">' +
@@ -524,16 +549,15 @@ function renderReports(force){
       (repUI.mode === m[0] ? ' checked' : '') + dis + '><span>' + esc(m[1]) + '<small>' + esc(m[2]) + '</small></span></label>').join('') +
     '</div></fieldset>' +
     '<fieldset class="seasons"' + (seasonsOn ? '' : ' disabled') + '><legend>My seasons</legend>' +
+    (r.pickSeason ? '<p class="rep-prompt" id="rep-prompt"><b>Pick your season.</b> Reports go out every Monday until you pick your season.</p>' : '') +
     Object.keys(r.presets || {}).map(k => {
-      const p = r.presets[k], off = repUI.on[k] ? '' : ' disabled';
-      return '<div class="season"><label class="season-on"><input type="checkbox" data-act="rep-on" data-key="' + k + '"' + (repUI.on[k] ? ' checked' : '') + '>' +
-        '<span>' + esc(p.label) + '<small>Usually ' + esc(SEASON_NOTE[k] || '') + '</small></span></label>' +
-        '<label class="d">Start<input type="date" data-act="rep-from" data-key="' + k + '" value="' + esc(repUI.from[k]) + '"' + off + bad(k) +
-        ' aria-label="' + esc(p.label) + ' start" aria-describedby="rep-hint"></label>' +
-        '<label class="d">End<input type="date" data-act="rep-to" data-key="' + k + '" value="' + esc(repUI.to[k]) + '"' + off + bad(k) +
-        ' aria-label="' + esc(p.label) + ' end" aria-describedby="rep-hint"></label></div>';
-    }).join('') +
-    '<p class="rep-hint" id="rep-hint">Repeats every year (only the month and day are used).</p></fieldset>' +
+      const p = r.presets[k], off = !repUI.on[k], bad = repUI.bad.indexOf(k) >= 0;
+      const pick = end => '<div class="sp-end"><span class="sp-cap" aria-hidden="true">' + (end === 'from' ? 'Start' : 'End') + '</span>' +
+        spPickHtml({act: 'rep-date', key: k, end: end, label: p.label + (end === 'from' ? ' start' : ' end'), md: repUI[end][k], disabled: off, invalid: bad}) + '</div>';
+      return '<div class="season" data-season="' + k + '"><label class="season-on"><input type="checkbox" data-act="rep-on" data-key="' + k + '"' + (repUI.on[k] ? ' checked' : '') + '>' +
+        '<span>' + esc(p.label) + '<small>Usually ' + esc(SEASON_NOTE[k] || '') + '</small></span></label>' + pick('from') + pick('to') +
+        '<p class="sp-cross" id="cross-' + k + '"' + (spCrosses(repUI.from[k], repUI.to[k]) ? '' : ' hidden') + '>Runs into the next year.</p></div>';
+    }).join('') + '</fieldset>' +
     (repUI.err ? '<div class="msg err" role="alert"><p>' + esc(repUI.err) + '</p></div>' : '') +
     '<div class="q-btns"><button class="btn primary" type="button" data-act="rep-save"' + dis + '>' + (repUI.busy ? 'Saving…' : 'Save') + '</button></div>' +
     (repUI.msg ? '<div class="msg ok" role="status" id="rep-msg"><p>' + esc(repUI.msg) + '</p></div>' : '') +
@@ -542,19 +566,14 @@ function renderReports(force){
 }
 // what Save sends, or an error to show (and which season to mark)
 function reportsPayload(){
-  const r = data.reports, keys = Object.keys(r.presets || {});
-  if (repUI.mode === 'always') return {schedule: 'always'};
-  const seasons = {};
-  for (const k of keys) {
+  const r = data.reports, seasons = {};
+  for (const k of Object.keys(r.presets || {})) {
     if (!repUI.on[k]) continue;
-    const a = repUI.from[k] || '', b = repUI.to[k] || '', name = r.presets[k].label;
-    const ok = /^\d{4}-\d{2}-\d{2}$/.test(a) && /^\d{4}-\d{2}-\d{2}$/.test(b);
-    let err = '';
-    if (!ok) err = 'Pick a start and end date for ' + name + '.';
-    else if (b <= a) err = 'The end date for ' + name + ' must be after the start.';
-    else if ((new Date(b) - new Date(a)) / 864e5 >= 365) err = name + " can't be longer than a year.";
-    if (err) { if (repUI.mode === 'off') continue; return {err: err, bad: [k]}; } // Off keeps only the seasons that make sense
-    seasons[k] = [a.slice(5), b.slice(5)];
+    if (repUI.from[k] === repUI.to[k]) {
+      if (repUI.mode === 'off') continue; // Off keeps only the seasons that make sense
+      return {err: 'Pick an end date for ' + r.presets[k].label + ' that isn’t the same day as the start.', bad: [k]};
+    }
+    seasons[k] = [repUI.from[k], repUI.to[k]];
   }
   if (repUI.mode === 'off') return {schedule: Object.keys(seasons).length ? Object.assign({off: true}, seasons) : 'off'};
   if (!Object.keys(seasons).length) return {err: 'Choose at least one season, or pick Off.', bad: []};
@@ -565,7 +584,7 @@ async function saveReports(){
   const p = reportsPayload();
   if (p.err) {
     Object.assign(repUI, {err: p.err, bad: p.bad, msg: ''}); renderReports(true);
-    const t = app.querySelector(p.bad.length ? '[data-act="rep-from"][data-key="' + p.bad[0] + '"]' : '[data-act="rep-on"]'); if (t) t.focus();
+    const t = app.querySelector(p.bad.length ? '.sp-m[data-sp-key="' + p.bad[0] + '"][data-sp-end="to"]' : '[data-act="rep-on"]'); if (t) t.focus();
     return;
   }
   Object.assign(repUI, {busy: true, err: '', bad: [], msg: ''}); renderReports(true);
@@ -589,14 +608,19 @@ async function saveReports(){
 app.addEventListener('change', e => {
   const el = e.target, act = el && el.dataset && el.dataset.act;
   if (!act || !/^rep-/.test(act) || !data || !data.reports) return;
-  const k = el.dataset.key;
-  if (act === 'rep-mode') repUI.mode = el.value;
-  else if (act === 'rep-on') repUI.on[k] = el.checked;
-  else if (act === 'rep-from') repUI.from[k] = el.value;
-  else if (act === 'rep-to') repUI.to[k] = el.value;
   repUI.dirty = true; repUI.msg = '';
-  if (act === 'rep-mode' || act === 'rep-on') { repUI.err = ''; repUI.bad = []; renderReports(true); } // enables / disables the dates
-  else { repUI.bad = repUI.bad.filter(x => x !== k); el.removeAttribute('aria-invalid'); }
+  if (act === 'rep-mode') repUI.mode = el.value;
+  else if (act === 'rep-on') repUI.on[el.dataset.key] = el.checked;
+  if (act === 'rep-mode' || act === 'rep-on') { repUI.err = ''; repUI.bad = []; renderReports(true); return; } // enables / disables the dates
+  // a month or day: no re-render, so the dropdown keeps focus
+  const k = el.dataset.spKey, end = el.dataset.spEnd;
+  if (el.classList.contains('sp-m')) spFixDays(el);
+  repUI[end][k] = spRead(el.closest('.sp-pick'));
+  const cross = document.getElementById('cross-' + k); if (cross) cross.hidden = !spCrosses(repUI.from[k], repUI.to[k]);
+  if (repUI.bad.indexOf(k) >= 0) {
+    repUI.bad = repUI.bad.filter(x => x !== k);
+    app.querySelectorAll('.sp-pick select[data-sp-key="' + k + '"]').forEach(x => x.removeAttribute('aria-invalid'));
+  }
 });
 
 // a re-render replaces buttons; put focus back on the same control (same action + student/line)

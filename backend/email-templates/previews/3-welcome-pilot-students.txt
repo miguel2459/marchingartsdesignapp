@@ -6,6 +6,7 @@ Your MADA Lessons class GVHS-VIS is ready. Three steps and your students can sta
 
 Field: Your students practice on high school hashes. Change it any time on your dashboard.
 Pilot: January 4 – March 31, 2027. I'll reach out in late January for a quick 15-minute check-in.
+Reports: Mondays, Jan 11 – Apr 5. A progress email with a PDF and CSV. Change the weeks on your dashboard.
 
 1. Add your students: On your dashboard, type each student's first name and last initial. Each one gets a join link right away. Send each student their own link.
 Already on your roster:

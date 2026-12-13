@@ -819,7 +819,7 @@ t('in season: both ends count; a range crossing the new year (Nov 15 -> Feb 28);
 });
 t('reading the cell: blank (pilot / other), off, kept seasons, two seasons, and bad cells -> the class default (never throws)', () => {
   const w = reportWorld();
-  assert.strictEqual(J(sched(w, '', true)), J({ mode: 'seasons', seasons: { winter: ['01-04', '03-31'] } }));
+  assert.strictEqual(J(sched(w, '', true)), J({ mode: 'seasons', seasons: { winter: ['01-11', '04-05'] } }));
   assert.strictEqual(J(sched(w, '', false)), J({ mode: 'always', seasons: {} }));
   ['off', ' OFF ', 'Off'].forEach(x => assert.strictEqual(J(sched(w, x, true)), J({ mode: 'off', seasons: {} }), x));
   assert.strictEqual(J(sched(w, '{"off":true,"fall":["08-01","11-30"]}', true)), J({ mode: 'off', seasons: { fall: ['08-01', '11-30'] } }));
@@ -829,7 +829,7 @@ t('reading the cell: blank (pilot / other), off, kept seasons, two seasons, and 
   const bad = ['{"fall":["02-30","11-30"]}', '{"fall":["08-01"]}', '{"spring":["03-01","05-31"]}', 'fall 8/1-11/30', '{bad json', '[]', '{}',
     '{"off":"yes"}', '{"off":false}', '{"fall":["08-01","11-30"],"winter":"01-05"}', 'null', '42'];
   bad.forEach(x => {
-    assert.strictEqual(J(sched(w, x, true)), J({ mode: 'seasons', seasons: { winter: ['01-04', '03-31'] }, bad: true }), 'pilot: ' + x);
+    assert.strictEqual(J(sched(w, x, true)), J({ mode: 'seasons', seasons: { winter: ['01-11', '04-05'] }, bad: true }), 'pilot: ' + x);
     assert.strictEqual(J(sched(w, x, false)), J({ mode: 'always', seasons: {}, bad: true }), 'other: ' + x);
   });
 });
@@ -842,13 +842,14 @@ t('what is stored: compact JSON in SEASONS order, "off" when nothing is kept, bl
 t('next report: next Monday in a season; Monday before 7am is today, after 7am next week; off -> none; none within a year -> null', () => {
   const at = (iso, raw, pilot) => { const w = reportWorld({ now: iso }); return w.ctx.nextReport_(sched(w, raw, pilot), new w.ctx.Date()); };
   const WED = '2026-12-09T15:00:00Z';
-  assert.strictEqual(at(WED, '', true), '2027-01-04', 'pilot window starts Monday Jan 4');
+  assert.strictEqual(at(WED, '', true), '2027-01-11', 'pilot report weeks start Monday Jan 11');
   assert.strictEqual(at(WED, '', false), '2026-12-14', 'every week');
   assert.strictEqual(at(WED, '{"winter":["11-15","02-28"]}'), '2026-12-14', 'across the new year');
   assert.strictEqual(at(WED, '{"summer":["06-01","08-15"]}'), '2027-06-07');
-  assert.strictEqual(at('2027-01-04T06:59:00Z', '', true), '2027-01-04');
-  assert.strictEqual(at('2027-01-04T07:00:00Z', '', true), '2027-01-11');
-  assert.strictEqual(at('2027-03-29T08:00:00Z', '', true), '2028-01-10', 'after the last Monday: next year');
+  assert.strictEqual(at('2027-01-11T06:59:00Z', '', true), '2027-01-11');
+  assert.strictEqual(at('2027-01-11T07:00:00Z', '', true), '2027-01-18');
+  assert.strictEqual(at('2027-04-05T06:00:00Z', '', true), '2027-04-05', 'Apr 5 is the last pilot report');
+  assert.strictEqual(at('2027-04-05T08:00:00Z', '', true), '2028-01-17', 'after the last Monday: next year');
   assert.strictEqual(at(WED, 'off', true), null);
   assert.strictEqual(at(WED, '{"winter":["02-29","02-29"]}'), null, 'no Monday Feb 29 within a year');
 });
@@ -877,7 +878,7 @@ t('migration: stops (nothing changed) without the Field column, or when column 1
   w.ctx.migrateReportColumns();
   assert.match(w.alerts.pop(), /column 11 of Classes already holds "Notes"/); assert.strictEqual(w.hub.sheets.Classes.get(1, 12), undefined);
 });
-t('approval: a Pilot = Yes request makes a pilot class (Pilot Yes, schedule Jan 4 – Mar 31); others leave both blank', () => {
+t('approval: a Pilot = Yes request makes a pilot class (Pilot Yes, report weeks Jan 11 – Apr 5); others leave both blank', () => {
   const got = ['Yes', ''].map(p => {
     const w = reportWorld(); stubClassMaking(w); post(w, Object.assign({}, SIGNUP));
     w.hub.sheets.Requests.write(3, 16, p);
@@ -885,7 +886,7 @@ t('approval: a Pilot = Yes request makes a pilot class (Pilot Yes, schedule Jan 
     const code = w.hub.sheets.Requests.get(3, 11);
     return [cell(w, code, 11), cell(w, code, 12)];
   });
-  assert.strictEqual(J(got), J([['{"winter":["01-04","03-31"]}', 'Yes'], ['', '']]));
+  assert.strictEqual(J(got), J([['{"winter":["01-11","04-05"]}', 'Yes'], ['', '']]));
 });
 t('approval passes the request\'s program and section to the welcome email', () => {
   const w = reportWorld(); stubClassMaking(w); let info = null;
@@ -894,14 +895,29 @@ t('approval passes the request\'s program and section to the welcome email', () 
   assert.strictEqual(J(info), J({ program: 'Lake View High School', section: 'Visual' }));
 });
 t('Add class… asks "Pilot class? (yes/no)": yes / Y -> pilot; blank / no -> not; Cancel adds nothing', () => {
-  const run = ans => { const w = reportWorld({ prompts: ['NEW-CLS', 'Coach X', 'x@example.com', '', ans] }); stubClassMaking(w); w.ctx.addClass(); return w; };
+  const run = (ans, seasons) => { const w = reportWorld({ prompts: ['NEW-CLS', 'Coach X', 'x@example.com', '', ans, seasons === undefined ? '' : seasons] }); stubClassMaking(w); w.ctx.addClass(); return w; };
   const yes = run('yes');
-  assert.strictEqual(J([cell(yes, 'NEW-CLS', 11), cell(yes, 'NEW-CLS', 12)]), J(['{"winter":["01-04","03-31"]}', 'Yes']));
-  assert.match(yes.alerts.pop(), /Pilot class: yes \(weekly reports Jan 4 – Mar 31\)/);
+  assert.strictEqual(J([cell(yes, 'NEW-CLS', 11), cell(yes, 'NEW-CLS', 12)]), J(['{"winter":["01-11","04-05"]}', 'Yes']));
+  assert.match(yes.alerts.pop(), /Pilot class: yes\.\nWeekly reports: Mondays, Jan 11 – Apr 5 \(winter\)\./);
   assert.strictEqual(cell(run('Y'), 'NEW-CLS', 12), 'Yes');
   ['', 'no', 'maybe'].forEach(a => { const w = run(a); assert.strictEqual(cell(w, 'NEW-CLS', 12), '', a); assert.match(w.alerts.pop(), /Pilot class: no\./); });
   const c = reportWorld({ prompts: ['NEW-CLS', 'Coach X', 'x@example.com', '', null] }); stubClassMaking(c); c.ctx.addClass();
   assert.strictEqual(c.hub.sheets.Classes.table(12).find(r => r[0] === 'NEW-CLS'), undefined);
+});
+t('Add class… asks for seasons: blank = winter (pilot window for pilot classes, the preset otherwise); words in any order and case', () => {
+  const run = (pilot, seasons) => { const w = reportWorld({ prompts: ['NEW-CLS', 'Coach X', 'x@example.com', '', pilot, seasons] }); stubClassMaking(w); w.ctx.addClass(); return w; };
+  assert.strictEqual(cell(run('no', ''), 'NEW-CLS', 11), '{"winter":["01-05","04-15"]}');
+  const two = run('yes', 'Summer,  WINTER');
+  assert.strictEqual(cell(two, 'NEW-CLS', 11), '{"winter":["01-11","04-05"],"summer":["06-01","08-15"]}');
+  assert.match(two.alerts.pop(), /Weekly reports: Mondays, Jan 11 – Apr 5 and Jun 1 – Aug 15 \(winter, summer\)\./);
+  assert.strictEqual(cell(run('no', 'fall, winter, summer'), 'NEW-CLS', 11), '{"fall":["08-01","11-30"],"winter":["01-05","04-15"],"summer":["06-01","08-15"]}');
+});
+t('Add class… seasons: an unknown word or Cancel adds nothing', () => {
+  [['fall, spring', /Stopped: "spring" isn't a season \(fall, winter or summer\)\. Nothing was added\./], [null, null]].forEach(([ans, re]) => {
+    const w = reportWorld({ prompts: ['NEW-CLS', 'Coach X', 'x@example.com', '', 'yes', ans] }); stubClassMaking(w); w.ctx.addClass();
+    assert.strictEqual(w.hub.sheets.Classes.table(12).find(r => r[0] === 'NEW-CLS'), undefined);
+    if (re) assert.match(w.alerts.pop(), re);
+  });
 });
 t('the Pilot column is read leniently (Yes, y, TRUE, x, a checkbox) and is editable by hand', () => {
   const w = reportWorld();
@@ -921,7 +937,7 @@ t('setReports: seasons are stored as compact JSON, logged in short, and the repl
   assert.ok(!logText(w).includes(KEY_A) && !logText(w).includes('Test Coach'));
   assert.strictEqual(setR(w, { winter: ['11-15', '02-28'] }).reports.next, '2026-12-14', 'across the new year');
 });
-t('setReports: off (keeping the seasons), bare "off", and "always" (every week) only for classes that aren\'t pilot', () => {
+t('setReports: off (keeping the seasons), bare "off"; "always" (every week) is refused for every class', () => {
   const w = reportWorld();
   let r = setR(w, { off: true, fall: ['08-01', '11-30'] });
   assert.strictEqual(cell(w, 'MPR-TEST', 11), '{"off":true,"fall":["08-01","11-30"]}');
@@ -929,17 +945,17 @@ t('setReports: off (keeping the seasons), bare "off", and "always" (every week) 
   assert.strictEqual(w.logs.pop()[1], 'MPR-TEST: off (keeps fall 08-01–11-30)');
   setR(w, 'off'); assert.strictEqual(cell(w, 'MPR-TEST', 11), 'off');
   assert.strictEqual(setR(w, 'always').error, 'invalid', 'pilot class');
+  setCell(w, 'RHS-BAND', 11, 'off');
   r = setR(w, 'always', { class: 'RHS-BAND', key: KEY_E });
-  assert.strictEqual(J([r.ok, r.reports.state, r.reports.next]), J([true, 'always', '2026-12-14']));
-  assert.strictEqual(cell(w, 'RHS-BAND', 11), '');
-  assert.strictEqual(w.logs.pop()[1], 'RHS-BAND: every week');
+  assert.strictEqual(r.error, 'invalid', 'not a pilot class either');
+  assert.strictEqual(cell(w, 'RHS-BAND', 11), 'off');
 });
 t('setReports: refuses bad schedules (fake dates, a missing end, an unknown or 4th season, loose formats); nothing written', () => {
   const w = reportWorld();
   [{ fall: ['02-30', '11-30'] }, { fall: ['08-01'] }, { fall: ['08-01', ''] }, { spring: ['03-01', '05-31'] },
     { fall: ['08-01', '11-30'], winter: ['01-05', '04-15'], summer: ['06-01', '08-15'], extra: ['01-01', '01-02'] },
     { fall: ['8-1', '11-30'] }, { fall: ['2026-08-01', '2026-11-30'] }, {}, { off: 'yes' }, { off: false }, [], 'sometimes', null, undefined, 42,
-    { fall: ['08-01', '11-30'], toString: ['01-01', '01-02'] }]
+    { fall: ['08-01', '11-30'], toString: ['01-01', '01-02'] }, { fall: ['08-01', '08-01'] }]
     .forEach(s => { w.cache.delete('rs:MPR-TEST'); assert.strictEqual(setR(w, s).error, 'invalid', J(s)); });
   assert.strictEqual(cell(w, 'MPR-TEST', 11), '');
   assert.strictEqual(setR(w, { fall: ['08-01', '11-30'], winter: ['01-05', '04-15'], summer: ['06-01', '08-15'] }).ok, true, 'three is fine');
@@ -957,11 +973,21 @@ t('setReports: wrong key -> not_found; Google-sheet class -> invalid; own rate l
   assert.strictEqual(setR(m, 'off').error, 'not_ready'); assert.strictEqual(cell(m, 'MPR-TEST', 11), '');
   assert.match(logText(m), /reports_schedule_error/);
 });
+t('legacy: a blank cell on a class that isn\'t a pilot is still every week, and the dashboard is told to ask for a season', () => {
+  const w = reportWorld();
+  const r = w.ctx.dashboard_({ class: 'RHS-BAND', key: KEY_E }).reports;
+  assert.strictEqual(J([r.state, r.next, r.pickSeason, r.seasons]), J(['always', '2026-12-14', true, {}]));
+  setR(w, { fall: ['08-01', '11-30'] }, { class: 'RHS-BAND', key: KEY_E });
+  const after = w.ctx.dashboard_({ class: 'RHS-BAND', key: KEY_E }).reports;
+  assert.strictEqual(J([after.state, after.pickSeason]), J(['seasons', false]), 'once saved, a normal season schedule');
+  assert.strictEqual(w.ctx.sendEmailReports(), 0, 'out of season now (Dec 9)');
+});
 t('dashboard data: reports for email classes (state, seasons, next, pilot, presets); none for Google-sheet classes', () => {
   const w = reportWorld();
   const d = w.ctx.dashboard_({ class: 'MPR-TEST', key: KEY_A });
-  assert.strictEqual(J(d.reports), J({ state: 'seasons', seasons: { winter: ['01-04', '03-31'] }, next: '2027-01-04', pilot: true,
-    presets: { fall: { label: 'Fall', from: '08-01', to: '11-30' }, winter: { label: 'Winter', from: '01-05', to: '04-15' }, summer: { label: 'Summer', from: '06-01', to: '08-15' } } }));
+  assert.strictEqual(J(d.reports), J({ state: 'seasons', seasons: { winter: ['01-11', '04-05'] }, next: '2027-01-11', pilot: true,
+    presets: { fall: { label: 'Fall', from: '08-01', to: '11-30' }, winter: { label: 'Winter', from: '01-05', to: '04-15' }, summer: { label: 'Summer', from: '06-01', to: '08-15' } },
+    pickSeason: false }));
   assert.strictEqual(w.ctx.dashboard_({ class: 'GVHS-VIS', key: KEY_B }).reports, null);
 });
 
@@ -979,10 +1005,10 @@ t('stop link: off keeps the seasons; back on restores them; logs reports_off / r
   const w = reportWorld(); const n = w.logs.length;
   let r = stop(w, false);
   assert.strictEqual(J(r), J({ ok: true, classCode: 'MPR-TEST', on: false, next: null }));
-  assert.strictEqual(cell(w, 'MPR-TEST', 11), '{"off":true,"winter":["01-04","03-31"]}', 'blank pilot cell: the pilot window is kept');
+  assert.strictEqual(cell(w, 'MPR-TEST', 11), '{"off":true,"winter":["01-11","04-05"]}', 'blank pilot cell: the pilot window is kept');
   r = stop(w, true);
-  assert.strictEqual(J(r), J({ ok: true, classCode: 'MPR-TEST', on: true, next: '2027-01-04' }));
-  assert.strictEqual(cell(w, 'MPR-TEST', 11), '{"winter":["01-04","03-31"]}');
+  assert.strictEqual(J(r), J({ ok: true, classCode: 'MPR-TEST', on: true, next: '2027-01-11' }));
+  assert.strictEqual(cell(w, 'MPR-TEST', 11), '{"winter":["01-11","04-05"]}');
   assert.strictEqual(J(w.logs.slice(n)), J([['reports_off', 'MPR-TEST'], ['reports_on', 'MPR-TEST']]));
   stop(w, true); assert.strictEqual(w.logs.length, n + 2, 'already on: nothing written or logged');
 });
@@ -1007,13 +1033,24 @@ t('stop link: wrong or another class\'s signature, no secret yet, inactive or Go
   assert.strictEqual(cell(w, 'MPR-TEST', 11), '');
   assert.ok(w.logs.filter(l => l[0] === 'reports_link_failed').length >= 3);
 });
-t('stop link: own rate limits (10 per class, 60 overall per 10 minutes); busy lock -> busy', () => {
+t('stop link: valid links count per class (10 per 10 minutes); other classes unaffected', () => {
   const w = reportWorld();
   for (let i = 0; i < 10; i++) assert.strictEqual(stop(w, i % 2 === 1).ok, true);
   assert.strictEqual(stop(w, false).error, 'try_later');
   assert.strictEqual(stop(w, false, { class: 'LVHS-VIS', sig: sigOf(w, 'LVHS-VIS') }).ok, true, 'other classes still work');
-  w.cache.set('rl:*', '60');
-  assert.strictEqual(stop(w, false, { class: 'RHS-BAND', sig: sigOf(w, 'RHS-BAND') }).error, 'try_later');
+  assert.strictEqual(w.cache.get('rl:*'), undefined, 'valid links never count toward the all-classes bucket');
+});
+t('stop link: failed signatures count only toward the all-classes bucket (60), so fakes can\'t lock out one class', () => {
+  const w = reportWorld(); const real = sigOf(w, 'MPR-TEST');
+  for (let i = 0; i < 30; i++) assert.strictEqual(stop(w, false, { sig: 'Z'.repeat(32) }).error, 'not_found');
+  assert.strictEqual(w.cache.get('rl:MPR-TEST'), undefined, 'fakes for MPR-TEST never touch its own bucket');
+  assert.strictEqual(stop(w, false, { sig: real }).ok, true, 'the real coach still gets in');
+  for (let i = 0; i < 30; i++) stop(w, false, { class: 'LVHS-VIS', sig: 'Z'.repeat(32) });
+  assert.strictEqual(w.cache.get('rl:*'), '60');
+  assert.strictEqual(stop(w, true, { sig: real }).error, 'try_later', 'past 60 failures everyone waits');
+  assert.strictEqual(stop(w, false, { sig: 'Z'.repeat(32) }).error, 'try_later');
+});
+t('stop link: busy lock -> busy', () => {
   const b = reportWorld(); const sg = sigOf(b, 'MPR-TEST'); b.lockState.free = false;
   assert.strictEqual(stop(b, false, { sig: sg }).error, 'busy');
 });
@@ -1036,8 +1073,11 @@ t('reports: only classes in season and not off get one; counts are logged (no na
   assert.strictEqual(J(v.mails.map(m => m.to).sort()), J(['rae@example.com', 't@example.com']));
   assert.strictEqual(J(v.logs.filter(l => l[0] === 'reports').pop()), J(['reports', 'sent 2, skipped 1 (1 off, 0 out of season); 1 unreadable schedule (used the class default)']));
 });
-t('reports: Monday Jan 4, 2027 (the first pilot Monday) the pilot classes get theirs', () => {
-  const w = reportWorld({ now: '2027-01-04T15:00:00Z' });
+t('reports: Monday Jan 4, 2027 (launch day) pilot classes get none; Monday Jan 11 (the first report week) they do', () => {
+  const a = reportWorld({ now: '2027-01-04T15:00:00Z' });
+  a.ctx.sendEmailReports();
+  assert.strictEqual(J(a.mails.map(m => m.to)), J(['rae@example.com']), 'only the every-week class');
+  const w = reportWorld({ now: '2027-01-11T15:00:00Z' });
   w.ctx.sendEmailReports();
   assert.strictEqual(J(w.mails.map(m => m.to).sort()), J(['lee@example.com', 'rae@example.com', 't@example.com']));
 });
@@ -1080,7 +1120,9 @@ t('welcome (email-reports pilot class): kit layout, field + pilot box, three ste
   assert.ok(m.body && m.htmlBody.includes('I approved your class for Rae High · Full band.'));
   assert.ok(m.htmlBody.includes('Your students practice on <b>college hashes</b>. Change it any time on your dashboard.'));
   assert.ok(m.htmlBody.includes("January 4 – March 31, 2027.</b> I'll reach out in late January for a quick 15-minute check-in."));
-  assert.ok(m.body.includes("Pilot: January 4 – March 31, 2027. I'll reach out in late January for a quick 15-minute check-in."));
+  assert.ok(m.body.includes("Pilot: January 4 – March 31, 2027. I'll reach out in late January for a quick 15-minute check-in."), 'pilot window unchanged');
+  assert.ok(m.htmlBody.includes('Reports</td>') && m.htmlBody.includes('<b>Mondays, Jan 11 – Apr 5.</b> A progress email with a PDF and CSV. Change the weeks on your dashboard.'));
+  assert.ok(m.body.includes('Reports: Mondays, Jan 11 – Apr 5. A progress email with a PDF and CSV. Change the weeks on your dashboard.'));
   ['Add your students', 'Bookmark your dashboard', 'Preview the lesson', 'Add and remove students on your dashboard. Questions? Just reply.',
     'Keep your dashboard and preview links to yourself'].forEach(x => assert.ok(m.htmlBody.includes(x) && m.body.includes(x), x));
   assert.ok(!m.htmlBody.includes('Already on your roster'), 'no table');
@@ -1095,6 +1137,17 @@ t('welcome: students already on the roster get the join-link table; no pilot row
   assert.match(m.body, /Already on your roster:\nAva R\. \([A-Z0-9]{5}\): https:/);
   assert.ok(!m.body.includes('Ben T.'), 'inactive students left out');
   assert.ok(!m.htmlBody.includes('January 4 – March 31') && m.htmlBody.includes('I approved your class MPR-TEST.'));
+  assert.ok(m.body.includes('Reports: Every Monday.'), 'its own schedule: blank and not pilot -> every week');
+});
+t('welcome Reports row follows the class\'s own schedule: two seasons, off, every week (older class)', () => {
+  const w = reportWorld();
+  const say = (raw, pilot) => { w.ctx.sendWelcome_(Object.assign(cls12(w, 'RHS-BAND'), { reports: raw, pilot: pilot }), ''); return /Reports: ([^\n]*)/.exec(w.mails.pop().body)[1]; };
+  assert.strictEqual(say('{"fall":["08-01","11-30"],"winter":["01-11","04-05"]}'), 'Mondays, Aug 1 – Nov 30 and Jan 11 – Apr 5. A progress email with a PDF and CSV. Change the weeks on your dashboard.');
+  assert.strictEqual(say('{"fall":["08-01","11-30"],"winter":["01-11","04-05"],"summer":["06-01","08-15"]}').split('.')[0], 'Mondays, Aug 1 – Nov 30, Jan 11 – Apr 5 and Jun 1 – Aug 15');
+  assert.strictEqual(say('off'), 'Off. Turn them on from your dashboard.');
+  assert.strictEqual(say(''), 'Every Monday. A progress email with a PDF and CSV. Change the weeks on your dashboard.');
+  assert.strictEqual(say('', true).split('.')[0], 'Mondays, Jan 11 – Apr 5');
+  const g = cls12(w, 'GVHS-VIS'); w.ctx.sendWelcome_(g, ''); assert.ok(!/Reports/.test(w.mails.pop().body), 'Google-sheet classes: no Reports row');
 });
 t('welcome: Google-sheet classes get the kit\'s sheet version, unchanged from Unity6_Dev apart from the address', () => {
   const vm = require('vm'), ctx = {};
@@ -1149,9 +1202,23 @@ t('launch: confirm lists the count and codes (pilot, active, with key; never MPR
   assert.strictEqual(J(w.mails.map(m => m.to)), J(['lee@example.com', 'rae@example.com']));
   assert.ok(w.mails[0].htmlBody.includes('#class=LVHS-VIS&amp;key=' + KEY_D) && w.mails[1].htmlBody.includes('#class=RHS-BAND&amp;key=' + KEY_E));
   assert.ok(w.mails.every(m => m.subject === 'The MADA Lessons pilot starts today' && m.body.includes("I'll reach out in late January for a quick 15-minute check-in.")));
+  assert.ok(w.mails.every(m => m.body.includes('Your first one comes Monday, Jan 11: a one-page summary')), 'pilot window: first report Jan 11');
   assert.strictEqual(J(w.logs.filter(l => /^pilot_launch/.test(l[0]))), J([['pilot_launch', 'sent 2 of 2, failed 0']]));
   assert.match(w.alerts.pop(), /^Sent 2 of 2\. None failed\.$/);
   assert.strictEqual(w.props.has('PILOT_LAUNCH_RUNNING'), false);
+});
+t('launch: each class gets its own first report date, or "start in your season" if none falls in the pilot', () => {
+  const w = reportWorld({ now: '2027-01-04T14:00:00Z' });
+  setCell(w, 'RHS-BAND', 12, 'Yes'); setCell(w, 'RHS-BAND', 11, '{"winter":["02-01","03-31"]}');
+  setCell(w, 'LVHS-VIS', 11, '{"fall":["08-01","11-30"]}');
+  w.ctx.sendPilotLaunch();
+  const by = to => w.mails.find(m => m.to === to);
+  assert.ok(by('rae@example.com').body.includes('Your first one comes Monday, Feb 1'));
+  assert.ok(by('rae@example.com').htmlBody.includes('First weekly report: Monday, Feb 1.'), 'preheader');
+  const lee = by('lee@example.com');
+  assert.ok(lee.body.includes('Weekly reports start in your season.') && !lee.body.includes('first one comes'));
+  const off = reportWorld({ now: '2027-01-04T14:00:00Z' }); setCell(off, 'LVHS-VIS', 11, 'off'); off.ctx.sendPilotLaunch();
+  assert.ok(off.mails[0].body.includes('Weekly reports start in your season.'), 'reports off');
 });
 t('launch: warns when already sent (with when) and when today isn\'t January 4; No sends nothing', () => {
   const w = reportWorld({ now: '2027-01-05T16:30:00Z', confirms: ['NO'], props: { PILOT_LAUNCH_SENT: JSON.stringify({ at: '2027-01-04T14:58:00Z', sent: 3 }) } });
@@ -1192,6 +1259,100 @@ t('time zone: menu alerts say how to fix it when the project isn\'t on America/L
   w.ctx.Session = { getScriptTimeZone: () => 'America/Los_Angeles', getEffectiveUser: () => ({ getEmail: () => 'x' }) };
   w.ctx.sendEmailReportsNow();
   assert.ok(!/time zone/.test(w.alerts.pop()));
+});
+
+// ---- Phase 2b: Requests column 19 (report seasons from the pilot sign-up) ----
+function reqWorld(withCol19) {
+  const w = reportWorld();
+  w.hub.sheets.Requests.write(1, 18, 'Field');
+  if (withCol19) w.hub.sheets.Requests.write(1, 19, 'Report schedule');
+  return w;
+}
+const PICKED = { winter: ['01-11', '04-05'], fall: ['08-15', '11-20'] };
+t('Requests migration: adds Report schedule (19); 1-18 untouched; safe to re-run', () => {
+  const w = reqWorld(false); const before = dump(w.hub.sheets.Requests, 18);
+  w.ctx.migrateRequestScheduleColumn();
+  assert.strictEqual(w.hub.sheets.Requests.get(1, 19), 'Report schedule');
+  assert.strictEqual(dump(w.hub.sheets.Requests, 18), before);
+  assert.strictEqual(J(w.logs.filter(l => l[0] === 'migrate').pop()), J(['migrate', 'Requests: added Report schedule (19)']));
+  w.ctx.migrateRequestScheduleColumn();
+  assert.match(w.alerts.pop(), /already has Report schedule \(column 19\)\. Nothing to add\./);
+});
+t('Requests migration: stops (nothing changed) without the Field column, or when column 19 holds something else', () => {
+  const w = reportWorld(); // Requests has 17 columns
+  w.ctx.migrateRequestScheduleColumn();
+  assert.match(w.alerts.pop(), /column 18 of Requests is ""[\s\S]*Add Field columns[\s\S]*Nothing changed\./);
+  assert.strictEqual(w.hub.sheets.Requests.get(1, 19), undefined);
+  const o = reqWorld(false); o.hub.sheets.Requests.write(1, 19, 'Notes 2');
+  o.ctx.migrateRequestScheduleColumn();
+  assert.match(o.alerts.pop(), /column 19 of Requests already holds "Notes 2"\. Nothing changed\./);
+  const h = reqWorld(false); h.hub.sheets.Requests.write(1, 4, 'Group');
+  h.ctx.migrateRequestScheduleColumn();
+  assert.match(h.alerts.pop(), /column 4 of Requests is "Group"/); assert.strictEqual(h.hub.sheets.Requests.get(1, 19), undefined);
+});
+t('sign-up: seasons go to column 19 as compact JSON (season order); admin alert lists them', () => {
+  const w = reqWorld(true);
+  assert.strictEqual(post(w, Object.assign({}, SIGNUP, { schedule: PICKED })).ok, true);
+  assert.strictEqual(w.hub.sheets.Requests.get(3, 19), '{"fall":["08-15","11-20"],"winter":["01-11","04-05"]}');
+  const admin = w.mails.find(m => m.to === 'contact@mprstudios.com');
+  assert.ok(admin.htmlBody.includes('<li>Report seasons: Fall Aug 15 – Nov 20, Winter Jan 11 – Apr 5</li>'), admin.htmlBody);
+});
+t('sign-up: no schedule (an older cached page) still works; column 19 blank; admin alert says none given', () => {
+  const w = reqWorld(true);
+  assert.strictEqual(post(w, Object.assign({}, SIGNUP)).ok, true);
+  assert.strictEqual(w.hub.sheets.Requests.get(3, 19), undefined);
+  assert.ok(w.mails[0].htmlBody.includes('<li>Report seasons: none given (the pilot window)</li>'));
+});
+t('sign-up: a bad schedule is refused (nothing written, no email)', () => {
+  [{}, { off: true, winter: ['01-11', '04-05'] }, { winter: ['01-11', '01-11'] }, { winter: ['1-11', '04-05'] }, { spring: ['03-01', '05-01'] },
+    { winter: ['02-30', '04-05'] }, 'winter', [['01-11', '04-05']], { winter: ['01-11'] }].forEach(sc => {
+    const w = reqWorld(true);
+    assert.strictEqual(post(w, Object.assign({}, SIGNUP, { schedule: sc })).error, 'invalid', J(sc));
+    assert.strictEqual(w.hub.sheets.Requests.table(19).length, 2, 'nothing written'); assert.strictEqual(w.mails.length, 0);
+  });
+});
+t('sign-up before the Requests migration: accepted, column 19 left alone, seasons still in the admin alert', () => {
+  const w = reqWorld(false);
+  assert.strictEqual(post(w, Object.assign({}, SIGNUP, { schedule: PICKED })).ok, true);
+  assert.strictEqual(w.hub.sheets.Requests.get(3, 19), undefined);
+  assert.match(w.mails[0].htmlBody, /Report seasons: Fall Aug 15 – Nov 20, Winter Jan 11 – Apr 5/);
+});
+t('sign-up: columns 1-18 written exactly as on Unity6_Dev (Phase 2)', () => {
+  const base = path.join(os.tmpdir(), 'mada-hub-unity6dev-2.gs');
+  fs.writeFileSync(base, execFileSync('git', ['show', 'Unity6_Dev:backend/results-hub/Code.gs'], { cwd: ROOT }));
+  const a = load(base, fieldWorld(), { seed: 7 }), b = fw(); a.ctx.syncRosters();
+  a.hub.sheets.Requests.write(1, 18, 'Field'); b.hub.sheets.Requests.write(1, 18, 'Field'); b.hub.sheets.Requests.write(1, 19, 'Report schedule');
+  post(a, Object.assign({ field: 'college' }, SIGNUP)); post(b, Object.assign({ field: 'college', schedule: PICKED }, SIGNUP));
+  assert.strictEqual(dump(b.hub.sheets.Requests, 18), dump(a.hub.sheets.Requests, 18));
+});
+t('approval copies Requests 19 to Classes 11; blank or bad -> the class default (pilot window for pilot classes)', () => {
+  const got = [[J(PICKED), 'Yes'], ['', 'Yes'], ['{"winter":["01-11"]}', 'Yes'], ['not json', ''], [J({ summer: ['06-01', '08-15'] }), '']].map(([v, pilot]) => {
+    const w = reqWorld(true); stubClassMaking(w);
+    post(w, Object.assign({}, SIGNUP));
+    w.hub.sheets.Requests.write(3, 16, pilot); w.hub.sheets.Requests.write(3, 19, v);
+    w.ctx.approveRequest_(w.hub.sheets.Requests, 3);
+    return cell(w, w.hub.sheets.Requests.get(3, 11), 11);
+  });
+  assert.strictEqual(J(got), J(['{"fall":["08-15","11-20"],"winter":["01-11","04-05"]}', '{"winter":["01-11","04-05"]}', '{"winter":["01-11","04-05"]}', '',
+    '{"summer":["06-01","08-15"]}']));
+});
+t('approval without column 19 (migration not run): the class default', () => {
+  const w = reqWorld(false); stubClassMaking(w);
+  post(w, Object.assign({}, SIGNUP)); w.hub.sheets.Requests.write(3, 16, 'Yes');
+  w.ctx.approveRequest_(w.hub.sheets.Requests, 3);
+  assert.strictEqual(cell(w, w.hub.sheets.Requests.get(3, 11), 11), '{"winter":["01-11","04-05"]}');
+});
+
+// ---- the season picker: one copy in the dashboard, one in the pilot page ----
+t('season-picker block is the same in docs/coach/dashboard and docs/pilot', () => {
+  const grab = f => { const h = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
+    const m = /\/\* season-picker:[\s\S]*?\/\* end season-picker \*\//.exec(h); assert.ok(m, f); return m[0]; };
+  const a = grab('docs/coach/dashboard/index.html'), b = grab('docs/pilot/index.html');
+  assert.strictEqual(a, b);
+  const sp = new Function(a + '; return {spDayOptions, spLabel, spCrosses};')();
+  assert.strictEqual((sp.spDayOptions(2, 29).match(/<option/g) || []).length, 29, 'February allows 29');
+  assert.strictEqual((sp.spDayOptions(4, 1).match(/<option/g) || []).length, 30);
+  assert.strictEqual(sp.spLabel('01-11'), 'Jan 11'); assert.strictEqual(sp.spCrosses('11-15', '02-28'), true); assert.strictEqual(sp.spCrosses('01-11', '04-05'), false);
 });
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
