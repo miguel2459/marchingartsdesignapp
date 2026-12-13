@@ -65,7 +65,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
   window.fetch=()=>Promise.reject(new TypeError('offline (test)'));
   if(q.get('freeze')){window.requestAnimationFrame=()=>0;}
   if(location.pathname.includes('/lessons/')){localStorage.clear();
-    localStorage.setItem('mpr-class-v1',JSON.stringify({classCode:'TEST-01',studentId:'S000000000001',name:'Alex R.',joinedAt:'2026-01-01T00:00:00Z'}));
+    localStorage.setItem('mpr-class-v1',JSON.stringify({classCode:'TEST-01',studentId:'S000000000001',name:'Alex R.',field:'college',joinedAt:'2026-01-01T00:00:00Z'}));
     localStorage.setItem('cb-lesson-v1',JSON.stringify({name:'',hash:'college',grid:true,best:{1:8,2:10,3:10},unlocked:4,owner:'S000000000001',l2v:2,l3v:3}));}
   if(location.pathname.includes('/try/'))localStorage.removeItem('mpr-demo-v1');})();`;
 
@@ -189,8 +189,8 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
         await load(`${ver === 'before' ? '/__before' : ''}/lessons/field-reading/?seed=5&freeze=1`);
         // The class chip in the header is hidden in both versions: its left edge differed by a few pixels between two loads of the
         // same unchanged page (a before-vs-before control run). The style goes in <head>, so the compared body DOM is untouched.
-        const snap = async label => { await ev(`window.scrollTo(0,0)`); await ev(`(()=>{if(!document.getElementById('t-mask')){const m=document.createElement('style');m.id='t-mask';m.textContent='#clsChip{visibility:hidden}';document.head.appendChild(m);}return document.fonts.ready.then(()=>1)})()`); await sleep(350);
-          out.push({ label, png: await shot(null, true), dom: await ev(`[...document.body.children].filter(e=>e.tagName!=='SCRIPT').map(e=>e.outerHTML).join('\\n')`) }); };
+        const snap = async label => { await ev(`window.scrollTo(0,0)`); await ev(`(()=>{if(!document.getElementById('t-mask')){const m=document.createElement('style');m.id='t-mask';m.textContent='#clsChip{visibility:hidden}.foot label:has(#hashSel){display:none}';document.head.appendChild(m);}return document.fonts.ready.then(()=>1)})()`); await sleep(350);
+          out.push({ label, png: await shot(null, true), dom: await ev(`[...document.body.children].filter(e=>e.tagName!=='SCRIPT').map(e=>{const c=e.cloneNode(true);c.querySelectorAll('label:has(#hashSel)').forEach(x=>x.remove());return c.outerHTML.replace(/>\\s+</g,'><')}).join('\\n')`) }); };
         await snap('intro');
         for (const n of [1, 2, 3, 4]) {
           await ev(`document.querySelector('[data-act=goto][data-n="${n}"]').click()`); await snap(`L${n} learn`);

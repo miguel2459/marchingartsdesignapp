@@ -624,5 +624,156 @@ t('same first name + initial and a renamed student keep separate activity (match
   assert.strictEqual(row('Saaaaaaaaaaa1')[2], '8 of 8');
 });
 
+/* ============ 11. Class field (hs / college) ============ */
+console.log('\n11. Class field: migration, sign-up, approval, endpoints, setField');
+const REQ_H17 = ['Received', 'Coach name', 'Coach email', 'Group name', 'Section', 'Location', 'Est. students', 'Access', 'Student names', 'Notes',
+  'Class code', 'Approve', 'Status', 'Coach sheet link', 'Title / role', 'Pilot', 'Agreed to terms'];
+/** world() plus a Requests tab with the pilot columns (1-17) and one old approved request; Classes as before (9 columns). */
+function fieldWorld(reqHeader) {
+  const wd = world();
+  wd.hub.Requests = [reqHeader || REQ_H17, [new Date('2026-11-01T00:00:00Z'), 'Old Coach', 'old@example.com', 'Old HS', 'Visual', 'Town', 20, 'Email reports', '', '',
+    'OHS-VIS', true, 'Approved', 'u', 'Director', 'Yes', 'Yes']];
+  return wd;
+}
+const fw = (opts, wd) => { const w = load(NEW, wd || fieldWorld(), Object.assign({ seed: 7 }, opts)); w.ctx.syncRosters(); return w; };
+const stubClassMaking = w => {
+  w.ctx.createCoachSheet_ = () => ({ id: 'SN', url: 'https://example.com/new', shareNote: '' });
+  w.ctx.writeStartHere_ = () => {}; w.ctx.sendWelcome_ = () => {};
+  w.files.SN = { getSheetByName: () => null };
+};
+const clsRow = (w, code) => w.hub.sheets.Classes.table(10).find(r => r[0] === code);
+const SIGNUP = { type: 'signup', pilot: true, agreed: true, coachName: 'Pat Lee', title: 'Director', email: 'pat@example.com',
+  groupName: 'Lake View High School', section: 'Visual', location: 'Town, ST', estStudents: '30', notes: '' };
+
+t('migration: adds Field to Requests (18) and Classes (10), existing classes get hs, columns 1-17 / 1-9 untouched', () => {
+  const w = fw(); const rq = dump(w.hub.sheets.Requests, 17), cs = dump(w.hub.sheets.Classes, 9);
+  w.ctx.migrateFieldColumns();
+  assert.strictEqual(w.hub.sheets.Requests.get(1, 18), 'Field');
+  assert.strictEqual(w.hub.sheets.Classes.get(1, 10), 'Field');
+  assert.deepStrictEqual(['MPR-TEST', 'GVHS-VIS', 'OLD-BAND'].map(c => clsRow(w, c)[9]), ['hs', 'hs', 'hs']);
+  assert.strictEqual(dump(w.hub.sheets.Requests, 17), rq); assert.strictEqual(dump(w.hub.sheets.Classes, 9), cs);
+  assert.strictEqual(w.hub.sheets.Requests.get(2, 18), undefined, 'old requests are left alone');
+  assert.deepStrictEqual(w.logs.filter(l => l[0] === 'migrate'), [['migrate', 'Field: added Requests column 18, Classes column 10; 3 classes set to hs']]);
+});
+t('migration: safe to re-run; a class already on college keeps it', () => {
+  const w = fw(); w.ctx.migrateFieldColumns(); w.hub.sheets.Classes.write(2, 10, 'college');
+  const before = dump(w.hub.sheets.Classes, 10); w.ctx.migrateFieldColumns();
+  assert.strictEqual(dump(w.hub.sheets.Classes, 10), before);
+  assert.match(w.alerts[w.alerts.length - 1], /already there[\s\S]*0 classes/);
+});
+t('migration: stops (nothing changed) when Requests has no pilot columns yet', () => {
+  const w = fw({}, fieldWorld(REQ_H17.slice(0, 14)));
+  w.ctx.migrateFieldColumns();
+  assert.match(w.alerts[0], /column 15 of Requests[\s\S]*Add pilot columns to Requests/);
+  assert.strictEqual(w.hub.sheets.Requests.get(1, 18), undefined); assert.strictEqual(w.hub.sheets.Classes.get(1, 10), undefined);
+  assert.strictEqual(clsRow(w, 'MPR-TEST')[9], '');
+});
+t('migration: stops when a Classes header is not what it expects', () => {
+  const w = fw(); w.hub.sheets.Classes.write(1, 3, 'Email');
+  w.ctx.migrateFieldColumns();
+  assert.match(w.alerts[0], /column 3 of Classes is "Email"/);
+  assert.strictEqual(w.hub.sheets.Requests.get(1, 18), undefined, 'Requests untouched too');
+});
+t('sign-up: field college / hs / winter / missing / toString -> column 18 college / hs / hs / hs / hs', () => {
+  const got = ['college', 'hs', 'winter', undefined, 'toString'].map(f => {
+    const w = fw(); const b = Object.assign({}, SIGNUP); if (f !== undefined) b.field = f;
+    assert.strictEqual(post(w, b).ok, true); return w.hub.sheets.Requests.get(3, 18);
+  });
+  assert.deepStrictEqual(got, ['college', 'hs', 'hs', 'hs', 'hs']);
+});
+t('sign-up: columns 1-17 written exactly as before this change (baseline Code.gs from Unity6_Dev)', () => {
+  const base = path.join(os.tmpdir(), 'mada-hub-unity6dev.gs');
+  fs.writeFileSync(base, execFileSync('git', ['show', 'Unity6_Dev:backend/results-hub/Code.gs'], { cwd: ROOT }));
+  const a = load(base, fieldWorld(), { seed: 7 }), b = fw(); a.ctx.syncRosters();
+  post(a, Object.assign({}, SIGNUP)); post(b, Object.assign({ field: 'college' }, SIGNUP));
+  assert.strictEqual(dump(b.hub.sheets.Requests, 17), dump(a.hub.sheets.Requests, 17));
+});
+t('sign-up emails: admin alert and confirmation name the field (pilot and older form)', () => {
+  const w = fw(); post(w, Object.assign({ field: 'college' }, SIGNUP));
+  const [admin, coach] = w.mails;
+  assert.ok(admin.htmlBody.includes('<li>Field: College hashes (front hash 32 steps)</li>'), 'admin alert');
+  assert.ok(coach.to === 'pat@example.com' && coach.htmlBody.includes('<b>college hashes</b> (the front hash is 32 steps from the front sideline)') &&
+    coach.htmlBody.includes('change this any time on your dashboard'), 'confirmation');
+  const w2 = fw(); post(w2, Object.assign({}, SIGNUP, { pilot: false, title: '', access: 'email' }));
+  assert.ok(w2.mails[0].htmlBody.includes('Field: High school hashes (front hash 28 steps)'));
+  assert.ok(w2.mails[1].htmlBody.includes('<b>high school hashes</b> (the front hash is 28 steps'));
+});
+t('approval copies the request\'s field to Classes column 10 (read leniently; blank -> hs)', () => {
+  const got = ['College hashes', '', 'college', 'HS'].map((f, i) => {
+    const w = fw(); stubClassMaking(w); post(w, Object.assign({}, SIGNUP));
+    w.hub.sheets.Requests.write(3, 18, f);
+    w.ctx.approveRequest_(w.hub.sheets.Requests, 3);
+    return clsRow(w, w.hub.sheets.Requests.get(3, 11))[9];
+  });
+  assert.deepStrictEqual(got, ['college', 'hs', 'college', 'hs']);
+});
+t('MPR > Add class… asks for the field (college; blank -> hs)', () => {
+  const run = ans => { const w = fw({ prompts: ['NEW-CLS', 'Coach X', 'x@example.com', ans] }); stubClassMaking(w); w.ctx.addClass(); return w; };
+  const w = run('college');
+  assert.strictEqual(clsRow(w, 'NEW-CLS')[9], 'college');
+  assert.match(w.alerts[w.alerts.length - 1], /NEW-CLS is ready \(college hashes\)/);
+  assert.strictEqual(clsRow(run(''), 'NEW-CLS')[9], 'hs');
+  const c = fw({ prompts: ['NEW-CLS', 'Coach X', 'x@example.com', null] }); stubClassMaking(c); c.ctx.addClass();
+  assert.strictEqual(clsRow(c, 'NEW-CLS'), undefined, 'Cancel on the field prompt adds nothing');
+});
+t('join, progress, coachcheck and dashboard return the class field (blank -> hs)', () => {
+  const w = fw(); w.hub.sheets.Classes.write(2, 10, 'college');
+  const code = w.hub.sheets.Students.table(5).find(r => r[0] === 'S111111111111')[3];
+  assert.strictEqual(w.ctx.join_({ class: 'MPR-TEST', code }).field, 'college');
+  assert.strictEqual(w.ctx.progress_({ class: 'MPR-TEST', student: 'S111111111111' }).field, 'college');
+  assert.strictEqual(JSON.stringify(w.ctx.coachCheck_({ class: 'MPR-TEST', key: KEY_A })), JSON.stringify({ ok: true, classCode: 'MPR-TEST', field: 'college' }));
+  assert.strictEqual(w.ctx.dashboard_({ class: 'MPR-TEST', key: KEY_A }).field, 'college');
+  assert.strictEqual(w.ctx.coachCheck_({ class: 'GVHS-VIS', key: KEY_B }).field, 'hs', 'blank cell');
+});
+const setF = (w, f, extra) => post(w, Object.assign({ type: 'class', op: 'setField', class: 'MPR-TEST', key: KEY_A, field: f }, extra));
+t('setField: hs -> college writes Classes column 10 and logs "field_change MPR-TEST: hs -> college" (no names, no key)', () => {
+  const w = fw(); w.ctx.migrateFieldColumns(); const n = w.logs.length;
+  assert.deepStrictEqual(setF(w, 'college'), { ok: true, classCode: 'MPR-TEST', field: 'college', changed: true });
+  assert.strictEqual(clsRow(w, 'MPR-TEST')[9], 'college');
+  assert.deepStrictEqual(w.logs.slice(n), [['field_change', 'MPR-TEST: hs -> college']]);
+  assert.ok(!logText(w).includes(KEY_A) && !logText(w).includes('Test Coach'));
+  assert.strictEqual(clsRow(w, 'GVHS-VIS')[9], 'hs', 'other classes untouched');
+  assert.deepStrictEqual(setF(w, 'hs'), { ok: true, classCode: 'MPR-TEST', field: 'hs', changed: true });
+  assert.deepStrictEqual(w.logs[w.logs.length - 1], ['field_change', 'MPR-TEST: college -> hs']);
+});
+t('setField: the same field again changes and logs nothing (blank cell counts as hs)', () => {
+  const w = fw(); const n = w.logs.length;
+  assert.deepStrictEqual(setF(w, 'hs'), { ok: true, classCode: 'MPR-TEST', field: 'hs', changed: false });
+  assert.strictEqual(w.logs.length, n); assert.strictEqual(clsRow(w, 'MPR-TEST')[9], '');
+});
+t('setField: wrong key, unknown class, inactive class -> not_found; nothing written', () => {
+  const w = fw();
+  assert.strictEqual(setF(w, 'college', { key: 'f'.repeat(40) }).error, 'not_found');
+  assert.strictEqual(setF(w, 'college', { class: 'NOPE-CLS' }).error, 'not_found');
+  assert.strictEqual(setF(w, 'college', { class: 'OLD-BAND', key: 'c'.repeat(40) }).error, 'not_found');
+  assert.strictEqual(setF(w, 'college', { key: '' }).error, 'not_found');
+  assert.ok(w.hub.sheets.Classes.table(10).slice(1).every(r => r[9] === ''));
+});
+t('setField: winter, missing, toString, an object -> invalid; nothing written', () => {
+  const w = fw();
+  ['winter', undefined, 'toString', 'HS', { a: 1 }].forEach(f => assert.strictEqual(setF(w, f).error, 'invalid', String(f)));
+  assert.strictEqual(clsRow(w, 'MPR-TEST')[9], '');
+});
+t('setField: own rate limit (cf:, 10 per 10 min) that leaves the dashboard\'s untouched', () => {
+  const w = fw();
+  for (let i = 0; i < 10; i++) assert.strictEqual(setF(w, i % 2 ? 'hs' : 'college').ok, true);
+  assert.strictEqual(setF(w, 'college').error, 'try_later');
+  assert.strictEqual(w.cache.get('d:MPR-TEST'), undefined);
+  assert.strictEqual(w.ctx.coachCheck_({ class: 'MPR-TEST', key: KEY_A }).ok, true, 'dashboard and coachcheck still work');
+});
+t('setField: lock busy -> busy, nothing written; unknown op -> unknown_op', () => {
+  const w = fw(); w.lockState.free = false;
+  assert.strictEqual(setF(w, 'college').error, 'busy'); assert.strictEqual(clsRow(w, 'MPR-TEST')[9], '');
+  w.lockState.free = true;
+  assert.strictEqual(post(w, { type: 'class', op: 'rename', class: 'MPR-TEST', key: KEY_A }).error, 'unknown_op');
+});
+t('results: the field of each check is kept (hs -> High school, college -> College, missing -> High school)', () => {
+  const w = fw();
+  ['hs', 'college', undefined].forEach((f, i) => assert.strictEqual(post(w, { type: 'result', resultId: 'res-test-000' + i, classCode: 'MPR-TEST',
+    studentId: 'S111111111111', level: 1, score: 8, total: 8, passed: true, attempt: i + 1, field: f }).ok, true));
+  assert.deepStrictEqual(w.files.SA.sheets.Results.table(10).slice(1).map(r => r[8]), ['High school', 'College', 'High school']);
+  assert.deepStrictEqual(w.hub.sheets.Results.table(14).slice(1).map(r => r[13]), ['hs', 'college', 'hs']);
+});
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

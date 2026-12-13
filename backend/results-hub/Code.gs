@@ -9,6 +9,8 @@
  *  - Coaches add students on their dashboard (POST type:'roster', op:'add'; links come back at once)
  *    or type names on their Roster tab; the hub assigns join codes + links (every 5 min).
  *  - The lesson joins with class code + join code (GET ?action=join) and POSTs finished practice checks.
+ *  - Each class has a field (FIELDS: high school or college hashes), chosen at sign-up and changed on the dashboard
+ *    (POST type:'class', op:'setField'); join, progress and coachcheck tell the lesson which field to draw.
  *
  * Hub tabs:   Requests, Classes, Students, Results, Log     (never share this file)
  * Coach file: Summary, Roster, Results                      (one file per class)
@@ -27,6 +29,7 @@ const CONFIG = {
   ROSTER_ADD_MAX: 50,                         // names per add
   ROSTER_MAX: 300,                            // students per class (active + inactive)
   ROSTER_DELETE_LIMIT_PER_CLASS_PER_10_MIN: 30, // dashboard "Delete" calls
+  FIELD_CHANGE_LIMIT_PER_CLASS_PER_10_MIN: 10,  // dashboard "Field: Change" saves
   GOOGLE_SIGNUP_URL: 'https://accounts.google.com/signup',
   SCHEMA_VERSION: 1,
   ACTIVE_LEVELS: 4,
@@ -50,8 +53,9 @@ const TABS = { DELETED: 'Deleted classes', REQUESTS: 'Requests', CLASSES: 'Class
 const HUB_HEADERS = {
   Requests: ['Received', 'Coach name', 'Coach email', 'Group name', 'Section', 'Location', 'Est. students',
              'Access', 'Student names', 'Notes', 'Class code', 'Approve', 'Status', 'Coach sheet link',
-             'Title / role', 'Pilot', 'Agreed to terms'], // 15-17 appended for the pilot; never reorder 1-14
-  Classes: ['Class code', 'Coach name', 'Coach email', 'Coach sheet ID', 'Coach sheet link', 'Active', 'Created', 'Access', 'Coach key'],
+             'Title / role', 'Pilot', 'Agreed to terms', 'Field'], // 15-17 pilot, 18 field; never reorder 1-14
+  Classes: ['Class code', 'Coach name', 'Coach email', 'Coach sheet ID', 'Coach sheet link', 'Active', 'Created', 'Access', 'Coach key',
+            'Field'], // 10 appended by migrateFieldColumns(); never reorder 1-9
   Students: ['Student ID', 'Class code', 'Name', 'Join code', 'Active', 'Updated'],
   Results: ['Received', 'Result ID', 'Schema', 'Lesson', 'Class code', 'Student ID', 'Name', 'Level',
             'Score', 'Out of', 'Passed', 'Attempt', 'Missed skills', 'Field', 'Client time', 'App version'],
@@ -61,8 +65,29 @@ const HUB_HEADERS = {
 };
 const REQ = { CODE: 11, APPROVE: 12, STATUS: 13, LINK: 14 }; // 1-based columns on Requests
 const REQ_PILOT = { TITLE: 15, PILOT: 16, AGREED: 17 };        // appended by migrateRequestsPilotColumns()
+const REQ_FIELD = 18, CLS_FIELD = 10;                          // "Field" on Requests / Classes, appended by migrateFieldColumns()
 const PILOT_TERMS = 'pilot terms Jan 4 – Mar 31, 2027';
 const ACCESS = { GOOGLE: 'Google sheet', EMAIL: 'Email reports' };
+
+/**
+ * The field a class practices on. The code (hs, college) is what the sheets store and the lesson reads; a new field
+ * (winter floor, later) is a new entry here plus its drawing in the lesson. Missing or unknown values mean DEFAULT_FIELD.
+ */
+const FIELDS = {
+  hs: { label: 'High school hashes', short: 'High school', steps: 28 },
+  college: { label: 'College hashes', short: 'College', steps: 32 },
+};
+const DEFAULT_FIELD = 'hs';
+const isField_ = f => typeof f === 'string' && Object.prototype.hasOwnProperty.call(FIELDS, f);
+/** Lenient read of a sheet cell: a code ("hs", "college") or the start of a label ("College hashes", "high school"). */
+function normField_(x) {
+  const s = String(x == null ? '' : x).trim().toLowerCase();
+  if (isField_(s)) return s;
+  const hit = s && Object.keys(FIELDS).find(k => FIELDS[k].label.toLowerCase().indexOf(s) === 0 || s.indexOf(FIELDS[k].short.toLowerCase()) === 0);
+  return hit || DEFAULT_FIELD;
+}
+/** "College hashes (front hash 32 steps)" for emails and alerts. */
+function fieldText_(f) { const F = FIELDS[normField_(f)]; return F.label + ' (front hash ' + F.steps + ' steps)'; }
 
 const COACH = {
   SUMMARY: 'Summary', ROSTER: 'Roster', RESULTS: 'Results',
@@ -105,6 +130,7 @@ function onOpen() {
     .addItem('Preview a report PDF…', 'previewReport')
     .addItem('Organize coach sheets folder', 'organizeCoachFolder')
     .addItem('Add pilot columns to Requests (one-time)', 'migrateRequestsPilotColumns')
+    .addItem('Add Field columns to Requests and Classes (one-time)', 'migrateFieldColumns')
     .addSeparator()
     .addItem('Send a test result (MPR-TEST)', 'sendTestResult')
     .addToUi();
@@ -147,6 +173,50 @@ function migrateRequestsPilotColumns() {
   ui.alert(added.length ? 'Added to Requests: ' + added.join(', ') + '.' : 'Requests already has the pilot columns. Nothing changed.');
 }
 
+/**
+ * One-time, safe to re-run: appends "Field" to Requests (column 18) and Classes (column 10), then sets every existing
+ * class with no field to hs. Columns 1-17 and 1-9 never move. Stops, changing nothing, if a header doesn't look right
+ * (Requests needs its pilot columns 15-17 first: MPR > Add pilot columns to Requests).
+ */
+function migrateFieldColumns() {
+  const ui = SpreadsheetApp.getUi();
+  const rq = hub_().getSheetByName(TABS.REQUESTS), cs = hub_().getSheetByName(TABS.CLASSES);
+  if (!rq || !cs) { ui.alert('No Requests or Classes tab yet. Run MPR > 1. Set up hub instead.'); return; }
+  const plan = [[rq, HUB_HEADERS.Requests, REQ_FIELD], [cs, HUB_HEADERS.Classes, CLS_FIELD]];
+  for (let p = 0; p < plan.length; p++) {
+    const sh = plan[p][0], H = plan[p][1], col = plan[p][2], w = Math.min(col, sh.getMaxColumns());
+    const row = sh.getRange(1, 1, 1, w).getValues()[0].map(x => String(x).trim());
+    for (let i = 0; i < col - 1; i++) {
+      if ((row[i] || '') === H[i]) continue;
+      ui.alert('Stopped: column ' + (i + 1) + ' of ' + sh.getName() + ' is "' + (row[i] || '') + '", expected "' + H[i] + '".' +
+        (sh === rq && i >= REQ.LINK ? ' Run MPR > Add pilot columns to Requests (one-time) first.' : '') + ' Nothing changed.');
+      return;
+    }
+    if (row[col - 1] && row[col - 1] !== H[col - 1]) {
+      ui.alert('Stopped: column ' + col + ' of ' + sh.getName() + ' already holds "' + row[col - 1] + '". Nothing changed.');
+      return;
+    }
+  }
+  const added = [];
+  plan.forEach(([sh, H, col]) => {
+    if (sh.getMaxColumns() < col) sh.insertColumnsAfter(sh.getMaxColumns(), col - sh.getMaxColumns());
+    if (String(sh.getRange(1, col).getValue()).trim() === H[col - 1]) return;
+    sh.getRange(1, col).setValue(H[col - 1]).setFontWeight('bold');
+    added.push(sh.getName() + ' column ' + col);
+  });
+  let set = 0;
+  const n = cs.getLastRow() - 1;
+  if (n > 0) cs.getRange(2, 1, n, CLS_FIELD).getValues().forEach((v, i) => {
+    if (!String(v[0]).trim() || String(v[CLS_FIELD - 1]).trim()) return;
+    cs.getRange(i + 2, CLS_FIELD).setValue(DEFAULT_FIELD);
+    set++;
+  });
+  const classes = set + ' class' + (set === 1 ? '' : 'es');
+  log_('migrate', 'Field: ' + (added.length ? 'added ' + added.join(', ') : 'columns already present') + '; ' + classes + ' set to ' + DEFAULT_FIELD);
+  ui.alert((added.length ? 'Added "Field" to ' + added.join(' and ') + '.' : 'The Field columns were already there.') +
+    '\n' + classes + ' with no field set to ' + DEFAULT_FIELD + ' (' + FIELDS[DEFAULT_FIELD].label.toLowerCase() + ').');
+}
+
 /** 5-minute roster sync, approval checkbox on Requests, weekly email reports (Mondays 7am). */
 function installAutomations() {
   const names = ['syncRosters', 'onHubEdit', 'sendEmailReports'];
@@ -173,21 +243,25 @@ function addClass() {
   if (coachEmail === null) return;
   const g = ui.alert('Add class', 'Can this coach open Google Sheets with that email?\n\nYes = share their class sheet.\nNo = send weekly email reports instead.', ui.ButtonSet.YES_NO);
   const access = g === ui.Button.YES ? ACCESS.GOOGLE : ACCESS.EMAIL;
+  const f = ask_(ui, 'Add class', 'Field: hs (high school hashes, 28 steps) or college (college hashes, 32 steps). Blank = hs.');
+  if (f === null) return;
+  const field = normField_(f);
 
-  const cls = createClass_(classCode, coachName, coachEmail, access, []);
-  ui.alert('Class ' + classCode + ' is ready, and a welcome email went to ' + coachEmail + '.\n\nCoach sheet:\n' + cls.url +
+  const cls = createClass_(classCode, coachName, coachEmail, access, [], field);
+  ui.alert('Class ' + classCode + ' is ready (' + FIELDS[field].label.toLowerCase() + '), and a welcome email went to ' + coachEmail + '.\n\nCoach sheet:\n' + cls.url +
     (access === ACCESS.GOOGLE ? '\n\nThe coach types student names on the Roster tab.' :
       '\n\nThis coach gets email reports. Type their students on the Roster tab yourself.'));
 }
 
 /** Creates the coach sheet, registers the class, adds any roster names, and emails the coach. */
-function createClass_(classCode, coachName, coachEmail, access, studentNames) {
+function createClass_(classCode, coachName, coachEmail, access, studentNames, field) {
+  field = normField_(field);
   const sheet = createCoachSheet_(classCode, coachEmail, access === ACCESS.GOOGLE);
   const cs = hub_().getSheetByName(TABS.CLASSES);
   const row = nextEmptyRow_(cs);
-  cs.getRange(row, 1, 1, 9).setValues([[classCode, coachName, coachEmail, sheet.id, sheet.url, true, new Date(), access, newCoachKey_()]]);
+  cs.getRange(row, 1, 1, CLS_FIELD).setValues([[classCode, coachName, coachEmail, sheet.id, sheet.url, true, new Date(), access, newCoachKey_(), field]]);
   cs.getRange(row, 6).insertCheckboxes();
-  log_('class_added', classCode + ' -> ' + coachEmail + ' (' + access + ')' + (sheet.shareNote ? ' ' + sheet.shareNote : ''));
+  log_('class_added', classCode + ' -> ' + coachEmail + ' (' + access + ', ' + field + ')' + (sheet.shareNote ? ' ' + sheet.shareNote : ''));
 
   if (studentNames && studentNames.length) {
     const roster = SpreadsheetApp.openById(sheet.id).getSheetByName(COACH.ROSTER);
@@ -256,6 +330,7 @@ function signup_(b) {
     students: String(b.students || '').split(/\r?\n/).map(x => s(x, 60)).filter(Boolean).slice(0, 300),
     notes: s(b.notes, 1000),
     title: s(b.title, 80), pilot: b.pilot === true, agreed: b.agreed === true,
+    field: isField_(b.field) ? b.field : DEFAULT_FIELD,
   };
   if (!r.coachName || !r.groupName || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(r.email)) return { ok: false, error: 'invalid' };
   if (r.pilot && (!r.title || !r.agreed)) return { ok: false, error: 'invalid' };
@@ -276,6 +351,8 @@ function signup_(b) {
       sh.getRange(row, REQ_PILOT.TITLE, 1, 3).setValues([[r.title, r.pilot ? 'Yes' : '',
         r.pilot ? 'Yes, ' + PILOT_TERMS + ' (' + stamp + ')' : '']]);
     }
+    if (sh.getMaxColumns() < REQ_FIELD) sh.insertColumnsAfter(sh.getMaxColumns(), REQ_FIELD - sh.getMaxColumns());
+    sh.getRange(row, REQ_FIELD).setValue(r.field);
   } finally { lock.releaseLock(); }
 
   if (r.pilot) { pilotSignupEmails_(r, code); return { ok: true }; }
@@ -284,7 +361,7 @@ function signup_(b) {
     '<p><b>' + esc_(r.coachName) + '</b> (' + esc_(r.email) + ') requested access.</p><ul>' +
     '<li>Group: ' + esc_(r.groupName) + ' — ' + esc_(r.section) + '</li><li>Location: ' + esc_(r.location) + '</li>' +
     '<li>Students: about ' + r.estStudents + (r.students.length ? ' (' + r.students.length + ' names listed)' : '') + '</li>' +
-    '<li>Access: ' + esc_(r.access) + '</li><li>Suggested class code: <b>' + code + '</b></li></ul>' +
+    '<li>Access: ' + esc_(r.access) + '</li><li>Field: ' + esc_(fieldText_(r.field)) + '</li><li>Suggested class code: <b>' + code + '</b></li></ul>' +
     (r.notes ? '<p>Notes: ' + esc_(r.notes) + '</p>' : '') +
     '<p>To approve, open the hub\'s Requests tab, adjust the class code if you like, and check <b>Approve</b>.</p>');
   mail_(r.email, 'We got your request — MPR Studios Lessons',
@@ -295,8 +372,16 @@ function signup_(b) {
       '(Gmail, or a school Google account). Not sure? You can make a free Google account with this same email, no Gmail needed: ' +
       '<a href="' + CONFIG.GOOGLE_SIGNUP_URL + '">accounts.google.com/signup</a> → "Use your existing email."</p>' :
       '<p>You chose email reports, so you\'ll get a progress summary for your students every Monday morning.</p>') +
+    fieldNoteHtml_(r.field) +
     '<p>— MPR Studios</p>');
   return { ok: true };
+}
+
+/** "Your students will practice on college hashes …" for the sign-up confirmation emails. */
+function fieldNoteHtml_(f) {
+  const F = FIELDS[normField_(f)];
+  return '<p>Your students will practice on <b>' + F.label.toLowerCase() + '</b> (the front hash is ' + F.steps +
+    ' steps from the front sideline). You can change this any time on your dashboard.</p>';
 }
 
 /** Pilot sign-ups: admin alert + "we got your sign-up" email (a request; the welcome email on approval says you're in). */
@@ -318,7 +403,7 @@ function pilotSignupEmails_(r, code) {
     '<p><b>' + esc_(r.coachName) + '</b>, ' + esc_(r.title) + ' (' + esc_(r.email) + ') signed up for the free pilot.</p><ul>' +
     '<li>Group: ' + esc_(r.groupName) + ' — ' + esc_(r.section) + '</li><li>Location: ' + esc_(r.location) + '</li>' +
     '<li>Students: about ' + r.estStudents + (r.students.length ? ' (' + r.students.length + ' names listed)' : '') + '</li>' +
-    '<li>Access: ' + esc_(r.access) + '</li><li>Suggested class code: <b>' + code + '</b></li></ul>' +
+    '<li>Access: ' + esc_(r.access) + '</li><li>Field: ' + esc_(fieldText_(r.field)) + '</li><li>Suggested class code: <b>' + code + '</b></li></ul>' +
     (r.notes ? '<p>Notes: ' + esc_(r.notes) + '</p>' : '') +
     '<p><b>Agreed to the pilot terms</b> (' + PILOT_TERMS + '): free, no card or contract · use with at least one group · ' +
     'two ~15-min feedback calls (late Jan, March) · quotes only with approval · nothing renews; founding price if they continue.</p>' +
@@ -330,6 +415,7 @@ function pilotSignupEmails_(r, code) {
     '<p>Thanks for signing up <b>' + esc_(r.groupName) + '</b> for the MADA Lessons free pilot (January 4 – March 31, 2027). ' +
     'I\'ll confirm your spot and send your class link, usually within a day or two.</p>' +
     '<p>Once you\'re approved, add your students from your dashboard. Each one gets their own join link right away.</p>' +
+    fieldNoteHtml_(r.field) +
     '<p>Here\'s a summary of the pilot terms you agreed to:</p>' + terms +
     '<p>Questions? Just reply to this email.</p>' +
     '<p>Miguel Rodriquez<br>Founder, MPR Studios</p>');
@@ -357,8 +443,9 @@ function approveRequest_(sh, row) {
     status('Creating…');
     SpreadsheetApp.flush();
     const names = String(v[8]).split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const field = normField_(sh.getMaxColumns() >= REQ_FIELD ? sh.getRange(row, REQ_FIELD).getValue() : ''); // blank (older requests) -> hs
     lock.releaseLock();
-    const cls = createClass_(code, String(v[1]), String(v[2]), String(v[7]) || ACCESS.GOOGLE, names);
+    const cls = createClass_(code, String(v[1]), String(v[2]), String(v[7]) || ACCESS.GOOGLE, names, field);
     sh.getRange(row, REQ.CODE).setValue(code);
     sh.getRange(row, REQ.LINK).setValue(cls.url);
     status('Approved ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'MMM d, h:mm a') + ' — welcome email sent');
@@ -744,7 +831,7 @@ function coachAuth_(p, bucket, limit) {
 function coachCheck_(p) {
   const cls = coachAuth_(p);
   if (cls === 'limited') return { ok: false, error: 'try_later' };
-  return cls ? { ok: true, classCode: cls.code } : { ok: false, error: 'not_found' };
+  return cls ? { ok: true, classCode: cls.code, field: cls.field } : { ok: false, error: 'not_found' };
 }
 
 /** Everything the coach dashboard shows, read from the coach sheet. */
@@ -768,7 +855,7 @@ function dashboard_(p) {
   const levels = [];
   for (let L = 1; L <= CONFIG.ACTIVE_LEVELS; L++) levels.push({ n: L, passMark: passFor_(L, (L === 2 || L === 3) ? 10 : 8) });
   return {
-    ok: true, classCode: cls.code, coachName: cls.coachName, access: cls.access, lessonUrl: CONFIG.LESSON_URL,
+    ok: true, classCode: cls.code, coachName: cls.coachName, access: cls.access, field: cls.field, lessonUrl: CONFIG.LESSON_URL,
     sheetUrl: cls.access === ACCESS.GOOGLE ? cls.url : '', levels: levels,
     summary: { header: sum[0] || [], rows: sum.slice(1, ids.length + 1), ids: ids }, roster: roster, recent: recent,
     generated: Utilities.formatDate(new Date(), tz, "yyyy-MM-dd'T'HH:mm:ssXXX"),
@@ -1206,12 +1293,13 @@ function join_(p) {
   if (!cls || !cls.active) return { ok: false, error: 'not_found' };
   const st = getStudents_().find(s => s.classCode === classCode && s.code === code && s.active);
   if (!st) { log_('join_failed', classCode + ' / ' + code); return { ok: false, error: 'not_found' }; }
-  return { ok: true, studentId: st.id, name: st.name, classCode: classCode };
+  return { ok: true, studentId: st.id, name: st.name, classCode: classCode, field: cls.field };
 }
 
 /**
  * The student's saved progress, so any device shows the same unlocked levels.
- * GET ?action=progress&class=CODE&student=S… -> {ok, best:{level:score}, attempts:{level:n}, lastSent}
+ * GET ?action=progress&class=CODE&student=S… -> {ok, best:{level:score}, attempts:{level:n}, lastSent, field}
+ * field: the class's field now, so a coach's change reaches students the next time the lesson asks.
  */
 function progress_(p) {
   const classCode = normCode_(p.class);
@@ -1234,11 +1322,11 @@ function progress_(p) {
     attempts[L] = Math.max(attempts[L] || 0, att);
     if (r[0] instanceof Date && (!last || r[0] > last)) last = r[0];
   });
-  return { ok: true, best: best, attempts: attempts, lastSent: last ? last.toISOString() : null };
+  return { ok: true, best: best, attempts: attempts, lastSent: last ? last.toISOString() : null, field: cls.field };
 }
 
 /**
- * JSON body sent as Content-Type: text/plain. type = 'result' (lesson), 'signup' (pilot page) or 'roster' (dashboard).
+ * JSON body sent as Content-Type: text/plain. type = 'result' (lesson), 'signup' (pilot page), 'roster' or 'class' (dashboard).
  * A missing type is treated as a result (older lesson builds); any other type is refused and nothing from the body is logged.
  */
 function doPost(e) {
@@ -1248,12 +1336,44 @@ function doPost(e) {
     const type = body && typeof body === 'object' ? body.type : undefined;
     if (type === 'signup') return json_(signup_(body));
     if (type === 'roster') return json_(roster_(body));
+    if (type === 'class') return json_(class_(body));
     if (type === 'result' || type === undefined) return json_(recordResult_(body));
     return json_({ ok: false, error: 'unknown_type' });
   } catch (err) {
     log_('error', 'doPost: ' + err);
     return json_({ ok: false, error: 'server_error', retry: true });
   }
+}
+
+/** POST type:'class': op 'setField'. */
+function class_(b) {
+  if (b.op === 'setField') return setField_(b);
+  return { ok: false, error: 'unknown_op' };
+}
+
+/**
+ * Dashboard "Field: Change": {class, key, field}. field must be a FIELDS code (hs, college). Students get it on their
+ * next question once the lesson refreshes (load, join, or coming back to the tab). Logs "field_change CODE: hs -> college".
+ * Returns { ok, classCode, field, changed }; saving the field the class already has changes and logs nothing.
+ */
+function setField_(b) {
+  const cls = coachAuth_(b, 'cf:', CONFIG.FIELD_CHANGE_LIMIT_PER_CLASS_PER_10_MIN);
+  if (cls === 'limited') return { ok: false, error: 'try_later' };
+  if (!cls) return { ok: false, error: 'not_found' };
+  if (!isField_(b.field)) return { ok: false, error: 'invalid' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, error: 'busy' };
+  try {
+    const cs = hub_().getSheetByName(TABS.CLASSES);
+    const n = cs.getLastRow() - 1;
+    const i = (n > 0 ? cs.getRange(2, 1, n, 1).getValues() : []).findIndex(v => normCode_(v[0]) === cls.code);
+    if (i < 0) return { ok: false, error: 'not_found' };
+    const was = normField_(cs.getRange(i + 2, CLS_FIELD).getValue());
+    if (was === b.field) return { ok: true, classCode: cls.code, field: b.field, changed: false };
+    cs.getRange(i + 2, CLS_FIELD).setValue(b.field);
+    log_('field_change', cls.code + ': ' + was + ' -> ' + b.field);
+    return { ok: true, classCode: cls.code, field: b.field, changed: true };
+  } finally { lock.releaseLock(); }
 }
 
 function recordResult_(b) {
@@ -1283,7 +1403,7 @@ function recordResult_(b) {
 
     const coach = SpreadsheetApp.openById(cls.sheetId);
     coach.getSheetByName(COACH.RESULTS).appendRow([now, sheetText_(st.name), r.level, r.score, r.total, r.passed ? 'Yes' : 'No',
-      r.attempt, missed, r.field === 'hs' ? 'High school' : 'College', st.id]);
+      r.attempt, missed, FIELDS[r.field].short, st.id]);
     rebuildSummary_(cls, coach);
   } finally { lock.releaseLock(); }
   return { ok: true };
@@ -1302,7 +1422,7 @@ function validate_(b) {
     passed: b.passed === true,
     missed: (Array.isArray(b.missed) ? b.missed : String(b.missed || '').split(','))
       .map(s => String(s).trim().replace(/[^\w &'()-]/g, '').slice(0, 40)).filter(Boolean).slice(0, 20),
-    field: b.field === 'hs' ? 'hs' : 'college',
+    field: isField_(b.field) ? b.field : DEFAULT_FIELD, // the field this check was practiced on
     clientTime: String(b.clientTime || '').slice(0, 40),
     appVersion: String(b.appVersion || '').slice(0, 20),
   };
@@ -1395,6 +1515,7 @@ function getClasses_() {
     .map(v => ({
       code: String(v[0]).trim().toUpperCase(), coachName: v[1], coachEmail: v[2], sheetId: String(v[3]).trim(),
       url: v[4], active: v[5] === true, created: v[6], access: String(v[7]).trim() || ACCESS.GOOGLE, key: String(v[8] || '').trim(),
+      field: normField_(v[CLS_FIELD - 1]),
     }));
 }
 function findClass_(code) { return getClasses_().find(c => c.code === code) || null; }

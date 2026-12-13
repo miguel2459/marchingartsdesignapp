@@ -163,9 +163,53 @@ const check = (name, ok, extra) => { ok ? pass++ : fail++; console.log((ok ? '  
   check('auto-refresh keeps the answer and the focus on it', await ev(`document.activeElement.dataset.act==='same' && document.activeElement.getAttribute('aria-pressed')==='true'`));
   await type('');
 
+  console.log('Desktop 1280, light: class field');
+  const fieldNow = () => ev(`document.querySelector('.field-now b').textContent`);
+  const fmsg = () => ev(`(()=>{const p=document.getElementById('field-panel'),m=document.getElementById('field-msg');return ((p&&p.querySelector('.msg'))||m||{}).innerText||''})()`);
+  check('header shows the class field: High school hashes', (await fieldNow()) === 'High school hashes', await fieldNow());
+  check('Change is collapsed', await ev(`document.querySelector('[data-act="field"]').getAttribute('aria-expanded')==='false' && !document.getElementById('field-panel')`));
+  await click('[data-act="field"]');
+  check('Change opens the panel; focus on the current choice; Save disabled', await ev(`document.querySelector('[data-act="field"]').getAttribute('aria-expanded')==='true' &&
+    document.activeElement.value==='hs' && document.querySelector('[data-act="field-save"]').disabled`));
+  check('two choices with the step counts', /High school hashes\s*Front hash: 28 steps[\s\S]*College hashes\s*Front hash: 32 steps/.test(await ev(`document.getElementById('field-panel').innerText`)));
+  await click('[data-act="field-pick"][value="college"]');
+  check('picking college enables Save', await ev(`!document.querySelector('[data-act="field-save"]').disabled`));
+  await click('[data-act="field-cancel"]');
+  check('Cancel closes, nothing sent, focus back on Change', !(await ev('window.__posts')).some(p => /setField/.test(p)) &&
+    await ev(`!document.getElementById('field-panel') && document.activeElement.dataset.act==='field'`) && (await fieldNow()) === 'High school hashes');
+  await click('[data-act="field"]'); await click('[data-act="field-pick"][value="college"]');
+  await mode('busy'); await click('[data-act="field-save"]');
+  check('Saving…: Save and the choices are disabled', await ev(`document.querySelector('[data-act="field-save"]').disabled && /Saving/.test(document.querySelector('[data-act="field-save"]').textContent) && [...document.querySelectorAll('[data-act="field-pick"]')].every(r=>r.disabled)`));
+  await until(`!!document.querySelector('#field-panel .msg.err')`);
+  check('busy hub: "Couldn\'t save right now. Try again in a minute.", field unchanged', /Couldn't save right now\. Try again in a minute\./.test(await fmsg()) && (await fieldNow()) === 'High school hashes', await fmsg());
+  await mode('offline'); await click('[data-act="field-save"]');
+  await until(`/connection/.test((document.querySelector('#field-panel .msg.err')||{}).innerText||'')`);
+  check('offline: check-your-connection message, college still picked', /Check your connection/.test(await fmsg()) && await ev(`document.querySelector('[data-act="field-pick"]:checked').value==='college'`), await fmsg());
+  await shot('desktop-light-field-error', 'h1', 520);
+  await mode('ok'); await click('[data-act="field-save"]');
+  await until(`!!document.getElementById('field-msg')`);
+  check('saved: one-line confirmation', (await fmsg()) === 'Students will practice on college hashes from their next question.', await fmsg());
+  check('header now says College hashes (no reload); panel closed; focus on Change', (await fieldNow()) === 'College hashes' &&
+    await ev(`!document.getElementById('field-panel') && document.activeElement.dataset.act==='field'`));
+  const fposts = (await ev('window.__posts')).filter(p => /setField/.test(p));
+  check('sent: {type:class, op:setField, class, key, field:college}', fposts.length >= 1 && fposts.every(p => { const o = JSON.parse(p); return o.type === 'class' && o.op === 'setField' && o.class === 'MPR-TEST' && o.key.length === 40 && o.field === 'college'; }), fposts);
+  await shot('desktop-light-field-saved', 'h1', 420);
+  await ev('load()'); await sleep(1500);
+  check('a refresh reads college back from the hub', (await fieldNow()) === 'College hashes');
+  await click('[data-act="field"]');
+  check('reopened: current choice is college, Save disabled', await ev(`document.querySelector('[data-act="field-pick"]:checked').value==='college' && document.querySelector('[data-act="field-save"]').disabled`));
+  await shot('desktop-light-field-open', 'h1', 520);
+  await click('[data-act="field-pick"][value="hs"]'); await click('[data-act="field-save"]');
+  await until(`!!document.getElementById('field-msg')`);
+  check('back to high school', (await fieldNow()) === 'High school hashes' && (await fmsg()) === 'Students will practice on high school hashes from their next question.', await fmsg());
+  check('Change is 44px tall', await ev(`document.querySelector('[data-act="field"]').getBoundingClientRect().height>=44`));
+
   // ---------- desktop dark ----------
   console.log('Desktop 1280, dark');
   await setup(1280, true);
+  await click('[data-act="field"]'); await click('[data-act="field-pick"][value="college"]');
+  await shot('desktop-dark-field-open', 'h1', 520);
+  await click('[data-act="field-cancel"]');
   await type('Casey Nguyen\nCasey Navarro\nAva Rossi\nJordan Smithson');
   await click('[data-act="different"][data-key="ava rossi"]');
   await shot('desktop-dark-questions', '#add', 900);
@@ -184,10 +228,21 @@ const check = (name, ok, extra) => { ok ? pass++ : fail++; console.log((ok ? '  
   await clickAdd(); await added();
   check('add at 375', /Added 3 students/.test(await msg()), await msg());
   await shot('phone-light-added', '#add', 1600);
+  await click('[data-act="field"]'); await click('[data-act="field-pick"][value="college"]');
+  check('field panel at 375: no overflow, choices stacked, choices and buttons 44px+', await ev(`(()=>{const c=[...document.querySelectorAll('#field-panel .choice')].map(x=>x.getBoundingClientRect());
+    return document.documentElement.scrollWidth<=375 && c[1].top>=c[0].bottom && c.every(r=>r.height>=44) && [...document.querySelectorAll('#field-panel .btn')].every(b=>b.getBoundingClientRect().height>=44)})()`));
+  await shot('phone-light-field-open', 'h1', 900);
+  await click('[data-act="field-save"]'); await until(`!!document.getElementById('field-msg')`);
+  await shot('phone-light-field-saved', 'h1', 700);
+  await click('[data-act="field"]'); await click('[data-act="field-pick"][value="hs"]'); await click('[data-act="field-save"]');
+  await until(`/high school/.test((document.getElementById('field-msg')||{}).innerText||'')`);
 
   // ---------- 375 dark ----------
   console.log('Phone 375, dark');
   await setup(375, true);
+  await click('[data-act="field"]'); await click('[data-act="field-pick"][value="college"]');
+  await shot('phone-dark-field-open', 'h1', 900);
+  await click('[data-act="field-cancel"]');
   await ev(`${delBtn('Ava R.')}.click()`);
   check('confirm row fits at 375', await ev(`document.documentElement.scrollWidth<=375`));
   check('Delete student / Cancel are 44px', await ev(`[...document.querySelectorAll('tr.confirm .btn')].every(b=>b.getBoundingClientRect().height>=44)`));

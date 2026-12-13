@@ -278,8 +278,6 @@ table.t tr.on td{background:rgba(242,194,48,.28)}
 .locked .alt{margin-top:18px}
 @media (max-width:520px){.locked a.btn{width:100%}}
 .foot{max-width:880px;margin:0 auto;padding:18px 16px 30px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;font-size:.9rem;color:var(--muted)}
-.foot label{display:flex;align-items:center;gap:6px}
-.foot select{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 6px}
 .coach-note{max-width:880px;margin:10px auto 0;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:.9rem;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--signal);border-radius:8px}
 .coach-note[hidden]{display:none}
 a.dash-btn{display:block;text-align:center;text-decoration:none;margin-bottom:10px}
@@ -309,7 +307,6 @@ a.dash-btn{display:block;text-align:center;text-decoration:none;margin-bottom:10
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <main id="app"></main>
 <footer class="foot">
-  <label>Field <select id="hashSel"><option value="college">College hashes (32 steps)</option><option value="hs">High school hashes (28 steps)</option></select></label>
   <button class="linkbtn" data-act="reset" id="resetBtn">Reset progress</button>
 </footer>
 <script>
@@ -323,7 +320,7 @@ const LESSON_ID = 'field-reading'; const APP_VERSION = '1.0';
 const CLASS_KEY = 'mpr-class-v1'; // {classCode, studentId, name, joinedAt, attempts, lastSent}; progress in KEY is tied to the student via S.owner
 const qnFor=n=>n===2||n===3?10:QN;
 const passFor=n=>n===2||n===3?8:PASS;
-const S={name:'',hash:'college',grid:true,best:{},unlocked:1,owner:''}; // owner: studentId the progress belongs to ('' = solo)
+const S={name:'',hash:'hs',grid:true,best:{},unlocked:1,owner:''}; // owner: studentId the progress belongs to ('' = solo); hash: the class's field (syncField)
 function load(){try{const r=localStorage.getItem(KEY);if(r)Object.assign(S,JSON.parse(r));}catch(e){}
   if(S.best[2]!==undefined&&S.l2v!==2){delete S.best[2];S.l2v=2;save();}
   if(S.best[3]!==undefined&&S.l3v!==3){delete S.best[3];S.l3v=3;save();}
@@ -338,8 +335,15 @@ const OPEN=()=>PREVIEW||!!CLS;
 let CHECKING=false; // a join or coach link is being checked with the hub (capped by CHECK_MS)
 const CHECK_MS=8000;
 function save(){if(PREVIEW)return;try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
-const H=()=>S.hash==='hs'?28:32;
-const hashName=()=>S.hash==='hs'?'a high school field':'a college field';
+// The field is a setting of the class (hub FIELDS codes): from the join, refreshed from progress (coming back to the tab too),
+// or coachcheck in a coach preview. Missing or unknown -> hs. A practice question keeps the field it was made with
+// (FIELD_Q while it's on screen); the next question uses the class's field.
+const FIELD_STEPS={hs:28,college:32};
+const fieldOf=f=>Object.prototype.hasOwnProperty.call(FIELD_STEPS,f)?f:'hs';
+let FIELD_Q=null,PREVIEW_FIELD='hs';
+function syncField(){const f=fieldOf(PREVIEW?PREVIEW_FIELD:CLS&&CLS.field);if(S.hash!==f){S.hash=f;save();}}
+const H=()=>FIELD_STEPS[FIELD_Q||S.hash];
+const hashName=()=>(FIELD_Q||S.hash)==='hs'?'a high school field':'a college field';
 const reduced=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 /* demo-sync:js:start  Shared with /try/ (helpers, field drawing, question building, Levels 1-4). Edit here, then run: node tools/demo-sync.mjs */
@@ -1736,7 +1740,12 @@ ${!calc3.shown&&!same?`<div class="btn-row"><button class="btn primary" data-act
 
 /* ---------- app state + views ---------- */
 let view={name:'intro'};let quiz=null;let hero=0;
-function startQuiz(n){quiz={n,i:0,score:0,answered:false,choice:null,used:new Set(),missed:new Set(),done:false};quiz.q=GEN[n](quiz);}
+function startQuiz(n){quiz={n,i:0,score:0,answered:false,choice:null,used:new Set(),missed:new Set(),done:false,fields:[]};quiz.q=genQ();}
+// The next question, made on the class's field now; the field is kept with the question and counted for the check.
+function genQ(){syncField();FIELD_Q=null;const q=GEN[quiz.n](quiz);q.hash=S.hash;quiz.fields.push(S.hash);return q;}
+// The field a check reports: the one most of its questions used (tie: the last question's).
+function checkField(qz){const c={},f=qz.fields||[],last=f[f.length-1]||S.hash;f.forEach(x=>{c[x]=(c[x]||0)+1;});
+  return Object.keys(c).reduce((a,x)=>c[x]>(c[a]||0)?x:a,last);}
 function trackHTML(){return ACTIVE.map(L=>{const locked=!levelOpen(L.n);const cur=view.name==='level'&&view.n===L.n;const passed=(S.best[L.n]||0)>=passFor(L.n);
   return `<button class="trk${passed?' passed':''}${cur?' cur':''}" data-act="goto" data-n="${L.n}"${locked?' disabled':''}${cur?' aria-current="step"':''} aria-label="Level ${L.n}: ${L.title}${passed?', passed':''}${locked?', locked':''}"><span class="trk-n">${L.n}</span><span class="trk-t">${L.title}</span></button>`;}).join('')+
   `<button class="trk${view.name==='results'?' cur':''}" data-act="results" aria-label="Results"><span class="trk-n">✓</span><span class="trk-t">Results</span></button>`;}
@@ -1790,10 +1799,10 @@ function sendStatus(){const pending=queuePending(),checks=pending||!!CLS.lastSen
 function render(){
   playerStop();playerStop(cpPlayer);cancelAnimationFrame(hero);
   if(!OPEN())view={name:'intro'};
+  syncField();FIELD_Q=view.name==='level'&&view.tab==='practice'&&quiz&&!quiz.done&&quiz.n===view.n&&quiz.q&&quiz.q.hash||null;
   document.getElementById('track').innerHTML=OPEN()&&!CHECKING?trackHTML():'';
   document.getElementById('resetBtn').hidden=!OPEN();
   document.getElementById('who').textContent=S.name?S.name:'';
-  document.getElementById('hashSel').value=S.hash;
   const app=document.getElementById('app');
   if(CHECKING||!OPEN()){app.innerHTML=lockedHTML();return;}
   app.innerHTML=view.name==='intro'?introHTML():view.name==='results'?resultsHTML():levelHTML();
@@ -1818,8 +1827,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   if(a==='answer'&&quiz&&!quiz.answered){quiz.answered=true;quiz.choice=+el.dataset.i;if(quiz.choice===quiz.q.correct)quiz.score++;else quiz.missed.add(skillLabel(quiz.n,quiz.i));render();const nb=document.getElementById('nextBtn');if(nb)nb.focus({preventScroll:true});return;}
   if(a==='next'&&quiz){quiz.i++;quiz.answered=false;quiz.choice=null;
     if(quiz.i>=qnFor(quiz.n)){quiz.done=true;const n=quiz.n;S.best[n]=Math.max(S.best[n]||0,quiz.score);S.unlocked=calcUnlocked();save();
-      if(CLS)queueResult({level:n,score:quiz.score,total:qnFor(n),passed:quiz.score>=passFor(n),missed:[...quiz.missed]});}
-    else quiz.q=GEN[quiz.n](quiz);
+      if(CLS)queueResult({level:n,score:quiz.score,total:qnFor(n),passed:quiz.score>=passFor(n),missed:[...quiz.missed],field:checkField(quiz)});}
+    else quiz.q=genQ();
     render();window.scrollTo(0,0);return;}
   if(a==='pv'){player.mode=el.dataset.v;if(player.mode==='main')player.v={...V_MAIN};else if(player.mode==='mid')player.v={...V_MID};else player.v={fwd:player.v.fwd,over:player.v.over,leg:player.v.leg};player.t=0;playerRefresh();return;}
   if(a==='pplay'){player.playing?playerStop():playerPlay();return;}
@@ -1837,7 +1846,6 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
     el.dataset.armed='1';el.textContent='Click again to erase all scores';setTimeout(()=>{el.dataset.armed='';el.textContent='Reset progress';},4000);return;}
 });
 document.addEventListener('change',e=>{const t=e.target;
-  if(t.id==='hashSel'){S.hash=t.value;save();if(quiz&&!quiz.done)quiz=null;render();return;}
   if(t.dataset&&t.dataset.pc){player.v[t.dataset.pc]=+t.value;player.t=0;playerRefresh();}
   if(t.dataset&&t.dataset.calc){calc[t.dataset.calc]=+t.value;calc.shown=false;calcRefresh();}
   if(t.dataset&&t.dataset.calc3){calc3[t.dataset.calc3]=+t.value;calc3.shown=false;calc3Refresh();}
@@ -1859,7 +1867,8 @@ function classOwn(){if(!CLS||S.owner===CLS.studentId)return;S.best={};S.unlocked
 const newer=(a,b)=>!a?b||null:!b?a:(Date.parse(b)>Date.parse(a)?b:a);
 function progressRender(){if(view.name==='level'&&!levelOpen(view.n))view={name:'intro'};render();}
 // Hub progress is the source of truth when joined, max-merged with local and still-queued scores. Network errors keep local values.
-async function classProgress(){if(!CLS)return;const sid=CLS.studentId;
+let lastProgress=0;
+async function classProgress(){if(!CLS)return;const sid=CLS.studentId;lastProgress=Date.now();
   const u=RESULTS_URL+'?'+new URLSearchParams({action:'progress',class:CLS.classCode,student:sid});
   let d;try{const r=await fetch(u);d=await r.json();}catch(e){return;}
   if(!d||!CLS||CLS.studentId!==sid)return;
@@ -1871,7 +1880,9 @@ async function classProgress(){if(!CLS)return;const sid=CLS.studentId;
     S.best[L]=Math.max(+best[L]||0,S.best[L]||0,qb[L]||0);});
   S.unlocked=calcUnlocked();save();
   CLS.attempts=CLS.attempts||{};Object.keys(att).forEach(L=>{CLS.attempts[L]=Math.max(CLS.attempts[L]||0,+att[L]||0);});
-  CLS.lastSent=newer(CLS.lastSent,d.lastSent);classSave();progressRender();}
+  CLS.lastSent=newer(CLS.lastSent,d.lastSent);if(d.field!==undefined)CLS.field=fieldOf(d.field);classSave();progressRender();}
+// Back on the tab: ask again (progress and the class's field), at most once every 5 minutes.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CLS&&!PREVIEW&&Date.now()-lastProgress>=5*60*1000)classProgress();});
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true;},5000);}
 // The only source of S.name: the roster name when joined, otherwise empty (clears names typed in older versions).
 function classSyncName(){const nm=CLS&&CLS.name||'';if(S.name!==nm){S.name=nm;save();}}
@@ -1897,7 +1908,7 @@ document.addEventListener('keydown',e=>{const p=document.getElementById('clsPane
 async function classJoin(cls,code){
   const u=RESULTS_URL+'?'+new URLSearchParams({action:'join',class:cls,code});
   let d;try{const r=await fetch(u);d=await r.json();}catch(e){return 'try_later';}
-  if(d&&d.ok&&d.studentId){CLS={classCode:d.classCode||cls,studentId:d.studentId,name:d.name||'',joinedAt:new Date().toISOString()};classSave();classOwn();classRender();progressRender();
+  if(d&&d.ok&&d.studentId){CLS={classCode:d.classCode||cls,studentId:d.studentId,name:d.name||'',field:fieldOf(d.field),joinedAt:new Date().toISOString()};classSave();classOwn();classRender();progressRender();
     toast(CLS.name?`Joined as ${CLS.name} (${CLS.classCode})`:`Joined ${CLS.classCode}`);classProgress();return 'ok';}
   return d&&d.error==='not_found'?'not_found':'try_later';}
 const MSG_NOT_FOUND="That join link didn't work. Ask your coach for a new one.";
@@ -1928,10 +1939,10 @@ function queueLoad(){try{const q=JSON.parse(localStorage.getItem(QUEUE_KEY)||'[]
 function queueStore(q){try{localStorage.setItem(QUEUE_KEY,JSON.stringify(q.slice(-QUEUE_MAX)));}catch(e){}}
 function queuePending(){return CLS?queueLoad().some(r=>r.studentId===CLS.studentId):false;}
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():'r-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);
-function queueResult({level,score,total,passed,missed}){if(!CLS||PREVIEW)return;
+function queueResult({level,score,total,passed,missed,field}){if(!CLS||PREVIEW)return;
   CLS.attempts=CLS.attempts||{};const attempt=CLS.attempts[level]=(CLS.attempts[level]||0)+1;classSave();
   const q=queueLoad();q.push({type:'result',resultId:uuid(),lesson:LESSON_ID,classCode:CLS.classCode,studentId:CLS.studentId,level,score,total,passed,
-    attempt,missed,field:S.hash==='hs'?'hs':'college',clientTime:new Date().toISOString(),appVersion:APP_VERSION});
+    attempt,missed,field:fieldOf(field||S.hash),clientTime:new Date().toISOString(),appVersion:APP_VERSION});
   queueStore(q);flushQueue();}
 let flushing=false;
 async function flushQueue(){if(flushing||PREVIEW)return;flushing=true;let removed=false;
@@ -1979,7 +1990,7 @@ async function coachPreview(){const h=new URLSearchParams(location.hash.slice(1)
   if(!cls||!key)return false;
   classRender();
   let d;try{const r=await fetch(RESULTS_URL+'?'+new URLSearchParams({action:'coachcheck',class:cls,key}),{referrerPolicy:'no-referrer'});d=await r.json();}catch(e){d=null;}
-  if(d&&d.ok){PREVIEW=true;CLS=null;quiz=null;Object.assign(S,{best:{},unlocked:1,name:''});
+  if(d&&d.ok){PREVIEW=true;PREVIEW_FIELD=fieldOf(d.field);CLS=null;quiz=null;Object.assign(S,{best:{},unlocked:1,name:''});
     DASH=DASHBOARD_URL+'#'+new URLSearchParams({class:cls,key});
     const n=document.getElementById('coachNote'),t=n.firstElementChild,a=document.createElement('a');
     t.textContent='Coach preview: all levels unlocked. Nothing here is recorded. ';a.className='linkbtn';a.href=DASH;a.textContent='← Back to dashboard';t.append(a);n.hidden=false;

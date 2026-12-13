@@ -133,6 +133,16 @@ p{margin:.6em 0}
 @media (max-width:560px){.two{grid-template-columns:1fr}}
 .agree{border-top:1px solid var(--line);padding-top:16px}
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:700;cursor:pointer;min-height:44px}
+/* field choice: two native radios drawn as cards */
+fieldset.fld{border:0;margin:0 0 16px;padding:0;min-width:0}
+.hint{color:var(--muted);font-size:.9rem;margin:0 0 4px}
+.choices{display:grid;gap:8px}
+@media (min-width:561px){.choices{grid-template-columns:1fr 1fr}}
+.choice{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 14px;border:1.5px solid var(--line);border-radius:6px;background:var(--paper);cursor:pointer;font-weight:700}
+.choice input{margin:0;width:20px;height:20px;flex:none;accent-color:var(--turf)}
+.choice:has(input:checked){border-color:var(--ink)}
+.choice:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.choice input:focus-visible{outline:none}
 .check input{margin:4px 0 0;width:20px;height:20px;flex:none;accent-color:var(--turf)}
 .hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
 .btn-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
@@ -269,6 +279,15 @@ p{margin:.6em 0}
         </select>
         <p class="err" id="section-err"></p>
       </div>
+      <fieldset class="fld" id="field" aria-describedby="field-hint">
+        <legend>Which field do your students march on?</legend>
+        <p class="hint" id="field-hint">The front hash is 28 steps from the front sideline on high school hashes, 32 on college. You can change it later on your dashboard.</p>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="field" value="hs" checked required> High school hashes</label>
+          <label class="choice"><input type="radio" name="field" value="college"> College hashes</label>
+        </div>
+        <p class="err" id="field-err"></p>
+      </fieldset>
       <div class="two">
         <div class="fld">
           <label for="location">City / state</label>
@@ -320,7 +339,8 @@ const form = $('form'), btn = $('submitBtn'), formErr = $('formErr');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MSG_INVALID = 'Please check your name, title, email, and group name.';
 const MSG_LATER = "Couldn't send right now. Please try again in a few minutes.";
-const FIELDS = ['coachName','title','email','groupName','section','location','estStudents','agreed'];
+const FIELDS = ['coachName','title','email','groupName','section','field','location','estStudents','agreed'];
+const fieldChoice = () => { const c = form.querySelector('input[name="field"]:checked'); return c ? c.value : ''; };
 
 const val = id => $(id).value.trim();
 
@@ -342,6 +362,7 @@ function validate(){
   else if (!EMAIL_RE.test(val('email'))) errs.email = 'That email doesn\'t look right.';
   if (!val('groupName')) errs.groupName = 'Please enter your school or group name.';
   if (!val('section')) errs.section = 'Please choose a section.';
+  if (fieldChoice() !== 'hs' && fieldChoice() !== 'college') errs.field = 'Please choose a field.';
   if (!val('location')) errs.location = 'Please enter your city and state.';
   const n = val('estStudents');
   if (!n) errs.estStudents = 'Please enter about how many students.';
@@ -350,7 +371,7 @@ function validate(){
   FIELDS.forEach(k => setErr(k, errs[k]));
   const first = FIELDS.find(k => errs[k]);
   if (first) {
-    $(first).focus();
+    (first === 'field' ? form.querySelector('input[name="field"]') : $(first)).focus();
   }
   return !first;
 }
@@ -368,6 +389,7 @@ form.addEventListener('input', e => {
 });
 form.addEventListener('change', e => {
   if (e.target.id === 'agreed' && e.target.checked) setErr('agreed', '');
+  if (e.target.name === 'field') setErr('field', '');
 });
 
 form.addEventListener('submit', async e => {
@@ -378,7 +400,7 @@ form.addEventListener('submit', async e => {
   const payload = {
     type: 'signup', pilot: true, agreed: true,
     coachName: val('coachName'), title: val('title'), email: val('email'), groupName: val('groupName'),
-    section: val('section'), location: val('location'), estStudents: val('estStudents'),
+    section: val('section'), field: fieldChoice(), location: val('location'), estStudents: val('estStudents'),
     notes: val('notes'),
     website: $('website').value,
   };
