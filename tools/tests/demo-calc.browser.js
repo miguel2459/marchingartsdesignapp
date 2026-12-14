@@ -1,6 +1,7 @@
-// Demo calculator: behaviour checks, no-scroll fit measurements, the lesson's calculator staying off, and screenshots.
+// Demo calculator: behaviour checks, no-scroll fit measurements and screenshots. (The lesson's calculator, now on, is
+// checked in tools/tests/lesson-layout.browser.js.)
 // Drives headless Chrome over the DevTools protocol. Serves docs/ itself; /__before/... serves the same file from git
-// (default ref Unity6_Dev) so the lesson and the demo can be compared with the version before this branch.
+// (default ref Unity6_Dev) so the demo can be compared with the version before this branch.
 //   node --experimental-websocket tools/tests/demo-calc.browser.js [outDir] [--base <git ref>]
 // CHROME=<path to chrome.exe or msedge.exe> overrides the browser. Screenshots default to <tmp>/mada-calc-shots.
 // Math.random is seeded (?seed=N) so the before and after pages draw the same questions. Nothing is sent anywhere:
@@ -20,24 +21,6 @@ const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application
 const ROOT = path.join(__dirname, '..', '..');
 const PORT = 8766, BASE = `http://localhost:${PORT}`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// Minimal PNG decoder (8-bit RGB/RGBA, not interlaced: what Chrome writes) for pixel comparisons.
-function pngPixels(buf) {
-  const zlib = require('zlib'); let p = 8, w = 0, h = 0, ct = 0; const idat = [];
-  while (p < buf.length) { const len = buf.readUInt32BE(p), type = buf.toString('ascii', p + 4, p + 8), d = buf.subarray(p + 8, p + 8 + len);
-    if (type === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); ct = d[9]; } else if (type === 'IDAT') idat.push(d); p += 12 + len; }
-  const bpp = ct === 6 ? 4 : 3, raw = zlib.inflateSync(Buffer.concat(idat)), out = Buffer.alloc(w * h * bpp), st = w * bpp;
-  for (let y = 0; y < h; y++) { const f = raw[y * (st + 1)], src = raw.subarray(y * (st + 1) + 1, (y + 1) * (st + 1)), o = y * st;
-    for (let x = 0; x < st; x++) { const a = x >= bpp ? out[o + x - bpp] : 0, b = y ? out[o - st + x] : 0, c = x >= bpp && y ? out[o - st + x - bpp] : 0;
-      let v = src[x]; if (f === 1) v += a; else if (f === 2) v += b; else if (f === 3) v += (a + b) >> 1;
-      else if (f === 4) { const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
-      out[o + x] = v & 255; } }
-  return { w, h, bpp, px: out };
-}
-// Pixels that differ between two screenshots, and where.
-function pixelDiff(b1, b2) { const A = pngPixels(b1), B = pngPixels(b2); if (A.w !== B.w || A.h !== B.h) return { n: -1, size: [A.w, A.h, B.w, B.h] };
-  let n = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
-  for (let i = 0; i < A.w * A.h; i++) for (let c = 0; c < 3; c++) if (A.px[i * A.bpp + c] !== B.px[i * B.bpp + c]) { n++; const x = i % A.w, y = (i / A.w) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); break; }
-  return { n, box: n ? [x0, y0, x1, y1] : null }; }
 fs.mkdirSync(OUT, { recursive: true });
 
 let pass = 0, fail = 0;
@@ -179,23 +162,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
       check(`${f.size} Level ${f.lvl}: no new scrolling (answered)`, f.an <= Math.max(0, b.an), { before: b.an, after: f.an });
     }
 
-    // ====================== 2. Lesson: the calculator stays off ======================
-    // (The lesson now uses the demo's layout on purpose; its fit checks and the demo-unchanged comparison are in
-    // tools/tests/lesson-layout.browser.js.)
-    console.log('\nLesson: calculator off');
-    for (const [w, h] of [[1280, 800], [375, 700]]) {
-      await viewport(w, h, false, w < 700);
-      await load('/lessons/field-reading/?seed=5');
-      const seen = [];
-      for (const n of [2, 3, 4]) {
-        await ev(`(go({name:'level',n:${n},tab:'practice'}),document.querySelector('[data-act=begin]').click(),1)`); await sleep(60);
-        seen.push(await ev(`({btn:!!document.getElementById('calcBtn')||!!document.querySelector('.calc-open'),panel:!!document.getElementById('calcPanel')})`));
-      }
-      const on = await ev(`({on:typeof CALC_ON!=='undefined'?CALC_ON:'none',calc:typeof Calc})`);
-      check(`lesson ${w}x${h}: calculator off on Levels 2-4 (no button, no panel)`, seen.every(x => !x.btn && !x.panel) && on.on === false && on.calc === 'object', { seen, on });
-    }
-
-    // ====================== 3. Demo, desktop 1280 x 800 ======================
+    // ====================== 2. Demo, desktop 1280 x 800 ======================
     console.log('\nDemo, desktop 1280x800');
     await viewport(1280, 800, false, false);
     await demoTo(1, 7);
@@ -321,7 +288,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     await clickSel('#calcBtn'); await shot('desktop-1366x657-L4-first-open'); await typeKeys('8/24'); await key('Enter'); await shot('desktop-1366x657-L4-calculator');
     check('1366x657: panel fits in the window', (await panelRect()).b <= 657 - 8 + 0.5, await panelRect());
 
-    // ====================== 4. Demo, phone 375 x 700 (touch) ======================
+    // ====================== 3. Demo, phone 375 x 700 (touch) ======================
     console.log('\nDemo, phone 375x700 (touch)');
     await viewport(375, 700, false, true);
     await demoTo(2, 7); await shot('phone-375x700-L2-button');

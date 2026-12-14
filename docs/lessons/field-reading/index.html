@@ -475,7 +475,7 @@ a.dash-btn{display:block;text-align:center;text-decoration:none;margin-bottom:10
 'use strict';
 const DEPTH=85.33, QN=8, PASS=6, KEY='cb-lesson-v1';
 const ACTIVE_LEVELS = 4; // levels past this are hidden (code kept)
-const CALC_ON = false; // the shared calculator (Calc) is off in the lesson for now; the demo turns it on
+const CALC_ON = true; // the shared calculator (Calc): on for Levels 2-4 practice questions until answered, as in the demo
 const RESULTS_URL = 'https://script.google.com/macros/s/AKfycbz615SkdpqE7nBRc185t21znFZLjKnR7_vadW_L_WEXDEohgY9ZHUJEyO7nbOvOt4swzQ/exec';
 const DASHBOARD_URL = '/coach/dashboard/'; // relative so it works on mada.mprstudios.com and localhost
 const LESSON_ID = 'field-reading'; const APP_VERSION = '1.0';
@@ -1151,7 +1151,7 @@ function gen3_cClean(){
 }
 function gen3_cReal(){
   const m=randDiag({real:true});
-  return Object.assign({prompt:'What is C? Use your phone calculator and round to one decimal.',givens:gAB(m),
+  return Object.assign({prompt:'What is C? Use the calculator and round to one decimal.',givens:gAB(m),
     field:diagField(m,{}),triAfter:{showC:true}},
     mcWhy(fmtC(m.C),cWrongs(m),{kind:'dec'}),{explain:`${xAB(m)}<br>${xC(m)}`,formula:'c'});
 }
@@ -2005,7 +2005,7 @@ const plain=o=>String(o).replace(/<[^>]+>/g,'');
 function practiceHTML(){const n=view.n,L=LEVELS[n-1],qn=qnFor(n),pf=passFor(n);
   if(!quiz||quiz.n!==n){const b=S.best[n];
     if(!preQuiz||preQuiz.n!==n){preQuiz=newQuiz(n);preQuiz.q=genQ(preQuiz);}
-    const intro=n===2?'10 questions, 8 to pass. Same three moves every time: count, gut check, calculate. You\'ve got this.':n===3?'10 questions, 8 to pass. Same moves every time: A, B, C, gut check, step size. Grab your phone calculator. You\'ve got this.':n===4?'8 questions, 6 to pass. Same three questions every time: how far through the counts, how far through the move, where does that put me. You\'ve got this.':`${qn} questions. Get ${pf} right to pass. You'll see the reasoning after every answer, right or wrong, and the questions change every time you run it.`;
+    const intro=n===2?'10 questions, 8 to pass. Same three moves every time: count, gut check, calculate. You\'ve got this.':n===3?'10 questions, 8 to pass. Same moves every time: A, B, C, gut check, step size. The calculator is under each question. You\'ve got this.':n===4?'8 questions, 6 to pass. Same three questions every time: how far through the counts, how far through the move, where does that put me. You\'ve got this.':`${qn} questions. Get ${pf} right to pass. You'll see the reasoning after every answer, right or wrong, and the questions change every time you run it.`;
     return `<div class="two start pstart"><div class="side">
 <div class="lvl-head"><p class="num">Level ${n} of ${ACTIVE_LEVELS} · Practice check</p><h2>${L.title}</h2></div>
 <p class="lede">${L.sub}</p><p class="rules">${intro}</p>${b!==undefined?`<p class="muted best">Best score so far: ${b} / ${qn}</p>`:''}
@@ -2026,7 +2026,7 @@ function practiceHTML(){const n=view.n,L=LEVELS[n-1],qn=qnFor(n),pf=passFor(n);
   const nextBtn=`<div class="btn-row"><button class="btn primary" data-act="next" id="nextBtn">${quiz.i===qn-1?'See your score':'Next question'}</button></div>`;
   return `<div class="two q${quiz.answered?' answered':''}${cardOpen()?'':' card-closed'}"><div class="side">
 <div class="lvl-head stack"><p class="num">Level ${n} · Question ${quiz.i+1} of ${qn} · ${quiz.score} correct</p><h2>${L.title}</h2><div class="qbar" aria-hidden="true"><span style="width:${(quiz.i/qn)*100}%"></span></div></div>
-<div class="ask">${promptHTML(q)}</div>
+<div class="ask">${promptHTML(q)}</div>${n>=2&&!quiz.answered?Calc.buttonHTML():''}
 ${card?`<div class="tg-row"><button class="tg" data-act="tg" aria-controls="q-card" aria-expanded="${cardOpen()}">How to solve it</button></div>`:''}
 ${card?`<div class="card-wrap" id="q-card">${card}</div>`:''}
 ${quiz.answered?`<div class="fb-box"><div class="fb ${ok?'ok':'no'}" role="status"><p class="fb-h">${quiz.fbh}</p><p>${q.explain}</p>${!ok&&q.why&&q.why[q.options[quiz.choice]]?`<p>${q.why[q.options[quiz.choice]]}</p>`:''}</div>
@@ -2045,9 +2045,13 @@ function sendStatus(){const pending=queuePending(),checks=pending||!!CLS.lastSen
   if(pending)return "Saved; will send when you're back online";
   return CLS.lastSent?`Last sent to coach: ${new Date(CLS.lastSent).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`:'Sent to your coach ✓';}
 
+// The calculator starts empty for every question: any other question, or none, on screen clears it (a resize redraw keeps it).
+let calcQ=null;
 function render(){
   playerStop();playerStop(cpPlayer);cancelAnimationFrame(hero);
   if(!OPEN())view={name:'intro'};
+  const cq=OPEN()&&!CHECKING&&view.name==='level'&&view.tab==='practice'&&quiz&&!quiz.done&&quiz.n===view.n?quiz.q:null;
+  if(cq!==calcQ){calcQ=cq;Calc.reset();}
   syncField();FIELD_Q=view.name==='level'&&view.tab==='practice'&&quiz&&!quiz.done&&quiz.n===view.n&&quiz.q&&quiz.q.hash||null;
   document.getElementById('track').innerHTML=OPEN()&&!CHECKING?trackHTML():'';
   document.getElementById('resetBtn').hidden=!OPEN();
@@ -2082,7 +2086,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   if(a==='results')return go({name:'results'});
   if(a==='tab'){view.tab=el.dataset.tab;render();window.scrollTo(0,0);return;}
   if(a==='begin'){startQuiz(view.n);view.tab='practice';render();window.scrollTo(0,0);return;}
-  if(a==='answer'&&quiz&&!quiz.answered){quiz.answered=true;quiz.choice=+el.dataset.i;const ok=quiz.choice===quiz.q.correct;if(ok)quiz.score++;else quiz.missed.add(skillLabel(quiz.n,quiz.i));
+  if(a==='answer'&&quiz&&!quiz.answered){Calc.close();quiz.answered=true;quiz.choice=+el.dataset.i;const ok=quiz.choice===quiz.q.correct;if(ok)quiz.score++;else quiz.missed.add(skillLabel(quiz.n,quiz.i));
     quiz.res[quiz.i]=ok;quiz.fbh=fbHeader(quiz.n,ok);render();showFeedback();return;}
   if(a==='tg'){CARD.n=view.n;CARD.open=!cardOpen();el.setAttribute('aria-expanded',String(CARD.open));const q=document.querySelector('.q');if(q)q.classList.toggle('card-closed',!CARD.open);return;}
   if(a==='next'&&quiz){quiz.i++;quiz.answered=false;quiz.choice=null;quiz.fbh='';

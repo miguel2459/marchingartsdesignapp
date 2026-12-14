@@ -83,8 +83,7 @@ number, bad input, 4-decimal formatting, and that the demo's copy matches the le
 `demo-calc.browser.js` serves `docs/` itself (no other server needed) and drives headless Chrome:
 - no-scroll fits of the demo at 1280 × 800, 1366 × 657 and 375 × 700, Levels 2–4, before and after answering, against
   the `--base` version (default `Unity6_Dev`, served from git under `/__before/`)
-- the calculator stays off in the lesson (Levels 2–4 at 1280 and 375: no button, no panel). The lesson's layout checks
-  are in `lesson-layout.browser.js` (below).
+- the lesson's calculator (on since Phase 4) and layout are checked in `lesson-layout.browser.js` (below)
 - the calculator: keys and keyboard, history, errors, dragging and clamping, resize, Escape and ×, outside clicks that
   close without answering (and the 400 ms swallow expiring), the phone bottom sheet (touch: full, mini, scrolling)
 - screenshots (default folder: `<tmp>/mada-calc-shots`)
@@ -110,14 +109,21 @@ itself and drives headless Chrome:
   the panel never moves (answering, the next question, other levels, Learn vs Practice), and the tabs sit in one place
 - coach preview: Levels 3 and 4 still fit and the tabs don't move (the coach strip steps aside on desktop level screens)
 - home and locked: the main button under the intro (above the level list) and in view at 1280 × 800 and 1366 × 657
-- phones: givens, question, "How to solve it", field, answers; the card stays open for the level and starts closed on
-  the next level
+- phones: givens, question, the calculator button, "How to solve it", field, answers; the card stays open for the level
+  and starts closed on the next level
+- the calculator, as in the demo: the button only on unanswered Level 2–4 questions (checked on every screen above, both
+  field types, all 7 sizes; never on Level 1, Learn, start, end, Results or home). At 1366 × 657 (mouse) and 390 × 844
+  (touch): it sits right under the question; it starts empty on every new question (Next, Try again, a new level, Learn
+  and back, another level and back); answering closes it (Enter on a focused answer still answers); with it open, a
+  click or tap on an answer closes it without answering and the next one answers. The fit lines also give the room left
+  on an unanswered question with the button showing
 - the home field's marcher: walks once and stops on the end dot; still on the end dot with reduced motion
 - the demo before (`--base`, default `Unity6_Dev`) and after: every screen (start, each question unanswered and
   answered, the calculator open, the score) identical, pixels, DOM and page height, at all 7 sizes and in dark at
   1366 × 657 and 390 × 844 (`DEMO_ONLY=1` runs only this; `DIAG=1` prints where a DOM differs)
-- screenshots for review in `tools/tests/out/phase3/` (gitignored): high school, 1366 × 657 and 390 × 844, every
-  level's Learn, start, a question, its answer and the end, plus home, Results and two dark ones
+- screenshots for review in `tools/tests/out/phase4/` (gitignored): high school, 1366 × 657 and 390 × 844, every
+  level's Learn, start, a question, its answer and the end, plus home, Results and two dark ones; and a Level 3 question
+  with the calculator button and with the calculator open at 1366 × 657, 1280 × 800, 390 × 844 and 375 × 700
 
 ## Class field
 

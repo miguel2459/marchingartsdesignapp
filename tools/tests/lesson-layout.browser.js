@@ -8,11 +8,14 @@
 //      Answer letters on the field never overlap. Every screen starts the same gap under the header (the lesson doesn't
 //      centre), the panel never moves (answering, next question, other levels, Learn vs Practice), and the tabs sit in one
 //      place. Two seeds per field type: each question type is seen 4 times per size. Also: the home and locked screens'
-//      main button in view at 1280x800 and 1366x657, and on phones "How to solve it" after the question.
+//      main button in view at 1280x800 and 1366x657, and on phones "How to solve it" after the question. The calculator
+//      button shows only on unanswered Level 2-4 questions (every screen, every size); the calculator starts empty on every
+//      new question, closes on answering, and an outside click or tap closes it without answering (1366x657 and 390x844).
 //   2. The demo, before (git ref, default Unity6_Dev) and after: every screen identical (the window's pixels, the DOM and the
 //      page height) at all 7 sizes
 //      (and dark at 1366x657 and 390x844).
-//   3. Screenshots in tools/tests/out/phase3/ (gitignored): high school, 1366x657 and 390x844.
+//   3. Screenshots in tools/tests/out/phase4/ (gitignored): high school, 1366x657 and 390x844, plus the calculator open at
+//      1366x657, 1280x800, 390x844 and 375x700.
 // --quick: one seed, one field type (high school). --size WxH: one size. --seeds N: a wider sample (N seeds per field type).
 // DEMO_ONLY=1: only the demo comparison. DIAG=1: print where a demo screen's DOM differs. CHROME=<path> overrides the browser. Nothing is sent anywhere (fetch fails).
 'use strict';
@@ -30,7 +33,7 @@ const ni = args.indexOf('--seeds'), NSEEDS = ni >= 0 ? +args[ni + 1] : 0; // --s
 const si = args.indexOf('--size'), ONLY = si >= 0 ? args[si + 1] : ''; // --size 1366x657: the lesson fit checks at one size only
 const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const ROOT = path.join(__dirname, '..', '..');
-const OUT = path.join(__dirname, 'out', 'phase3');
+const OUT = path.join(__dirname, 'out', 'phase4');
 const PORT = 8767, DBG = 9336, BASE = `http://localhost:${PORT}`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DESK = [[1280, 800], [1366, 657], [1440, 900], [1920, 1080]];
@@ -126,6 +129,18 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     return buf;
   }
   const click = sel => ev(`(()=>{const b=document.querySelector(${JSON.stringify(sel)});if(!b)return false;b.click();return true})()`);
+  // Real input (as in demo-calc): mouse clicks, touch taps and keys go through the browser, so the calculator's outside-tap
+  // handling runs as it would for a person.
+  const rect = sel => ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,cx:r.x+r.width/2,cy:r.y+r.height/2,b:r.bottom}})()`);
+  const mouse = (type, x, y, buttons) => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: buttons || 0, clickCount: type === 'mouseMoved' ? 0 : 1 });
+  async function clickAt(x, y) { await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y, 1); await mouse('mouseReleased', x, y); await sleep(60); }
+  const touch = (type, x, y) => send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  async function tap(x, y) { await touch('touchStart', x, y); await sleep(30); await touch('touchEnd'); await sleep(150); }
+  const VK = { Enter: 13, Escape: 27 };
+  async function key(k) { const p = VK[k] ? { key: k, code: k, windowsVirtualKeyCode: VK[k] } : { key: k, text: k };
+    if (k === 'Enter') p.text = '\r';
+    await send('Input.dispatchKeyEvent', Object.assign({ type: VK[k] && k !== 'Enter' ? 'rawKeyDown' : 'keyDown' }, p)); await send('Input.dispatchKeyEvent', Object.assign({ type: 'keyUp' }, p)); await sleep(30); }
+  const typeKeys = async t => { for (const c of t) await key(c); };
 
   // One measurement of the screen as it stands. over: px past the window bottom of the screen block and Next (page at its
   // current scroll); sw: page width; overlap: pairs of field labels that overlap, when answer letters are on the field.
@@ -137,7 +152,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     const pg=e=>e?Math.round(e.getBoundingClientRect().top+scrollY):null,tabs=app.querySelector('.lvl>.tabs');
     const panel=app.querySelector('[role=tabpanel]>.two,[role=tabpanel].learn')||app.querySelector('#app>.two');
     return {anchor:pg(tabs||app.firstElementChild),tabs:pg(tabs),panel:pg(panel),over:Math.round(bottom-innerHeight),sy:Math.round(scrollY),sw:document.documentElement.scrollWidth,iw:innerWidth,ov,
-      type:typeof quiz!=='undefined'&&quiz&&!quiz.done?PLANS[quiz.n][quiz.i]:'',field:typeof S!=='undefined'?S.hash:''}})()`;
+      type:typeof quiz!=='undefined'&&quiz&&!quiz.done?PLANS[quiz.n][quiz.i]:'',field:typeof S!=='undefined'?S.hash:'',calc:!!document.getElementById('calcBtn')}})()`;
 
   try {
     // ====================== 1. Lesson: every screen fits ======================
@@ -147,7 +162,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     const stats = {}; // per size+field: wide screens, per-level worst question, overlaps
     let questions = 0;
     for (const fld of FIELDS) for (const [w, h] of SIZES) {
-      const key = `${w}x${h} ${fld}`, st = stats[key] = { wide: [], worst: {}, ov: [], seen: new Set(), anchor: {}, panel: {}, tabs: {} };
+      const key = `${w}x${h} ${fld}`, st = stats[key] = { wide: [], worst: {}, ov: [], seen: new Set(), anchor: {}, panel: {}, tabs: {}, calc: [], unw: {} };
       const desk = w >= 860;
       await viewport(w, h, false);
       for (const seed of SEEDS) {
@@ -157,6 +172,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
         const look = async label => { const m = await ev(MEASURE); if (m.sw > m.iw) st.wide.push(`${label} (${m.sw}px)`);
           note(st.anchor, m.anchor, label); if (m.tabs !== null) note(st.panel, m.panel, label);
           const lv = (label.match(/^L(\d)/) || [])[1]; if (lv && m.tabs !== null) (st.tabs[lv] = st.tabs[lv] || new Set()).add(m.tabs);
+          if (m.calc !== /^L[234] q\d+$/.test(label)) st.calc.push(label + (m.calc ? ': shown' : ': missing'));
           return m; };
         await look('home');
         for (const n of [1, 2, 3, 4]) {
@@ -175,6 +191,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
             questions++; st.seen.add(`${n}:${un.type}`);
             if (an.ov.length) st.ov.push(`L${n} ${un.type}: ${an.ov.join(', ')}`);
             if (desk) { const o = Math.max(un.over, an.over + an.sy, an.sy ? 1 : -1e9);
+              if (n > 1 && (st.unw[n] === undefined || un.over > st.unw[n])) st.unw[n] = un.over; // unanswered, the calculator button showing
               const wv = st.worst[n]; if (!wv || o > wv.o) st.worst[n] = { o, type: un.type, un: un.over, an: an.over, sy: an.sy, seed }; }
             await click('#nextBtn'); await sleep(20);
           }
@@ -187,6 +204,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     for (const [key, st] of Object.entries(stats)) {
       check(`${key}: no sideways scrolling on any screen`, st.wide.length === 0, st.wide);
       check(`${key}: answer letters on the field never overlap`, st.ov.length === 0, st.ov);
+      check(`${key}: the calculator button only on unanswered Level 2-4 questions (not Level 1, Learn, start, answered, end, Results, home)`, st.calc.length === 0, st.calc.slice(0, 8));
       const sum = map => Object.fromEntries(Object.entries(map).map(([v, l]) => [v, l.length + ' screens, e.g. ' + l.slice(0, 3).join(', ')]));
       check(`${key}: every screen starts the same gap under the header (home, Learn, start, questions, end, Results)`, Object.keys(st.anchor).length === 1, sum(st.anchor));
       check(`${key}: the panel never moves (Learn, start, every question before and after answering, end; all levels)`, Object.keys(st.panel).length === 1, sum(st.panel));
@@ -194,7 +212,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
         Object.fromEntries(Object.entries(st.tabs).map(([k, s]) => [k, [...s]])));
       if (key.split('x')[0] >= 860) for (const n of [1, 2, 3, 4]) {
         const wv = st.worst[n];
-        check(`${key} Level ${n}: every question fits with feedback and Next, no scrolling (tightest: ${wv.type}, ${-wv.o}px spare)`, wv.o <= 0, wv);
+        check(`${key} Level ${n}: every question fits with feedback and Next, no scrolling (tightest: ${wv.type}, ${-wv.o}px spare${n > 1 ? `; unanswered with the calculator button: ${-st.unw[n]}px` : ''})`, wv.o <= 0, wv);
       }
     }
     console.log(`  ${questions} questions measured (each unanswered and answered)`);
@@ -249,6 +267,61 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
       await ev(`(go({name:'level',n:4,tab:'practice'}),1)`); await click('[data-act=begin]'); await sleep(30); const o4 = await order();
       check(`${w}x${h}: givens, question, How to solve it, field, answers (closed, then open)`, o1.ok && !o1.open && o2.ok && o2.open, { o1, o2 });
       check(`${w}x${h}: once opened the card stays open for the level, and starts closed on a new level`, o3.open && o3.ok && !o4.open && o4.ok, { o3, o4 });
+    }
+
+    // The calculator, as in the demo: under the question, empty on every new question, closed by answering; with it open, an
+    // outside click or tap closes it without answering, the next one answers, and Enter on a focused answer answers.
+    console.log('\nLesson calculator');
+    for (const [w, h] of [[1366, 657], [390, 844]]) {
+      const ph = w < 700, tag = `${w}x${h}`;
+      await viewport(w, h, false); await load('/lessons/field-reading/?seed=3&field=hs');
+      const press = async sel => { const r = await rect(sel); if (!r) throw new Error('no element ' + sel); ph ? await tap(r.cx, r.cy) : await clickAt(r.cx, r.cy); };
+      const state = () => ev(`(()=>{const p=document.getElementById('calcPanel');return {open:!!p&&!p.hidden,hist:p?p.querySelectorAll('.calc-hist li').length:0,
+        expr:p?p.querySelector('.calc-et').textContent:'',btn:!!document.getElementById('calcBtn'),answered:!!quiz&&quiz.answered,i:quiz?quiz.i:-1,n:quiz?quiz.n:0}})()`);
+      // a sum in the calculator, then closed with Escape: history 1
+      const use = async () => { await press('#calcBtn'); await sleep(60); await typeKeys('3*4'); await key('Enter'); const s = await state(); await key('Escape'); await sleep(30); return s; };
+      // an answer the calculator doesn't cover: on phones the page is scrolled so the answer sits just above the sheet
+      const outsideAnswer = () => ev(`(()=>{const p=document.getElementById('calcPanel').getBoundingClientRect(),as=[...document.querySelectorAll('[data-act=answer]')];
+        if(${ph}){window.scrollBy(0,as[0].getBoundingClientRect().bottom-(p.top-24));}
+        for(const a of as){const r=a.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;if(document.elementFromPoint(x,y)===a)return {x,y,i:a.dataset.i};}return null})()`);
+      await ev(`(go({name:'level',n:2,tab:'practice'}),1)`); await sleep(40);
+      const startScr = await state();
+      await click('[data-act=begin]'); await sleep(60);
+      const order = await ev(`(()=>{const r=s=>{const e=document.querySelector(s);return e&&e.offsetParent!==null?e.getBoundingClientRect():null};
+        const a=r('.q .prompt.ask'),b=r('#calcBtn'),t=r('.q .tg-row'),c=r('.q .card-wrap'),f=r('.q .fig-wrap');
+        const after=t||c;return !!(a&&b)&&a.bottom<=b.top&&(!after||b.bottom<=after.top)&&(${ph}?b.bottom<=f.top:true)})()`);
+      check(`${tag}: no button on the start screen; on Level 2 questions it sits right under the question${ph ? ' (before "How to solve it" and the field)' : ''}`, !startScr.btn && order, { startScr, order });
+      const s1 = await use();
+      check(`${tag}: the calculator works on a question (3 × 4 = 12, history 1)`, s1.open && s1.hist === 1, s1);
+      await press('#calcBtn'); await sleep(60);
+      const pt = await outsideAnswer(); ph ? await tap(pt.x, pt.y) : await clickAt(pt.x, pt.y);
+      const s2 = await state();
+      check(`${tag}: open calculator, ${ph ? 'tap' : 'click'} on an answer outside it: closes, does not answer`, !s2.open && !s2.answered && s2.btn, s2);
+      await press(`[data-act=answer][data-i="${pt.i}"]`); // the same answer (on phones the page moves when the sheet closes)
+      const s3 = await state();
+      check(`${tag}: … the next ${ph ? 'tap' : 'click'} answers, and the button goes`, s3.answered && !s3.btn, s3);
+      await click('#nextBtn'); await sleep(40);
+      const s4 = await state();
+      check(`${tag}: Next: the new question's calculator is empty`, s4.i === 1 && s4.btn && s4.hist === 0 && s4.expr === '', s4);
+      await use(); await press('#calcBtn'); await sleep(60);
+      await ev(`document.querySelector('[data-act=answer]').focus({preventScroll:true})`); await key('Enter'); await sleep(40);
+      const s5 = await state();
+      check(`${tag}: open calculator, Enter on a focused answer: answers and the calculator closes`, s5.answered && !s5.open && !s5.btn, s5);
+      await click('#nextBtn'); await sleep(40);
+      await use(); await click('[data-act=tab][data-tab=learn]'); await sleep(40);
+      const s6 = await state(); await click('[data-act=tab][data-tab=practice]'); await sleep(40); const s7 = await state();
+      check(`${tag}: Learn mid-check: no button there; back on the same question the calculator is empty`, !s6.btn && s7.btn && s7.i === 2 && s7.hist === 0 && s7.expr === '', { s6, s7 });
+      await use(); await click('[data-act=goto][data-n="3"]'); await sleep(40); await click('[data-act=goto][data-n="2"]'); await sleep(40);
+      await click('[data-act=tab][data-tab=practice]'); await sleep(40); const s8 = await state();
+      check(`${tag}: another level mid-check and back: the calculator is empty`, s8.btn && s8.n === 2 && s8.i === 2 && s8.hist === 0, s8);
+      await use();
+      await ev(`(()=>{for(let k=0;k<12&&!quiz.done;k++){if(!quiz.answered)document.querySelector('[data-act=answer]').click();document.getElementById('nextBtn').click();}return 1})()`); await sleep(40);
+      const s9 = await state(); await click('[data-act=begin]'); await sleep(40); const s10 = await state();
+      check(`${tag}: no button on the end screen; Try again: the calculator is empty`, !s9.btn && s10.btn && s10.i === 0 && s10.hist === 0, { s9, s10 });
+      await use(); await ev(`(go({name:'level',n:3,tab:'practice'}),1)`); await click('[data-act=begin]'); await sleep(40); const s11 = await state();
+      check(`${tag}: a new level's check: the calculator is empty`, s11.btn && s11.n === 3 && s11.hist === 0, s11);
+      await use(); await ev(`(go({name:'level',n:1,tab:'practice'}),1)`); await click('[data-act=begin]'); await sleep(40); const s12 = await state();
+      check(`${tag}: no button on Level 1 questions`, s12.n === 1 && !s12.btn && !s12.open, s12);
     }
 
     // Home: the marcher is drawn on the end dot with reduced motion (the tests run with reduced motion) and never loops
@@ -325,6 +398,15 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     await ev(`(document.querySelector('[data-act=answer][data-i="'+(quiz.q.correct?0:1)+'"]').click(),1)`); await sleep(150); await shot('desktop-1366x657-L4-answered-dark', false);
     await viewport(390, 844, true); await load('/lessons/field-reading/?seed=3&field=hs');
     await ev(`(go({name:'level',n:2,tab:'practice'}),1)`); await click('[data-act=begin]'); await sleep(60); await shot('phone-390x844-L2-question-dark', true);
+    for (const [w, h] of [[1366, 657], [1280, 800], [390, 844], [375, 700]]) {
+      const ph = w < 700;
+      await viewport(w, h, false); await load('/lessons/field-reading/?seed=3&field=hs');
+      await ev(`(go({name:'level',n:3,tab:'practice'}),1)`); await click('[data-act=begin]'); await sleep(60);
+      await shot(`${ph ? 'phone' : 'desktop'}-${w}x${h}-L3-question-calc-button`, false);
+      const r = await rect('#calcBtn'); ph ? await tap(r.cx, r.cy) : await clickAt(r.cx, r.cy); await sleep(80);
+      await typeKeys('8^+6^'); await key('Enter'); await sleep(60);
+      await shot(`${ph ? 'phone' : 'desktop'}-${w}x${h}-L3-calculator-open`, false);
+    }
     console.log('  ' + fs.readdirSync(OUT).filter(f => f.endsWith('.png')).length + ' screenshots');
     }
 

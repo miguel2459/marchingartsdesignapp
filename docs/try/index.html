@@ -1026,7 +1026,7 @@ function gen3_cClean(){
 }
 function gen3_cReal(){
   const m=randDiag({real:true});
-  return Object.assign({prompt:'What is C? Use your phone calculator and round to one decimal.',givens:gAB(m),
+  return Object.assign({prompt:'What is C? Use the calculator and round to one decimal.',givens:gAB(m),
     field:diagField(m,{}),triAfter:{showC:true}},
     mcWhy(fmtC(m.C),cWrongs(m),{kind:'dec'}),{explain:`${xAB(m)}<br>${xC(m)}`,formula:'c'});
 }
