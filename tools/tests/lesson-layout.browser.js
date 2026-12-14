@@ -14,8 +14,8 @@
 //   2. The demo, before (git ref, default Unity6_Dev) and after: every screen identical (the window's pixels, the DOM and the
 //      page height) at all 7 sizes
 //      (and dark at 1366x657 and 390x844).
-//   3. Six screenshots in tools/tests/out/phase5a/ (gitignored): Level 1 on the whole field (a formation at 1366x657 and
-//      390x844, a goal-line name, the halfway diagram answered, a college back-hash name, Learn's whole-field figure on a phone).
+//   3. Screenshots in tools/tests/out/phase5a/ (gitignored), replaced each run: the halfway diagram answered (1366x657), a
+//      formation and Learn's whole-field figure (390x844).
 // --quick: one seed, one field type (high school). --size WxH: one size. --seeds N: a wider sample (N seeds per field type).
 // DEMO_ONLY=1: only the demo comparison. DIAG=1: print where a demo screen's DOM differs. CHROME=<path> overrides the browser. Nothing is sent anywhere (fetch fails).
 'use strict';
@@ -152,7 +152,10 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     const pg=e=>e?Math.round(e.getBoundingClientRect().top+scrollY):null,tabs=app.querySelector('.lvl>.tabs');
     const panel=app.querySelector('[role=tabpanel]>.two,[role=tabpanel].learn')||app.querySelector('#app>.two');
     return {anchor:pg(tabs||app.firstElementChild),tabs:pg(tabs),panel:pg(panel),over:Math.round(bottom-innerHeight),sy:Math.round(scrollY),sw:document.documentElement.scrollWidth,iw:innerWidth,ov,
-      type:typeof quiz!=='undefined'&&quiz&&!quiz.done?PLANS[quiz.n][quiz.i]:'',field:typeof S!=='undefined'?S.hash:'',calc:!!document.getElementById('calcBtn')}})()`;
+      type:typeof quiz!=='undefined'&&quiz&&!quiz.done?PLANS[quiz.n][quiz.i]:'',field:typeof S!=='undefined'?S.hash:'',calc:!!document.getElementById('calcBtn'),
+      rl:[...document.querySelectorAll('#app svg.field')].flatMap(svg=>{const ls=[...svg.querySelectorAll('line.yl')].map(l=>({x:+l.getAttribute('x1'),a:+l.getAttribute('y2'),b:+l.getAttribute('y1')}));
+        return [...svg.querySelectorAll('text.ref-label')].filter(t=>!t.hasAttribute('filter')&&getComputedStyle(t).filter==='none').map(t=>{const b=t.getBBox();
+          const hit=ls.filter(l=>l.x>b.x&&l.x<b.x+b.width&&l.a<b.y+b.height&&l.b>b.y);return hit.length?t.textContent+' (x '+b.x.toFixed(2)+', width '+b.width.toFixed(2)+') crossed at x='+hit.map(l=>l.x):null}).filter(Boolean)})}})()`;
 
   try {
     // ====================== 1. Lesson: every screen fits ======================
@@ -162,7 +165,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     const stats = {}; // per size+field: wide screens, per-level worst question, overlaps
     let questions = 0;
     for (const fld of FIELDS) for (const [w, h] of SIZES) {
-      const key = `${w}x${h} ${fld}`, st = stats[key] = { wide: [], worst: {}, ov: [], seen: new Set(), anchor: {}, panel: {}, tabs: {}, calc: [], unw: {} };
+      const key = `${w}x${h} ${fld}`, st = stats[key] = { wide: [], worst: {}, ov: [], seen: new Set(), anchor: {}, panel: {}, tabs: {}, calc: [], unw: {}, rl: [] };
       const desk = w >= 860;
       await viewport(w, h, false);
       for (const seed of SEEDS) {
@@ -173,6 +176,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
           note(st.anchor, m.anchor, label); if (m.tabs !== null) note(st.panel, m.panel, label);
           const lv = (label.match(/^L(\d)/) || [])[1]; if (lv && m.tabs !== null) (st.tabs[lv] = st.tabs[lv] || new Set()).add(m.tabs);
           if (m.calc !== /^L[234] q\d+$/.test(label)) st.calc.push(label + (m.calc ? ': shown' : ': missing'));
+          m.rl.forEach(x => st.rl.push(label + ': ' + x));
           return m; };
         await look('home');
         for (const n of [1, 2, 3, 4]) {
@@ -204,6 +208,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     for (const [key, st] of Object.entries(stats)) {
       check(`${key}: no sideways scrolling on any screen`, st.wide.length === 0, st.wide);
       check(`${key}: answer letters on the field never overlap`, st.ov.length === 0, st.ov);
+      check(`${key}: field labels (Front hash, Back hash, Back sideline) never crossed by a yard line`, st.rl.length === 0, st.rl.slice(0, 6));
       check(`${key}: the calculator button only on unanswered Level 2-4 questions (not Level 1, Learn, start, answered, end, Results, home)`, st.calc.length === 0, st.calc.slice(0, 8));
       const sum = map => Object.fromEntries(Object.entries(map).map(([v, l]) => [v, l.length + ' screens, e.g. ' + l.slice(0, 3).join(', ')]));
       check(`${key}: every screen starts the same gap under the header (home, Learn, start, questions, end, Results)`, Object.keys(st.anchor).length === 1, sum(st.anchor));
@@ -340,7 +345,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
 
     // ====================== 2. The demo: unchanged ======================
     console.log(`\nDemo: ${BASE_REF} vs this branch (pixels and DOM)`);
-    let same = 0; const diff = [];
+    let same = 0; const diff = [], padded = [];
     const demoRun = async (ver, phone) => {
       const out = [], pre = ver === 'before' ? '/__before' : '';
       await load(`${pre}/try/?seed=21&freeze=1`);
@@ -368,30 +373,31 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
       await viewport(w, h, dark);
       const B = await demoRun('before', w < 860), A = await demoRun('after', w < 860);
       if (B.length !== A.length) diff.push(`${w}x${h}: ${B.length} vs ${A.length} screens`);
-      B.forEach((b, i) => { const a = A[i]; if (a && b.dom === a.dom && samePixels(b.png, a.png)) same++; else { diff.push(`${w}x${h}${dark ? ' dark' : ''} ${b.label}${a && b.dom !== a.dom ? ' (DOM)' : ' (pixels)'}`);
+      // The one change allowed (Phase 5a): a turf pad behind a field label a yard line would cross. The rest of the DOM must
+      // be identical once the pad is taken out; those screens are listed, not failed.
+      const unpad = d => d.replace(/ filter="url\(#[^)"]*pad\)"/g, '').replace(/<defs><filter id="[^"]*pad"[\s\S]*?<\/defs>/g, '');
+      B.forEach((b, i) => { const a = A[i]; if (a && b.dom === a.dom && samePixels(b.png, a.png)) same++;
+        else if (a && b.dom !== a.dom && b.dom === unpad(a.dom)) padded.push(`${w}x${h}${dark ? ' dark' : ''} ${b.label}`); else { diff.push(`${w}x${h}${dark ? ' dark' : ''} ${b.label}${a && b.dom !== a.dom ? (samePixels(b.png, a.png) ? ' (DOM only, same pixels)' : ' (DOM and pixels)') : ' (pixels)'}`);
         if (process.env.DIAG && a && b.dom !== a.dom) { let k = 0; while (k < b.dom.length && b.dom[k] === a.dom[k]) k++; console.log(`    ${w}x${h} ${b.label}: before …${JSON.stringify(b.dom.slice(k - 40, k + 120))}…\n      after …${JSON.stringify(a.dom.slice(k - 40, k + 120))}…`); } } });
     }
-    console.log(`  ${same} demo screens identical (pixels and DOM), ${diff.length} different`);
-    check('demo: every screen identical before and after, at every size', diff.length === 0, diff);
+    console.log(`  ${same} demo screens identical (pixels and DOM), ${padded.length} with only a label pad added, ${diff.length} other changes`);
+    if (padded.length) console.log('  label pad only: ' + padded.join(', '));
+    check('demo: every screen identical before and after, at every size (apart from label pads)', diff.length === 0, diff);
 
     if (!process.env.DEMO_ONLY) {
     // ====================== 3. Screenshots for review: Level 1 on the whole field ======================
+    // Replaces three of the six phase5a screenshots: the halfway diagram, Learn's whole-field figure, a formation on a phone.
     console.log('\nScreenshots: ' + OUT);
-    for (const f of fs.readdirSync(OUT)) if (f.endsWith('.png')) fs.unlinkSync(path.join(OUT, f));
     // A Level 1 check with its areas in a set order, at question i (a concept slot set to the classic or whole-field bank)
     const l1At = (i, areas, extra) => ev(`(go({name:'level',n:1,tab:'practice'}),quiz=newQuiz(1),quiz.l1=${JSON.stringify(areas)},${extra || ''}quiz.i=${i},quiz.q=genQ(),preQuiz=null,render(),window.scrollTo(0,0),1)`);
     const AREAS = ['back', 'goal', 'front', 'fifty', 'side', 'front'];
-    const answer = () => ev(`(document.querySelector('[data-act=answer][data-i="'+quiz.q.correct+'"]').click(),window.scrollTo(0,0),1)`);
     await viewport(1366, 657, false); await load('/lessons/field-reading/?seed=4&field=hs');
-    await l1At(1, ['front', 'back', 'goal', 'fifty', 'side', 'front']); await sleep(80); await shot('formation-1366x657', false);
-    await l1At(0, ['goal', 'back', 'front', 'fifty', 'side', 'front']); await sleep(80); await shot('goal-line-name-1366x657', false);
-    await l1At(2, AREAS, `quiz.l1c=1,quiz.used=new Set([0,1,2,4,5]),`); await sleep(60); await answer(); await sleep(120); await shot('halfway-diagram-answered-1366x657', false);
-    await load('/lessons/field-reading/?seed=5&field=college');
-    await l1At(0, AREAS); await sleep(80); await shot('college-back-hash-name-1366x657', false);
+    await l1At(2, AREAS, `quiz.l1c=1,quiz.used=new Set([0,1,2,4,5]),`); await sleep(60);
+    await ev(`(document.querySelector('[data-act=answer][data-i="'+quiz.q.correct+'"]').click(),window.scrollTo(0,0),1)`); await sleep(120); await shot('halfway-diagram-answered-1366x657', false);
     await viewport(390, 844, false); await load('/lessons/field-reading/?seed=4&field=hs');
     await l1At(1, ['back', 'front', 'goal', 'fifty', 'side', 'front']); await sleep(80); await shot('formation-390x844', true);
     await ev(`(go({name:'level',n:1,tab:'learn'}),1)`); await sleep(80);
-    await ev(`(document.querySelectorAll('.learn figure.fig')[1].scrollIntoView({block:'center'}),1)`); await sleep(80); await shot('learn-whole-field-390x844', false);
+    await ev(`(document.querySelector('.learn figure.whole').scrollIntoView({block:'center'}),1)`); await sleep(80); await shot('learn-whole-field-390x844', false);
     console.log('  ' + fs.readdirSync(OUT).filter(f => f.endsWith('.png')).length + ' screenshots');
     }
 

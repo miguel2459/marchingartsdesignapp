@@ -82,7 +82,7 @@ Coordinates: **1 SVG unit = one 8-to-5 step.** x runs goal line to goal line; y 
 - Yard labels at the front: `G`, `S1 5` … `S1 45`, `50`, `S2 45` … `S2 5`, `G` (the side prefix smaller, about 75% opacity), white, display face.
 - Front sideline at y = 0. Front hash at **32 steps (college)** or **28 steps (high school)**. Back hash at **53 steps (college)** or **57 steps (high school)**. Back sideline at **85 steps** on both: the field is 53⅓ yards (85⅓ steps) deep, cut at the last whole step.
 - Midpoints between the depth lines (never used for a spot in Level 1): high school 14, 42.5, 71; college 16, 42.5, 69.
-- Hash ticks every yard (1.6 steps) at both hashes and both sidelines; the hash lines are dashed white at about 22% opacity, labelled "Front hash" and "Back hash". Behind the back sideline: an apron band, no markings.
+- Hash ticks every yard (1.6 steps) at both hashes and both sidelines; the hash lines are dashed white at about 22% opacity, labelled "Front hash" and "Back hash". Behind the back sideline: an apron band, no markings, labelled "Back sideline". A yard line never runs through a field label: a turf-coloured pad goes behind any label a line would cross.
 - Turf `--turf` with alternating 8-step stripes in `--turf-2`; an apron band (`--apron`, 5 units deep) in front of the sideline holds the yard numbers.
 - Grid on: 1-step lines white at 9% opacity and 0.06 width; every 4th step at 20% and 0.08. Yard lines white 0.32 (goal lines 0.6); sideline 0.6.
 - **Dots are thin X's**, not circles: arms 0.6 steps, a `#0B1526` stroke (0.46) underneath, the colored stroke (0.22) on top, round caps.

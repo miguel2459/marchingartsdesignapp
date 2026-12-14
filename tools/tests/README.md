@@ -111,6 +111,7 @@ itself and drives headless Chrome:
 - home and locked: the main button under the intro (above the level list) and in view at 1280 × 800 and 1366 × 657
 - phones: givens, question, the calculator button, "How to solve it", field, answers; the card stays open for the level
   and starts closed on the next level
+- field labels (Front hash, Back hash, Back sideline) are never crossed by a yard line, on any lesson screen
 - the calculator, as in the demo: the button only on unanswered Level 2–4 questions (checked on every screen above, both
   field types, all 7 sizes; never on Level 1, Learn, start, end, Results or home). At 1366 × 657 (mouse) and 390 × 844
   (touch): it sits right under the question; it starts empty on every new question (Next, Try again, a new level, Learn
@@ -120,9 +121,10 @@ itself and drives headless Chrome:
 - the home field's marcher: walks once and stops on the end dot; still on the end dot with reduced motion
 - the demo before (`--base`, default `Unity6_Dev`) and after: every screen (start, each question unanswered and
   answered, the calculator open, the score) identical, pixels, DOM and page height, at all 7 sizes and in dark at
-  1366 × 657 and 390 × 844 (`DEMO_ONLY=1` runs only this; `DIAG=1` prints where a DOM differs)
-- six screenshots for review in `tools/tests/out/phase5a/` (gitignored): a formation (1366 × 657 and 390 × 844), a
-  goal-line name, the halfway diagram answered, a college back-hash name, and Level 1 Learn's whole-field figure on a phone
+  1366 × 657 and 390 × 844. The one change allowed: a turf pad behind a field label a yard line would cross (on phones,
+  "Front hash" next to a yard line); those screens are listed (`DEMO_ONLY=1` runs only this; `DIAG=1` prints where a DOM differs)
+- screenshots for review in `tools/tests/out/phase5a/` (gitignored), replaced each run: the halfway diagram answered
+  (1366 × 657), a formation and Level 1 Learn's whole-field figure (390 × 844)
 
 ## Level 1 on the whole field
 

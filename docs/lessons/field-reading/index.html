@@ -216,6 +216,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .field .dot.opt.right{--dc:#62D99A}
 .field .dot.opt.dim{opacity:.4}
 .field .dot.form{--dc:#fff;opacity:.55}
+.field .dot-label.sm{font-size:1.4px}
 .field .dot .xo{fill:none;stroke:#0B1526;stroke-width:.46;stroke-linecap:round}
 .field .dot .xc{fill:none;stroke:var(--dc);stroke-width:.22;stroke-linecap:round}
 .field .dot.start .dot-label,.field .dot.end .dot-label,.field .dot.opt .dot-label{fill:var(--dc)}
@@ -445,7 +446,10 @@ a.dash-btn{display:block;text-align:center;text-decoration:none;margin-bottom:10
 /* phones: "How to solve it" after the question (givens, question, toggle, card, field, answers) */
 @media (max-width:699px){.q .tg-row{order:4;margin:8px 0 10px}.q .card-wrap{margin-bottom:10px}}
 /* Level 1 Learn: the whole field is a small map on phones, so its labels and dots draw larger there */
-@media (max-width:699px){.fig.whole .dot-label{font-size:5px;stroke-width:1px}.fig.whole .ref-label{font-size:3.6px}.fig.whole .dot .xo{stroke-width:1.3}.fig.whole .dot .xc{stroke-width:.7}}
+@media (max-width:699px){.fig.whole .dot-label{font-size:7px;stroke-width:1.4px}.fig.whole .ref-label{font-size:5px;filter:url(#wholefieldpad)}
+  .fig.whole .dot .xo{stroke-width:1.3}.fig.whole .dot .xc{stroke-width:.7}.fig.whole .yl-label{display:none}}
+.fig.whole .ruler{display:none}
+@media (max-width:699px){.fig.whole .ruler{display:block}}
 .recap-list .sk{min-width:0}
 .results .tw{max-width:none}
 .results .score{margin-top:16px}
@@ -713,16 +717,24 @@ function fieldSVG(spec){
     for(const c of [[v.x0+0.6,'start',yr+1],[v.x1-0.6,'end',yr+1],[v.x0+0.6,'start',yr-2],[v.x1-0.6,'end',yr-2]]){const bx=fhBoxOf(c);const o=ob.reduce((t,q)=>t+ovl(bx,q),0);if(o<bestA-1e-9){bestA=o;fh=c;}}}
   return [fh,spec.crop?fhBoxOf(fh):{x0:v.x0,x1:v.x0+8,y0:yr+0.5,y1:yr+2.6}];};
   const [fh,fhBox]=refLabel(h),fhShow=!spec.crop||(fhBox.y0>=lo&&fhBox.y1<=top);
-  if(fhShow)s+=`<text class="ref-label" x="${fh[0]}" y="${-fh[2]}"${fh[1]==='end'?' text-anchor="end"':''}>Front hash</text>`;
+  // Labels on the field: a turf-coloured pad behind any label a yard line would cross (RW: widths at 1.5px, measured in Chrome on desktop).
+  // spec.refPad: the pad filter is defined for page CSS to use (the whole-field figure, whose labels grow on phones).
+  const RW={'Front hash':6.95,'Back hash':6.75,'Back sideline':8.7};let padOn=!!spec.refPad;
+  const rw=t=>RW[t]*(mode()==='phone'?1.12:1); // small on phones, the text renders up to about 10% wider
+  const refText=(x,a,y,txt)=>{const x0=a==='end'?x-rw(txt):x,hit=txt!=='Back sideline'&&[...Array(21).keys()].some(k=>8*k>x0&&8*k<x0+rw(txt)&&8*k>=vbX&&8*k<=vbX+vbW);if(hit)padOn=true;
+    return `<text class="ref-label" x="${x}" y="${-y}"${a==='end'?' text-anchor="end"':''}${hit?` filter="url(#${id}pad)"`:''}>${txt}</text>`;};
+  if(fhShow)s+=refText(fh[0],fh[1],fh[2],'Front hash');
   const bh=FF()?REFS()[2].y:null,[bhL,bhBox]=bh!==null?refLabel(bh):[null,null],bhShow=bh!==null&&bhBox.y0>=lo&&bhBox.y1<=Math.min(top,BS());
-  if(bhShow)s+=`<text class="ref-label" x="${bhL[0]}" y="${-bhL[2]}"${bhL[1]==='end'?' text-anchor="end"':''}>Back hash</text>`;
-  spec.refBoxes=[...(fhShow?[fhBox]:[]),...(bhShow?[bhBox]:[])]; // where the hash labels went (Level 1 keeps its letters clear of them)
+  if(bhShow)s+=refText(bhL[0],bhL[1],bhL[2],'Back hash');
+  const bsShow=FF()&&top-BS()>=1.9,bsBox=bsShow?{x0:v.x0+0.4,x1:v.x0+9.5,y0:BS(),y1:BS()+1.8}:null;
+  if(bsShow)s+=refText(v.x0+0.6,'start',BS()+0.45,'Back sideline'); // in the apron band behind it, where no yard line runs
+  spec.refBoxes=[...(fhShow?[fhBox]:[]),...(bhShow?[bhBox]:[]),...(bsBox?[bsBox]:[])]; // where the hash labels went (Level 1 keeps its letters clear of them)
   (spec.legs||[]).forEach(l=>{s+=`<line class="leg" x1="${l.x1}" y1="${-l.y1}" x2="${l.x2}" y2="${-l.y2}"/><text class="leg-label" x="${l.tx}" y="${-l.ty}" text-anchor="${l.anchor||'middle'}">${esc(l.label)}</text>`;});
   const tris=triSpecs.map((t,i)=>triSVG(t,id+'t'+i));tris.forEach(t=>s+=t.under);
   (spec.paths||[]).forEach((pa,i)=>{s+=gradPath(pa.pts,id+'p'+i,pa.cls);});
   placeLabels(spec.pts||[],{x0:vbX,x1:vbX+vbW,y0:lo,y1:top},spec.place||!!spec.crop,
     [{x0:vbX,x1:vbX+vbW,y0:h-0.55,y1:h+0.55},{x0:vbX,x1:vbX+vbW,y0:0,y1:0.75},...triBoxes,
-     ...(FF()?[{x0:vbX,x1:vbX+vbW,y0:bh-0.55,y1:bh+0.55},{x0:vbX,x1:vbX+vbW,y0:BS()-0.75,y1:BS()},...(bhShow?[bhBox]:[])]:[]),...(spec.place||spec.crop?[fhBox,...(spec.marcher?[{x0:spec.marcher.x-0.9,x1:spec.marcher.x+0.9,y0:spec.marcher.y-0.9,y1:spec.marcher.y+0.9}]:[])]:[])]); // avoid hash + sideline ticks, Front hash label, marcher
+     ...(FF()?[{x0:vbX,x1:vbX+vbW,y0:bh-0.55,y1:bh+0.55},{x0:vbX,x1:vbX+vbW,y0:BS()-0.75,y1:BS()},...(bhShow?[bhBox]:[]),...(bsBox?[bsBox]:[])]:[]),...(spec.place||spec.crop?[fhBox,...(spec.marcher?[{x0:spec.marcher.x-0.9,x1:spec.marcher.x+0.9,y0:spec.marcher.y-0.9,y1:spec.marcher.y+0.9}]:[])]:[])]); // avoid hash + sideline ticks, Front hash label, marcher
   (spec.pts||[]).forEach(p=>{s+=xDot(p);});
   if(spec.marcher)s+=`<g class="marcher" id="${id}m" data-y="${-spec.marcher.y}" transform="translate(${spec.marcher.x},${-spec.marcher.y})"><circle class="mo" r=".75"/><circle class="mr" r=".75"/><circle class="mc" r=".17"/></g>`;
   tris.forEach(t=>s+=t.over);
@@ -734,10 +746,13 @@ function fieldSVG(spec){
     let cx=r.x1;
     for(let i=0;i<segs.length;i++){const nx=round2(cx+dir*segs[i]);
       if(i>0)s+=`<line x1="${cx}" y1="${ry-.5}" x2="${cx}" y2="${ry+.5}" stroke="#fff" stroke-opacity=".6" stroke-width=".18"/>`;
-      s+=`<text class="dot-label" x="${(cx+nx)/2}" y="${ry+2.6}" text-anchor="middle">${segs[i]}</text>`;
+      // r.inner: "N steps" inside the bracket (number over "steps"), no "= total" past its end
+      s+=r.inner?`<text class="dot-label" x="${(cx+nx)/2}" y="${ry+2.5}" text-anchor="middle">${segs[i]}</text><text class="dot-label sm" x="${(cx+nx)/2}" y="${ry+4.2}" text-anchor="middle">steps</text>`
+        :`<text class="dot-label" x="${(cx+nx)/2}" y="${ry+2.6}" text-anchor="middle">${segs[i]}</text>`;
       cx=nx;}
     const total=segs.reduce((a,b)=>a+b,0);
-    s+=`<text class="dot-label" x="${r.x2+dir*1.8}" y="${ry+2.6}" text-anchor="${dir>0?'start':'end'}">= ${total} steps</text>`;});
+    if(!r.inner)s+=`<text class="dot-label" x="${r.x2+dir*1.8}" y="${ry+2.6}" text-anchor="${dir>0?'start':'end'}">= ${total} steps</text>`;});
+  if(padOn)s+=`<defs><filter id="${id}pad" x="-0.05" y="-0.08" width="1.1" height="1.16"><feFlood style="flood-color:var(--turf)"/><feComposite in="SourceGraphic"/></filter></defs>`;
   return s+'</svg>';
 }
 function legsFor(a,b,L,D,dir){
@@ -817,7 +832,7 @@ const C1=[
    {field:{pts:[{x:40,y:H(),label:'You'}],minW:160},reveal:[{x:43,y:H(),cls:'reveal',label:'3 inside'}]}),
  ()=>{const h=H();return cq('On this field, how many steps is the front hash from the front sideline?',String(h),[String(h===32?28:32),'24','36'],`On ${hashName()} the front hash is <b>${h} steps</b> behind the front sideline.`);},
  ()=>Object.assign(cq('You are exactly halfway between the S1 30 and the S1 35. Which pair of names describes that spot?','4 inside the S1 30, or 4 outside the S1 35',['4 outside the S1 30, or 4 inside the S1 35','2.5 inside the S1 30, or 2.5 outside the S1 35','8 inside the S1 30, or 8 outside the S1 35'],"Halfway is 4 of the 8 steps. From the 30 you're heading toward the 50 (<b>inside</b>). From the 35 you're heading toward the goal line (<b>outside</b>)."),
-   {field:{pts:[{x:52,y:H(),label:'You'}],rulers:[{x1:52,x2:48,y:H(),after:true},{x1:52,x2:56,y:H(),after:true}]}}),
+   {field:{pts:[{x:52,y:H(),label:'You'}],rulers:[{x1:52,x2:48,y:H(),after:true,inner:true},{x1:52,x2:56,y:H(),after:true,inner:true}]}}),
  ()=>Object.assign(cq('"4 behind the front hash" means you are…','4 steps toward the back sideline from the hash',['4 steps toward the audience from the hash','4 steps toward the 50 from the hash','4 steps toward the goal line from the hash'],'<b>Behind</b> is away from the audience, toward the back sideline. <b>In front of</b> is toward the audience.'),
    {field:{pts:[{x:52,y:H(),label:'You'}]},reveal:[{x:52,y:H()+4,cls:'reveal',label:'4 behind'}]}),
  ()=>cq('The small hash ticks are 1 yard apart. How many 8-to-5 steps is that?','1.6',['1','2','0.8'],'8 steps cover 5 yards, so 1 yard is 8 ÷ 5 = <b>1.6 steps</b>..'),
@@ -1753,6 +1768,10 @@ const ACTIVE=LEVELS.filter(L=>L.n<=ACTIVE_LEVELS);
 function fig(spec,cap){return `<figure class="fig">${fieldSVG(spec)}${cap?`<figcaption>${cap}</figcaption>`:''}</figure>`;}
 function cpTable(rows){return `<div class="tw"><table class="t"><thead><tr><th>Count</th><th>Lateral</th><th>Depth</th></tr></thead><tbody>${rows.map(r=>`<tr data-c="${r.c}"><td class="c">${r.c}</td><td>${latDesc(r.p.x)}</td><td>${depDesc(r.p.y)}</td></tr>`).join('')}</tbody></table></div>`;}
 function learn1(){return withFullDepth(learn1Full);}
+// The whole field: on phones the yard numbers go under it (G, 10 ... 50 ... 10, G) at the other figures' size, larger labels.
+function wholeFig(spec,cap){const svg=fieldSVG(spec),[vx,,vw]=svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);let r='';
+  for(let k=0;k<=20;k+=2)r+=`<span style="left:${((8*k-vx)/vw*100).toFixed(3)}%">${k===0||k===20?'G':5*Math.min(k,20-k)}</span>`;
+  return `<figure class="fig whole">${svg}<div class="ruler" aria-hidden="true">${r}</div>${cap?`<figcaption>${cap}</figcaption>`:''}</figure>`;}
 function learn1Full(){const h=H(),R=REFS();const p={x:8*6+3,y:h+4},fa={x:83,y:R[2].y+3},fb={x:2,y:5};return `<div class="prose">
 <p>Every spot on the field has two parts: where you are <b>side to side</b> (lateral) and where you are <b>front to back</b> (depth). Say lateral first, then depth, every time. If you can't name your spot instantly, nothing else in this lesson will hold up.</p>
 <h3>Lateral: yard lines</h3>
@@ -1769,7 +1788,7 @@ function learn1Full(){const h=H(),R=REFS();const p={x:8*6+3,y:h+4},fa={x:83,y:R[
 <p><b>Why 85?</b> The field is 53⅓ yards deep, which is 85⅓ steps. You can't stand on a third of a step, so the back sideline is called at the last whole step: 85. So 3 steps in front of the back sideline is 82 steps from the front.</p>
 <ul><li>The small hash ticks are 1 yard apart (1.6 steps). Use them to estimate between yard lines.</li></ul></div>
 ${fig({pts:[{...p,r:1.1}],minW:40},`This dot: <b>${posDesc(p)}</b>.`)}
-${fig({pts:[{...fa,label:'A',cls:'opt'},{...fb,label:'B',cls:'opt'}],extra:[{x:80,y:R[3].y}],minW:160,full:true,aria:'The whole field, goal line to goal line and front sideline to back sideline, with dots A and B'},`<b>A:</b> ${posDesc(fa)}. <b>B:</b> ${posDesc(fb)}.`).replace('<figure class="fig">','<figure class="fig whole">')}
+${wholeFig({pts:[{...fa,label:'A',cls:'opt'},{...fb,label:'B',cls:'opt'}],extra:[{x:80,y:R[3].y}],minW:160,full:true,id:'wholefield',refPad:true,aria:'The whole field, goal line to goal line and front sideline to back sideline, with dots A and B'},`<b>A:</b> ${posDesc(fa)}. <b>B:</b> ${posDesc(fb)}.`)}
 <p class="note">A real field has no step grid. The grid is here to train your eye; on the real field you'll count from the yard lines and hashes instead.</p>`;}
 function learn2(){const h=H();
   const f1a={x:48,y:h},f1b={x:64,y:h};
