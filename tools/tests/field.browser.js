@@ -177,7 +177,8 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);
   // Level 1 question 1 is a spot on the field; Next until a question draws a field
   const nextWithField = async () => { for (let i = 0; i < 8; i++) { if (await ev(`!!document.querySelector('#app .fig .hashline')`)) return true;
     await ev(`(()=>{document.querySelector('[data-act="answer"][data-i="'+quiz.q.correct+'"]').click();document.getElementById('nextBtn').click();return 1})()`); } return false; };
-  const goPractice = async n => { await ev(`go({name:'level',n:${n},tab:'practice'})`); await click('[data-act="begin"]'); await until(`!!document.querySelector('[data-act="answer"]')`); };
+  // the lesson's Learn is finished first (the Practice tab is locked until it is): saved place at the end of the deck
+  const goPractice = async n => { await ev(`(S.learn[${n}]={at:99,far:99},go({name:'level',n:${n},tab:'practice'}))`); await click('[data-act="begin"]'); await until(`!!document.querySelector('[data-act="answer"]')`); };
 
   console.log('Lesson: join a college class');
   await open(L + '?class=TEST-01&code=ABCDE', 1280, false, { join: 'college', progress: 'college' });

@@ -152,18 +152,23 @@ No browser. Runs the lesson's shared code (between the `demo-sync:js` markers) w
 node --experimental-websocket tools/tests/learn.browser.js [outDir]      # SHOTS=1 also writes the review screenshots
 ```
 
-Headless Chrome; the hub is stubbed in the page, nothing is sent. Covers Level 1's deck (panels, quick checks):
+Headless Chrome; the hub is stubbed in the page, nothing is sent. Covers Level 1's deck (19 steps: 16 panels, 3 quick checks):
 - Back / Next, the progress line and dots, arrow keys (not while typing), swipe on a phone (50px, mostly horizontal)
 - a quick check: Next stays off until the answer is right, a wrong option greys out with its reason, retry works; not
   scored (no best score) and nothing queued or sent
 - the saved place (`S.learn[n]` = `{at, far}`) comes back after a reload; coach preview moves but saves nothing
-- the Practice lock (`DECK_LOCK`, off for now): locked for a new student with the reason shown; open after the last panel,
+- the Practice lock (`DECK_LOCK`, on): locked for a new student with the reason shown; open after the last panel,
   for a student who already passed, in coach preview, and for a level with no deck yet
 - images (`img/l1-NN-name.webp`): missing, the panel is text only and centred; there, 16:10 beside the text, with alt text
-- fit: every panel, both field types, with and without images, at 1366 × 657, 1280 × 800, 1440 × 900, 1920 × 1080 (no page
-  scroll), 768 × 1024, 390 × 844 and 375 × 700 (no sideways scroll, figure in its panel, under 62% of the window)
+- fit: every step (quick checks also answered), both field types, with and without images, at 1366 × 657, 1280 × 800,
+  1440 × 900, 1920 × 1080 (no page scroll, nothing cut off in the panel), 768 × 1024, 390 × 844 and 375 × 700 (no sideways
+  scroll, figure in its panel, under 62% of the window); no field label or number with a yard line through it
+- desktop: every step (text only, figure, quick check) has the same panel size and Back / Next in the same place
+- phones: progress line, title, figure, text, Back / Next, in that order
+- panel 5: the sliver is 1/3 of one grid step just past the 85 line, labelled, no large dark band; panel 4: "Front sideline" at 0, padded numbers
 
-SHOTS=1 writes every step at 1366 × 657 and 390 × 844 to `tools/tests/out/learn-deck/` (gitignored).
+SHOTS=1 replaces the review screenshots in `tools/tests/out/learn-deck/` (gitignored): 1366 × 657 panels 1, 5, 9, 11, 15 and
+quick check 2; 390 × 844 panels 4 and 11.
 
 ## Class field
 

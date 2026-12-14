@@ -165,7 +165,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);
   // ======================= 5. Images =======================
   console.log('Images');
   withImages = false; await openLesson(); await sleep(250);
-  check('image missing: panel 1 shows its text only, centred', await ev(`(()=>{const d=document.querySelector('.dk');return d.classList.contains('noart')&&!document.querySelector('.dk-img')&&getComputedStyle(document.querySelector('.dk .side')).textAlign==='center'&&document.querySelector('.dk-text').textContent.length>20})()`));
+  check('image missing: panel 1 shows its text only, centred', await ev(`(()=>{const d=document.querySelector('.dk');return d.classList.contains('noart')&&!document.querySelector('.dk-img')&&getComputedStyle(document.querySelector('.dk .dk-main')).textAlign==='center'&&document.querySelector('.dk-text').textContent.length>20})()`));
   withImages = true; await openLesson(); await sleep(250);
   check('image there: 16:10, beside the text', await ev(`(()=>{const i=document.querySelector('.dk-img');if(!i)return false;const r=i.getBoundingClientRect();return Math.abs(r.width/r.height-1.6)<0.03&&r.left>document.querySelector('.dk .side').getBoundingClientRect().left+100})()`));
   check('the image has alt text', await ev(`document.querySelector('.dk-img').alt.length>10`));
@@ -188,41 +188,89 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);
   await sw(-90); await sw(-90); await sw(-90); await sw(-90); await sw(-90); await sw(-90); await sleep(60);
   check('swiping stops at the quick check until it is answered', (await ev('dk.i')) === ckIdx, await ev('dk.i'));
 
-  // ======================= 7. Fit =======================
+  // ======================= 7. Fit, and the same panel and buttons on every step =======================
   console.log('Fit');
   const SIZES = [[1366, 657], [1280, 800], [1440, 900], [1920, 1080], [768, 1024], [390, 844], [375, 700]];
-  const MEASURE = `(()=>{const d=document.querySelector('.dk'),r=d.getBoundingClientRect(),de=document.documentElement,f=d.querySelector('.fig-wrap svg'),fr=f&&f.getBoundingClientRect(),n=document.querySelector('.dk-nav').getBoundingClientRect(),
-    tx=document.querySelector('.dk-text').getBoundingClientRect();
-    return {over:de.scrollHeight-innerHeight,x:de.scrollWidth-innerWidth,navBottom:Math.round(n.bottom),vh:innerHeight,fig:fr?[Math.round(fr.width),Math.round(fr.height)]:null,figInside:fr?(fr.left>=r.left-1&&fr.right<=r.right+1&&fr.top>=r.top-1&&fr.bottom<=r.bottom+1):true,textInside:tx.right<=r.right+1}})()`;
-  const bad = {};
+  const answerCheck = () => ev(`(()=>{const s=DECKS[1]()[dk.i];if(s.kind==='check'&&!ckDone(1,dk.i)){dk.ok.add('1:'+dk.i);render();}return 1})()`);
+  const MEASURE = `(()=>{const d=document.querySelector('.dk'),r=d.getBoundingClientRect(),de=document.documentElement,f=d.querySelector('.play svg'),fr=f&&f.getBoundingClientRect(),
+    pv=document.getElementById('dkPrev').getBoundingClientRect(),nx=document.getElementById('dkNext').getBoundingClientRect(),side=d.querySelector('.side'),tx=d.querySelector('.dk-text').getBoundingClientRect(),
+    rd=e=>[Math.round(e.left*10)/10,Math.round(e.top*10)/10];
+    return {over:de.scrollHeight-innerHeight,x:de.scrollWidth-innerWidth,panel:[Math.round(r.left*10)/10,Math.round(r.top*10)/10,Math.round(r.width*10)/10,Math.round(r.height*10)/10],prev:rd(pv),next:rd(nx),
+      clipped:d.scrollHeight>d.clientHeight+1||side.scrollHeight>side.clientHeight+1,clip:[d.scrollHeight,d.clientHeight,side.scrollHeight,side.clientHeight],fig:fr?[Math.round(fr.width),Math.round(fr.height)]:null,
+      figInside:fr?(fr.left>=r.left-1&&fr.right<=r.right+1&&fr.top>=r.top-1&&fr.bottom<=r.bottom+1):true,textInside:tx.right<=r.right+1}})()`;
+  // text on the field (labels, numbers) with no pad that a yard line runs through
+  const CROSSED = `(()=>{const out=[];document.querySelectorAll('.dk .play svg.field').forEach(sv=>{const ls=[...sv.querySelectorAll('line.yl')].map(l=>+l.getAttribute('x1'));
+    sv.querySelectorAll('text.ref-label,text.dmark,text.third-label').forEach(t=>{if(t.getAttribute('filter'))return;const b=t.getBBox();if(ls.some(x=>x>b.x+0.05&&x<b.x+b.width-0.05))out.push(t.textContent)});});return out})()`;
+  const bad = {}, push = (k, m) => (bad[k] = bad[k] || []).push(m);
+  const SAME = {};
   for (const imgs of [false, true]) for (const field of ['hs', 'college']) for (const [w, h] of SIZES) {
     withImages = imgs; await viewport(w, h); await openLesson({ field }); await sleep(150);
     for (let i = 0; i < N; i++) {
-      const m = await ev(MEASURE); const k = `${field} ${w}x${h} panel ${i + 1}${imgs ? ' (with images)' : ''}`;
-      const desktop = w >= 860;
-      if (m.x > 0) (bad.x = bad.x || []).push(`${k}: ${m.x}px sideways`);
-      if (desktop && m.over > 0) (bad.over = bad.over || []).push(`${k}: page ${m.over}px taller than the window`);
-      if (!m.figInside || !m.textInside) (bad.inside = bad.inside || []).push(`${k}: figure ${JSON.stringify(m.fig)} outside the panel`);
-      if (m.fig && w < 860 && m.fig[1] > h * 0.62) (bad.tall = bad.tall || []).push(`${k}: figure ${m.fig[1]}px tall`);
-      if (i < N - 1) { const s = await ev(`DECKS[1]()[dk.i].kind`); if (s === 'check') { await ev(`dk.ok.add('1:'+dk.i);render()`); } await click('#dkNext'); await sleep(40); }
+      const isCheck = (await ev(`DECKS[1]()[dk.i].kind`)) === 'check';
+      for (const answered of isCheck ? [false, true] : [false]) {
+        if (answered) await answerCheck();
+        const m = await ev(MEASURE); const k = `${field} ${w}x${h} step ${i + 1}${imgs ? ' (with images)' : ''}${answered ? ' answered' : ''}`;
+        const desktop = w >= 860;
+        if (m.x > 0) push('x', `${k}: ${m.x}px sideways`);
+        if (desktop && m.over > 0) push('over', `${k}: page ${m.over}px taller than the window`);
+        if (desktop && m.clipped) push('clipped', `${k}: content taller than the panel ${JSON.stringify(m.clip)}`);
+        if (!m.figInside || !m.textInside) push('inside', `${k}: figure ${JSON.stringify(m.fig)} outside the panel`);
+        if (m.fig && w < 860 && m.fig[1] > h * 0.62) push('tall', `${k}: figure ${m.fig[1]}px tall`);
+        const cr = await ev(CROSSED); if (cr.length) push('crossed', `${k}: ${cr.join(', ')}`);
+        if (desktop) { const key = `${field} ${w}x${h}${imgs ? ' img' : ''}`; (SAME[key] = SAME[key] || []).push({ k, panel: m.panel, prev: m.prev, next: m.next }); }
+      }
+      if (i < N - 1) { await answerCheck(); await click('#dkNext'); await sleep(40); }
     }
   }
   withImages = false;
-  check('no sideways scroll on any panel, any size, both fields', !bad.x, bad.x);
-  check('desktop: no panel makes the page scroll (1366x657, 1280x800, 1440x900, 1920x1080)', !bad.over, bad.over);
+  check('no sideways scroll on any step, any size, both fields', !bad.x, bad.x);
+  check('desktop: no step makes the page scroll (1366x657, 1280x800, 1440x900, 1920x1080)', !bad.over, bad.over);
+  check('desktop: nothing is cut off inside the panel (every step, answered or not)', !bad.clipped, bad.clipped);
   check('every figure and text sits inside its panel', !bad.inside, bad.inside);
   check('phones and tablets: the figure never takes more than 62% of the window', !bad.tall, bad.tall);
+  check('no field label or number has a yard line through it', !bad.crossed, bad.crossed);
+  const diff = [];
+  for (const [key, list] of Object.entries(SAME)) { const a = list[0]; for (const e of list) if (JSON.stringify([e.panel, e.prev, e.next]) !== JSON.stringify([a.panel, a.prev, a.next])) diff.push(`${key}: ${e.k} panel ${e.panel} back ${e.prev} next ${e.next} vs step 1: panel ${a.panel} back ${a.prev} next ${a.next}`); }
+  check('desktop: every step (text only, figure, quick check) has the same panel size and Back / Next in the same place', diff.length === 0, diff.slice(0, 4));
+
+  // ======================= 8. Phones: order; the figures =======================
+  console.log('Phone order and figures');
+  await viewport(390, 844); await openLesson({ field: 'hs' });
+  const order = [];
+  for (let i = 0; i < N; i++) {
+    const o = await ev(`(()=>{const q=s=>{const e=document.querySelector(s);return e?e.getBoundingClientRect().top+scrollY:null};return {bar:q('.dk-bar'),h2:q('.dk h2'),fig:q('.dk .play svg, .dk .play img'),text:q('.dk-text'),nav:q('.dk-nav')}})()`);
+    const seq = [o.bar, o.h2, o.fig, o.text, o.nav].filter(v => v !== null);
+    if (!seq.every((v, j) => j === 0 || v >= seq[j - 1])) order.push(`step ${i + 1}: ${JSON.stringify(o)}`);
+    if (i < N - 1) { await answerCheck(); await click('#dkNext'); }
+  }
+  check('phones: progress line, title, figure, text, Back / Next, in that order, on every step', order.length === 0, order);
+  const goStep = id => ev(`(()=>{const k=DECKS[1]().findIndex(s=>s.id==='${id}');for(let j=0;j<=k;j++){const st=DECKS[1]()[j];if(st.kind==='check')dk.ok.add('1:'+j)}dk.i=k;render();return k})()`);
+  for (const [w, h] of [[1366, 657], [390, 844]]) {
+    await viewport(w, h); await openLesson({ field: 'hs' }); await goStep('p5'); await sleep(60);
+    const g = await ev(`(()=>{const sv=document.querySelector('.dk .play svg'),vb=sv.getAttribute('viewBox').split(' ').map(Number),sc=sv.getBoundingClientRect().width/vb[2],
+      th=document.querySelector('.third'),ap=[...sv.querySelectorAll('rect')].filter(r=>getComputedStyle(r).fill&&r.getAttribute('fill')==='var(--apron)'),top=ap.find(r=>+r.getAttribute('y')<=vb[1]+0.01);
+      const lab=[...sv.querySelectorAll('text')].map(t=>t.textContent),ar=sv.querySelector('path.arrow');
+      return {sliver:+th.getAttribute('height'),sliverPx:th.getBoundingClientRect().height,gridPx:sc,band:top?+top.getAttribute('height'):0,lab,arrow:!!ar,y:+th.getAttribute('y')}})()`);
+    check(`${w}x${h} panel 5: the sliver is 1/3 of one grid step, just past the 85 line`, Math.abs(g.sliver - 1 / 3) < 0.01 && Math.abs(g.sliverPx - g.gridPx / 3) < 1.5 && Math.abs(g.y + 85 + 1 / 3) < 0.01, g);
+    check(`${w}x${h} panel 5: "Back sideline · 85" on the line, the note outside the sliver with a pointer, no large dark band`, g.lab.includes('Back sideline · 85') && g.lab.includes('⅓ step, not counted') && g.arrow && g.band <= 1.3, g);
+    await goStep('p4'); await sleep(60);
+    const p4 = await ev(`(()=>{const sv=document.querySelector('.dk .play svg'),t=[...sv.querySelectorAll('text')];const nums=t.filter(x=>x.classList.contains('dmark'));
+      return {sl:t.some(x=>x.textContent==='Front sideline'),nums:nums.map(x=>x.textContent),padded:nums.every(x=>x.getAttribute('filter'))}})()`);
+    check(`${w}x${h} panel 4: "Front sideline" at 0; the 0 / 28 / 57 numbers padded`, p4.sl && p4.nums.length === 3 && p4.padded, p4);
+  }
 
   // ======================= Screenshots =======================
   if (process.env.SHOTS) {
     fs.mkdirSync(OUT, { recursive: true });
-    for (const [w, h] of [[1366, 657], [390, 844]]) {
+    for (const f of fs.readdirSync(OUT)) if (f.endsWith('.png')) fs.unlinkSync(path.join(OUT, f));
+    const SHOT = [[1366, 657, ['p1', 'p5', 'p9', 'p11', 'p15', 'q2']], [390, 844, ['p4', 'p11']]];
+    for (const [w, h, ids] of SHOT) {
       await viewport(w, h); await openLesson({ field: 'hs' });
-      for (let i = 0; i < N; i++) {
+      for (const id of ids) {
+        await goStep(id); await sleep(150);
         const full = w < 700, wd = await ev('document.documentElement.clientWidth'), ht = await ev('document.documentElement.scrollHeight');
         const r = await send('Page.captureScreenshot', full ? { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: wd, height: Math.max(ht, h), scale: 1 } } : { format: 'png' });
-        fs.writeFileSync(path.join(OUT, `panel-${String(i + 1).padStart(2, '0')}-${w}x${h}.png`), Buffer.from(r.result.data, 'base64'));
-        if (i < N - 1) { if ((await ev(`DECKS[1]()[dk.i].kind`)) === 'check') { await ev(`dk.ok.add('1:'+dk.i);render()`); } await click('#dkNext'); await sleep(60); }
+        fs.writeFileSync(path.join(OUT, `${id[0] === 'q' ? 'quick-check-' + id[1] : 'panel-' + String(+id.slice(1)).padStart(2, '0')}-${w}x${h}.png`), Buffer.from(r.result.data, 'base64'));
       }
     }
     console.log('  screenshots in ' + OUT);

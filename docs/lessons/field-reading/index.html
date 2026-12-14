@@ -209,9 +209,10 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .field .path.ghost{stroke-opacity:.55;stroke-dasharray:1 .7}
 .field .leg{stroke:#fff;stroke-width:.25;stroke-dasharray:.8 .5}
 .field .arrow{fill:none;stroke:#fff;stroke-opacity:.92;stroke-width:.3;stroke-linecap:round;stroke-linejoin:round}
-.field .third{fill:var(--signal);fill-opacity:.9;stroke:#fff;stroke-width:.08}
+.field .third{fill:var(--signal)}
+.field .stepnum{fill:#fff;font-family:var(--display);font-weight:700;font-size:1.5px;text-anchor:middle;paint-order:stroke;stroke:#132139;stroke-width:.35}
 .field .dmark{fill:#fff;font-family:var(--display);font-weight:700;font-size:2.1px;text-anchor:end;paint-order:stroke;stroke:#132139;stroke-width:.4}
-.field .third-label{fill:#fff;font-family:var(--body);font-weight:700;font-size:1.3px;paint-order:stroke;stroke:#14301F;stroke-width:.3}
+.field .third-label{fill:#fff;font-family:var(--body);font-weight:700;font-size:1px}
 .field .leg-label{fill:#fff;font-family:var(--body);font-weight:700;font-size:1.6px;paint-order:stroke;stroke:#14301F;stroke-width:.4}
 .field .dot{--dc:#6EC8FF}
 .field .dot.end{--dc:#C77DFF}
@@ -447,43 +448,73 @@ a.dash-btn{display:block;text-align:center;text-decoration:none;margin-bottom:10
 @media (min-width:600px){.q .opts.txt.long{grid-template-columns:1fr}}
 /* Home and locked: the main button under the intro, above the level list, on every screen size (as the demo does on phones) */
 .hero .btn-row,.locked .btn-row{order:3}.hero .levels-list{order:4}.hero .best{order:5}
-/* Learn click-through (Deck): the practice question's two columns, one point per panel */
+/* Learn click-through (Deck): the practice question's two columns, one point per panel. Every step has the same panel size and
+   the same Back / Next spot (bottom left) on desktop; phones read: progress line, title, figure, text, Back / Next. */
 .tab:disabled{cursor:not-allowed;opacity:.55}
+.tab{white-space:nowrap}
 .tab-note{align-self:center;margin-left:auto;font-size:.85rem;color:var(--muted)}
+@media (max-width:699px){.tabs{flex-wrap:wrap}.tab-note{flex-basis:100%;margin:0;padding:2px 0 8px}}
+.dk{--dkh:clamp(330px,calc(100dvh - 205px),560px)}
 .dk-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;color:var(--muted);font-size:.9rem;margin:0 0 6px}
-.dk-dots{display:flex;gap:4px;align-items:center}
-.dk-dots i{display:block;width:7px;height:7px;border-radius:50%;background:var(--line)}
-.dk-dots i.sec{margin-left:6px}
+.dk-dots{display:flex;gap:3px;align-items:center}
+.dk-dots i{display:block;width:6px;height:6px;border-radius:50%;background:var(--line)}
+.dk-dots i.sec{margin-left:4px}
 .dk-dots i.past{background:var(--turf)}
-.dk-dots i.cur{width:20px;border-radius:4px;background:var(--signal)}
-.dk .side{display:flex;flex-direction:column}
+.dk-dots i.cur{width:16px;border-radius:4px;background:var(--signal)}
 .dk h2{margin:2px 0 8px}
 .dk-text{font-size:1.1rem;line-height:1.55;max-width:46ch}
 .dk-text p{margin:.5em 0}
+.dk-text ul{margin:.4em 0;padding-left:1.2em}
 .dk .dk-nav{display:flex;gap:10px;margin-top:18px}
 .dk .dk-nav .btn:disabled{opacity:.4;cursor:default}
 .dk .opts{margin:12px 0 0;max-width:none}
 .dk .opts.short{grid-template-columns:1fr 1fr}
 .dk .opt.wrong{opacity:.6}
-.dk .fb-box{margin-top:10px;min-height:0}
+.dk .fb-box{margin-top:10px}
 .dk-img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--paper)}
 .dk .fig-wrap.strip{margin:0 auto}
 .dk .fig-wrap.strip .ref-label{font-size:2.5px}
 .dk .fig-wrap.strip .dmark{font-size:3.2px}
 .dk .fig-wrap.strip .ruler{display:none}
 .dk .field .leg-label{font-size:2.1px;stroke-width:.5}
-.dk.noart{display:block;max-width:600px;margin:0 auto}
-.dk.noart:not(.check) .side{text-align:center;align-items:center}
+.dk .pair{display:grid;grid-template-columns:1fr;gap:14px}
+.dk .pair .fig-wrap .ruler span{font-size:.9rem}
+.dk .cap{margin:2px 0 0;font-size:.95rem;font-weight:700}
+.dk .dr{display:flex;justify-content:center}
+.dk .dr svg{display:block;height:300px;width:auto;max-width:100%}
+.dk .dr .d-line{stroke:#fff;stroke-width:.5}
+.dk .dr .d-hash{stroke:#fff;stroke-opacity:.5;stroke-width:.3;stroke-dasharray:1.2 1}
+.dk .dr .d-grid{stroke:#fff;stroke-opacity:.12;stroke-width:.12}
+.dk .dr .d-tick{stroke:var(--ink);stroke-width:.4}
+.dk .dr .d-name{fill:var(--ink);font-family:var(--body);font-size:3.6px;font-weight:700}
+.dk .dr .d-num{fill:var(--ink);font-family:var(--display);font-size:5.4px;font-weight:700}
+.dk .dr .d-in{fill:#fff;font-family:var(--display);font-weight:700;font-size:3.4px;text-anchor:middle;paint-order:stroke;stroke:#132139;stroke-width:.6}
+.dk .dr .d-near{stroke:var(--signal);stroke-width:.6}
+.dk .dr .d-far{stroke:#fff;stroke-width:.3;stroke-dasharray:1.2 1}
 @keyframes dkin-f{from{opacity:0;transform:translateX(18px)}}
 @keyframes dkin-b{from{opacity:0;transform:translateX(-18px)}}
 @media (prefers-reduced-motion:no-preference){.dk{overflow-x:clip}.dk.fwd .side>*,.dk.fwd .play>*{animation:dkin-f .18s ease-out}.dk.back .side>*,.dk.back .play>*{animation:dkin-b .18s ease-out}}
-@media (max-width:859px){.dk .side{display:contents}.dk .dk-bar{order:-2}.dk .play>*{order:-1}.dk .fig-wrap.strip{max-width:150px}.dk .dk-nav{margin-top:14px}.dk .dk-nav .btn{flex:1}.dk .opts.short{grid-template-columns:1fr 1fr}}
+@media (max-width:859px){
+  .dk .field .third-label{font-size:1.45px}
+  .dk .side,.dk .dk-main{display:contents}
+  .dk .dk-bar{order:1}.dk h2{order:2}.dk .play>*{order:3}.dk .dk-text{order:4}.dk .opts{order:5}.dk .fb-box{order:6}.dk .dk-nav{order:7;margin-top:14px}
+  .dk .fig-wrap.strip{max-width:150px}.dk .dk-nav .btn{flex:1}.dk .dr svg{height:300px}}
 @media (min-width:860px){
-  .dk{align-items:stretch;min-height:clamp(330px,calc(100dvh - 262px),480px)}
-  .dk .side{min-height:100%}.dk .dk-nav{margin-top:auto;padding-top:16px}.dk .play{display:flex;align-items:center;justify-content:center}.dk .play>*{width:100%}
-  .dk .dk-img{max-height:clamp(330px,calc(100dvh - 262px),480px)}
-  .dk .fig-wrap.strip{width:calc(clamp(330px,calc(100dvh - 262px),480px) * .46 - 4px);max-width:100%}}
-@media (min-width:860px) and (max-height:719px){.dk-text{font-size:15.5px;line-height:1.45}.dk h2{font-size:1.55rem}.dk .opts .opt{padding:6px 12px;font-size:15px}}
+  .dk{grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:minmax(0,1fr) auto;height:var(--dkh);align-items:stretch}
+  .dk .side{grid-column:1;grid-row:1;min-height:0;display:flex;flex-direction:column}
+  .dk .play{grid-column:2;grid-row:1 / span 2;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;min-width:0}
+  .dk .play>*{width:100%}
+  .dk .dk-nav{grid-column:1;grid-row:2;margin-top:0;padding-top:12px}
+  .dk .dk-img{max-height:calc(var(--dkh) - 64px)}
+  .dk .fig-wrap.strip{width:calc((var(--dkh) - 70px) * .46);max-width:100%}
+  .dk .dr svg{height:calc(var(--dkh) - 72px)}
+  .dk .pair{grid-template-columns:1fr 1fr}
+  .dk.noart .side{grid-column:1 / -1}.dk.noart .play{display:none}
+  .dk.noart .dk-main{margin:auto 0;display:flex;flex-direction:column;align-items:center;text-align:center}
+  .dk.noart.check .dk-main{align-items:stretch;text-align:left;max-width:560px;width:100%;margin:auto}
+  .dk.noart.check .dk-bar{justify-content:flex-start}
+  .dk.noart:not(.check) .dk-bar{justify-content:center}}
+@media (min-width:860px) and (max-height:719px){.dk-text{font-size:15.5px;line-height:1.45}.dk h2{font-size:1.55rem}.dk .opts .opt{padding:6px 12px;font-size:15px}.dk .fb{font-size:15px;line-height:1.4;padding:8px 12px}.dk .fb p{margin:4px 0}}
 /* phones: "How to solve it" after the question (givens, question, toggle, card, field, answers) */
 @media (max-width:699px){.q .tg-row{order:4;margin:8px 0 10px}.q .card-wrap{margin-bottom:10px}}
 .recap-list .sk{min-width:0}
@@ -722,6 +753,7 @@ function fieldSVG(spec){
     if(b-a<need){const c=(need-(b-a))/2;a-=c;b+=c;}
     const bMax=FF()?BS()+2.5:DEPTH;
     if(a<0.8){b+=Math.max(0,-0.6-a);a=-0.6;}if(b>bMax){a-=b-bMax;b=bMax;}
+    if(spec.crop.topMax!==undefined&&b>spec.crop.topMax){a-=b-spec.crop.topMax;b=spec.crop.topMax;}
     lo=Math.max(0,a);vbY=-round2(b);top=round2(b);vbH=round2(b-a);}
   const grid=spec.grid===undefined?true:spec.grid;
   let s=`<svg class="field" id="${id}" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" role="img" aria-label="${esc(spec.aria||'Top-down view of the field')}" preserveAspectRatio="xMidYMid meet">`;
@@ -755,11 +787,12 @@ function fieldSVG(spec){
   return [fh,spec.crop?fhBoxOf(fh):{x0:v.x0,x1:v.x0+8,y0:yr+0.5,y1:yr+2.6}];};
   const [fh,fhBox]=refLabel(h),fhShow=!spec.crop||(fhBox.y0>=lo&&fhBox.y1<=top);
   // Labels on the field: a turf-coloured pad behind any label a yard line would cross (RW: widths at 1.5px, measured in Chrome on desktop).
-  const RW={'Front hash':6.95,'Back hash':6.75,'Back sideline':8.7};let padOn=false;
-  const rw=t=>RW[t]*(mode()==='phone'?1.12:1); // small on phones, the text renders up to about 10% wider
+  const RW={'Front hash':6.95,'Back hash':6.75,'Back sideline':8.7,'Front sideline':9.2};let padOn=false,padLOn=false; // padLOn: the marks of Learn's figures (always padded)
+  const rw=t=>RW[t]*(spec.labelScale||1)*(mode()==='phone'?1.12:1); // small on phones, the text renders up to about 10% wider
   const refText=(x,a,y,txt)=>{const x0=a==='end'?x-rw(txt):x,hit=txt!=='Back sideline'&&[...Array(21).keys()].some(k=>8*k>x0&&8*k<x0+rw(txt)&&8*k>=vbX&&8*k<=vbX+vbW);if(hit)padOn=true;
     return `<text class="ref-label" x="${x}" y="${-y}"${a==='end'?' text-anchor="end"':''}${hit?` filter="url(#${id}pad)"`:''}>${txt}</text>`;};
   if(fhShow)s+=refText(fh[0],fh[1],fh[2],'Front hash');
+  if(spec.sidelineLabel)s+=refText(v.x0+0.6,'start',1,'Front sideline');
   const bh=FF()?REFS()[2].y:null,[bhL,bhBox]=bh!==null?refLabel(bh):[null,null],bhShow=bh!==null&&bhBox.y0>=lo&&bhBox.y1<=Math.min(top,BS());
   if(bhShow)s+=refText(bhL[0],bhL[1],bhL[2],'Back hash');
   const bsShow=FF()&&top-BS()>=1.9,bsBox=bsShow?{x0:v.x0+0.4,x1:v.x0+9.5,y0:BS(),y1:BS()+1.8}:null;
@@ -773,12 +806,20 @@ function fieldSVG(spec){
      ...(FF()?[{x0:vbX,x1:vbX+vbW,y0:bh-0.55,y1:bh+0.55},{x0:vbX,x1:vbX+vbW,y0:BS()-0.75,y1:BS()},...(bhShow?[bhBox]:[]),...(bsBox?[bsBox]:[])]:[]),...(spec.place||spec.crop?[fhBox,...(spec.marcher?[{x0:spec.marcher.x-0.9,x1:spec.marcher.x+0.9,y0:spec.marcher.y-0.9,y1:spec.marcher.y+0.9}]:[])]:[])]); // avoid hash + sideline ticks, Front hash label, marcher
   // Opt-in marks for Learn's figures: spec.arrows [{x1,y1,x2,y2,both,label,tx,ty,anchor}], spec.depthMarks [{y,label,below}] (numbers at
   // the right edge), spec.third (the last third of the 85th step, 85 to 85⅓, shaded, with its label).
-  (spec.arrows||[]).forEach(a=>{const dx=a.x2-a.x1,dy=-(a.y2-a.y1),L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,hs=0.95;
+  (spec.arrows||[]).forEach(a=>{const dx=a.x2-a.x1,dy=-(a.y2-a.y1),L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,hs=Math.min(0.95,L*0.3);
     const head=(px,py,ux,uy)=>`M${round2(px-hs*ux-0.55*hs*uy)},${round2(py-hs*uy+0.55*hs*ux)}L${px},${py}L${round2(px-hs*ux+0.55*hs*uy)},${round2(py-hs*uy-0.55*hs*ux)}`;
     s+=`<path class="arrow" d="M${a.x1},${-a.y1}L${a.x2},${-a.y2}${head(a.x2,-a.y2,ux,uy)}${a.both?head(a.x1,-a.y1,-ux,-uy):''}"/>`;
     if(a.label)s+=`<text class="leg-label" x="${a.tx}" y="${-a.ty}" text-anchor="${a.anchor||'middle'}">${esc(a.label)}</text>`;});
-  (spec.depthMarks||[]).forEach(m=>{s+=`<text class="dmark" x="${round2(v.x1+padX-0.7)}" y="${-m.y+(m.below?2.1:-0.5)}">${m.label}</text>`;});
-  if(spec.third&&FF()){const b=BS();s+=`<rect class="third" x="${vbX}" y="${-round2(b+1/3)}" width="${vbW}" height="0.33"/><text class="third-label" x="${round2(v.x1+padX-0.7)}" y="${-(b+1.1)}" text-anchor="end">⅓ step, not counted</text>`;}
+  (spec.depthMarks||[]).forEach(m=>{padLOn=true;s+=`<text class="dmark" filter="url(#${id}padL)" x="${round2(v.x1+padX-0.7)}" y="${-m.y+(m.below?2.1:-0.5)}">${m.label}</text>`;});
+  if(spec.third&&FF()){const b=BS(),tx=spec.third.x,f=`filter="url(#${id}padL)"`;padLOn=true; // the sliver is 1/3 of one grid step tall, just past the 85 line
+    s+=`<rect class="third" x="${vbX}" y="${-round2(b+1/3)}" width="${vbW}" height="${round2(1/3)}"/>`;
+    s+=`<text class="third-label" ${f} x="${v.x0+0.6}" y="${-(b-1.7)}">Back sideline · ${b}</text>`;
+    s+=`<text class="third-label" ${f} x="${tx}" y="${-(b-4.1)}" text-anchor="middle">⅓ step, not counted</text>`;
+    s+=`<path class="arrow" d="M${tx},${-(b-2.9)}L${tx},${-(b+0.15)}M${round2(tx-0.7)},${-(b-0.7)}L${tx},${-(b+0.15)}L${round2(tx+0.7)},${-(b-0.7)}"/>`;}
+  (spec.stepMarks||[]).forEach(m=>{const n=Math.round(Math.abs(m.x2-m.x1)),d=m.x2>m.x1?1:-1;
+    s+=`<line class="arrow" x1="${m.x1}" y1="${-m.y}" x2="${m.x2}" y2="${-m.y}"/>`;
+    for(let k=0;k<=n;k++)s+=`<line class="arrow" x1="${m.x1+d*k}" y1="${-m.y-0.5}" x2="${m.x1+d*k}" y2="${-m.y+0.5}"/>`;
+    for(let k=1;k<=n;k++)s+=`<text class="stepnum" x="${m.x1+d*(k-0.5)}" y="${-m.y-1}">${k}</text>`;});
   (spec.pts||[]).forEach(p=>{s+=xDot(p);});
   if(spec.marcher)s+=`<g class="marcher" id="${id}m" data-y="${-spec.marcher.y}" transform="translate(${spec.marcher.x},${-spec.marcher.y})"><circle class="mo" r=".75"/><circle class="mr" r=".75"/><circle class="mc" r=".17"/></g>`;
   tris.forEach(t=>s+=t.over);
@@ -796,6 +837,7 @@ function fieldSVG(spec){
       cx=nx;}
     const total=segs.reduce((a,b)=>a+b,0);
     if(!r.inner)s+=`<text class="dot-label" x="${r.x2+dir*1.8}" y="${ry+2.6}" text-anchor="${dir>0?'start':'end'}">= ${total} steps</text>`;});
+  if(padLOn)s+=`<defs><filter id="${id}padL" x="-0.12" y="-0.12" width="1.24" height="1.24"><feFlood style="flood-color:var(--turf)"/><feComposite in="SourceGraphic"/></filter></defs>`;
   if(padOn)s+=`<defs><filter id="${id}pad" x="-0.05" y="-0.08" width="1.1" height="1.16"><feFlood style="flood-color:var(--turf)"/><feComposite in="SourceGraphic"/></filter></defs>`;
   return s+'</svg>';
 }
@@ -1679,7 +1721,7 @@ const mode=()=>innerWidth>=860?'wide':innerWidth<700?'phone':'mid';
 // The field is cropped in depth to fit beside or above the answers; yard lines are named under it (honest ruler),
 // and when the crop leaves out the sideline a note says how far away it is.
 function figHTML(spec,o){o=o||{};const md=mode();
-  spec.crop={aspect:o.aspect||(md==='phone'?(o.phoneAspect||1.6):md==='mid'?2.2:shortWin()?(o.shortAspect||2.7):2),ys:o.ys};spec.minW=md==='phone'?Math.min(spec.minW||40,32):(spec.minW||40);
+  spec.crop={aspect:o.aspect||(md==='phone'?(o.phoneAspect||1.6):md==='mid'?2.2:shortWin()?(o.shortAspect||2.7):2),ys:o.ys,topMax:o.topMax};spec.labelScale=o.labelScale||spec.labelScale;spec.minW=md==='phone'?Math.min(spec.minW||40,32):(spec.minW||40);
   let svg=fieldSVG(spec);
   // o.widen (desktop): a move deeper than the crop's shape shows more yard lines instead of a taller field
   for(let g=0;o.widen&&md==='wide'&&g<4;g++){const [,,w0,h0]=svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
@@ -1815,8 +1857,8 @@ function cpTable(rows){return `<div class="tw"><table class="t"><thead><tr><th>C
 // A level's deck is DECKS[n](): [{sec, title, text, fig() | img:{f, alt}}, {sec, kind:'check', title, prompt, options, correct, explain, why}].
 // Saved per level in S.learn[n] = {at: last panel, far: furthest panel}; coach preview keeps it in memory only (save() skips it).
 // DECK_LOCK: the Practice tab opens only once the lesson is finished (the last panel reached; the checks gate the way there),
-// or the level was passed before, or in coach preview. Off until every level's deck is complete.
-let DECK_LOCK=false;
+// or the level was passed before, or in coach preview. A level with no deck yet is never locked.
+let DECK_LOCK=true;
 const IMG_DIR='img/',IMG_OK=new Set(),IMG_TRY=new Set();
 const dk={n:0,i:0,dir:0,ok:new Set(),tried:new Set()};
 const DECKS={};
@@ -1836,23 +1878,23 @@ function dkAnswer(o){const n=view.n,s=deckSteps(n)[dk.i];if(!s||s.kind!=='check'
 function probeImg(f){if(IMG_TRY.has(f))return;IMG_TRY.add(f);const im=new Image();im.onload=()=>{IMG_OK.add(f);if(view.name==='level'&&view.tab==='learn'&&DECKS[view.n])render();};im.src=IMG_DIR+f;}
 function deckHTML(n){const st=deckSteps(n),L=lrn(n);if(dk.n!==n){dk.n=n;dk.i=Math.max(0,Math.min(L.at||0,st.length-1));}
   const i=Math.min(dk.i,st.length-1),s=st[i],last=i===st.length-1,check=s.kind==='check',img=s.img&&IMG_OK.has(s.img.f)?s.img:null;if(s.img)probeImg(s.img.f);
-  const art=check?'':s.fig?s.fig():img?`<img class="dk-img" src="${IMG_DIR+img.f}" alt="${esc(img.alt)}" width="1600" height="1000" decoding="async">`:'';
+  const art=s.fig?s.fig():img?`<img class="dk-img" src="${IMG_DIR+img.f}" alt="${esc(img.alt)}" width="1600" height="1000" decoding="async">`:'';
   const dots=st.map((x,j)=>`<i class="${j===i?'cur':j<=L.far?'past':''}${j>0&&x.sec!==st[j-1].sec?' sec':''}"></i>`).join('');
   let body='';
   if(check){const done=ckDone(n,i),key=n+':'+i+':';
     const opts=s.options.map((o,j)=>{const wrong=dk.tried.has(key+j);let c='opt';if(done&&j===s.correct)c+=' right';else if(wrong)c+=' wrong';
       return `<button class="${c}" data-act="dkans" data-i="${j}"${done||wrong?' disabled':''}>${o}</button>`;}).join('');
     const tr=[...dk.tried].filter(k=>k.startsWith(key)).map(k=>+k.slice(key.length)),lastW=tr.length?tr[tr.length-1]:-1;
-    body=`<div class="opts txt short" id="dkOpts" role="group" aria-label="Answers">${opts}</div>
+    body=`<div class="opts txt short${s.long?' long':''}" id="dkOpts" role="group" aria-label="Answers">${opts}</div>
 <div class="fb-box" role="status">${done?`<div class="fb ok"><p class="fb-h">Right.</p><p>${s.explain}</p></div>`:lastW>=0?`<div class="fb no"><p class="fb-h">Not quite.</p><p>${(s.why&&s.why[s.options[lastW]])||''} Try again.</p></div>`:''}</div>`;}
   const nextOk=!check||ckDone(n,i);
   const nav=`<div class="dk-nav"><button class="btn" id="dkPrev" data-act="dkprev"${i===0?' disabled':''}>Back</button>${last?`<button class="btn primary" id="dkNext" data-act="tab" data-tab="practice"${nextOk?'':' disabled'}>Start the practice check</button>`
     :`<button class="btn primary" id="dkNext" data-act="dknext"${nextOk?'':' disabled'}>Next</button>`}</div>`;
   const dir=dk.dir;dk.dir=0;
-  return `<div class="two dk${art?'':' noart'}${check?' check':''}${dir>0?' fwd':dir<0?' back':''}"><div class="side">
+  return `<div class="two dk${art?'':' noart'}${check?' check':''}${dir>0?' fwd':dir<0?' back':''}" data-step="${s.id||''}"><div class="side">
 <div class="dk-bar"><span class="dk-pos" aria-live="polite">Level ${n} · ${s.sec} · ${i+1} of ${st.length}</span><span class="dk-dots" aria-hidden="true">${dots}</span></div>
-<h2>${s.title}</h2>${check?`<p class="dk-text">${s.prompt}</p>`:`<div class="dk-text">${s.text}</div>`}${body}${nav}</div>
-<div class="play">${art}</div></div>`;}
+<div class="dk-main"><h2>${s.title}</h2>${check?`<p class="dk-text">${s.prompt}</p>`:`<div class="dk-text">${s.text}</div>`}${body}</div></div>
+<div class="play">${art}</div>${nav}</div>`;}
 document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'))return;
   if(!OPEN()||view.name!=='level'||view.tab!=='learn'||!DECKS[view.n])return;
   const t=e.target;if(t&&(/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)||t.isContentEditable||(t.closest&&t.closest('#clsPanel'))))return;
@@ -1863,34 +1905,96 @@ document.addEventListener('touchstart',e=>{const t=e.touches[0];swipe=e.touches.
 document.addEventListener('touchend',e=>{if(!swipe)return;const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;swipe=null;
   if(Math.abs(dx)>=50&&Math.abs(dx)>1.5*Math.abs(dy))dkGo(dx<0?1:-1);},{passive:true});
 
-// Level 1: the field (panels 1-5 and quick check 1 so far)
+// The depth ruler (panels 11 and 12): the field's depth as a vertical strip, front sideline at the bottom, back sideline at the top, the
+// four lines named with their steps. dot: a dot at that depth with the distance to its closest line (solid) and to the line it isn't (dashed).
+function depthRulerHTML(dot){const R=REFS(),W=82,top=-88.5,x0=4,x1=32;let g='',t='';
+  for(let y=4;y<85;y+=4)g+=`<line class="d-grid" x1="${x0}" y1="${-y}" x2="${x1}" y2="${-y}"/>`;
+  R.forEach((r,k)=>{const dash=k===1||k===2;t+=`<line class="${dash?'d-hash':'d-line'}" x1="${x0}" y1="${-r.y}" x2="${x1}" y2="${-r.y}"/><line class="d-tick" x1="${x1}" y1="${-r.y}" x2="${x1+3}" y2="${-r.y}"/>`
+    +`<text class="d-name" x="${x1+4.2}" y="${-r.y+1.1}">${r.n[0].toUpperCase()+r.n.slice(1)} <tspan class="d-num">${r.y}</tspan></text>`;});
+  let dd='';
+  if(dot!==undefined){const near=depRef(dot,true),far=R.filter(r=>r!==near).sort((a,b)=>Math.abs(a.y-dot)-Math.abs(b.y-dot))[0],m=(a,b)=>(a+b)/2;
+    const fx=10,nx=24;dd=`<line class="d-far" x1="${fx}" y1="${-dot}" x2="${fx}" y2="${-far.y}"/><text class="d-in" x="${fx-0.3}" y="${-m(dot,far.y)-1}">${round2(Math.abs(dot-far.y))}</text>`
+      +`<line class="d-near" x1="${nx}" y1="${-dot}" x2="${nx}" y2="${-near.y}"/><text class="d-in" x="${nx-0.2}" y="${-m(dot,near.y)+1.2}" style="fill:var(--signal)">${round2(Math.abs(dot-near.y))}</text>${xDot({x:17,y:dot,cls:''})}`;}
+  const al=`The depth of the field, front sideline at the bottom: front sideline 0, front hash ${R[1].y}, back hash ${R[2].y}, back sideline ${R[3].y}${dot!==undefined?`, with a dot ${depDesc(dot)}`:''}`;
+  return `<div class="fig-wrap dr"><svg class="field" viewBox="0 ${top} ${W} 94" role="img" aria-label="${esc(al)}" preserveAspectRatio="xMidYMid meet"><rect x="${x0}" y="${top}" width="${x1-x0}" height="91.5" fill="var(--apron)"/><rect x="${x0}" y="-85" width="${x1-x0}" height="85" fill="var(--turf)"/>${g}${t}${dd}</svg></div>`;}
+
+// Level 1: the field, sides, yard lines, depth, the 8-to-5 step, putting it together. Each step: {id, sec, title, text, fig() | img}, or a quick check.
 DECKS[1]=()=>{const h=H(),R=REFS(),bh=R[2].y,bs=R[3].y,hs=h===28,mine=hs?{n:'high school',f:28,b:57}:{n:'college',f:32,b:53},oth=hs?{n:'college',f:32,b:53}:{n:'high school',f:28,b:57};
-  const T=(n,txt)=>n[0].toUpperCase()+n.slice(1);
-  const opts=[28,32,53,57],lab=v=>`${v} steps`;
+  const T=n=>n[0].toUpperCase()+n.slice(1),D=y=>withFullDepth(()=>depDesc(y)),P=y=>withFullDepth(()=>explainDep(y));
+  const lab=v=>`${v} steps`;
+  // quick checks
+  const o1=[28,32,53,57];
+  const x2=102,o2=[latDesc(x2),latDesc(106),latDesc(98),latDesc(160-x2)],y3=bh+4,o3=[D(y3),D(bh-4),`${round2(y3-h)} steps behind the front hash`,`${round2(bs-y3)} steps in front of the back sideline`];
+  const p9=51,p16={x:61,y:h+4},p12=bh-7;
   return [
-  {sec:'The field',title:'One field, one map',img:{f:'l1-01-why-a-field.webp',alt:'A football field painted with yard lines and hash marks, seen from the stands.'},
+  {id:'p1',sec:'The field',title:'One field, one map',img:{f:'l1-01-why-a-field.webp',alt:'A football field painted with yard lines and hash marks, seen from the stands.'},
     text:`<p>Every school has a football field. It's a painted grid, and drill charts are written on that grid, so everyone reads the same map.</p>`},
-  {sec:'The field',title:'Two directions',
+  {id:'p2',sec:'The field',title:'Two directions',
     text:`<p><b>Lateral</b> is side to side, from goal line to goal line. <b>Depth</b> is front to back.</p><p>Every spot has both. Say lateral first, then depth, every time.</p>`,
     fig:()=>figHTML({extra:[{x:44,y:h-9},{x:76,y:h+13}],minW:32,id:'dk2',full:true,
       arrows:[{x1:46,y1:h+1.5,x2:74,y2:h+1.5,both:true,label:'Lateral',tx:67,ty:h+3},{x1:60,y1:h-7,x2:60,y2:h+12,both:true,label:'Depth',tx:61.4,ty:h+9.5,anchor:'start'}],
       aria:'A close-up of the field with a double arrow across it for lateral, side to side, and a double arrow up and down for depth, front to back'},{ys:[h-9,h+13],widen:true})},
-  {sec:'The field',title:'Front and back',img:{f:'l1-03-front-and-back.webp',alt:'The field seen from the audience side, with the front sideline close and the back sideline far away.'},
+  {id:'p3',sec:'The field',title:'Front and back',img:{f:'l1-03-front-and-back.webp',alt:'The field seen from the audience side, with the front sideline close and the back sideline far away.'},
     text:`<p>The front sideline is the audience's side. <b>In front of</b> means toward the audience. <b>Behind</b> means toward the back sideline.</p>`},
-  {sec:'The field',title:'The hashes',
+  {id:'p4',sec:'The field',title:'The hashes',
     text:`<p>On your field (${mine.n}) the front hash is <b>${mine.f} steps</b> from the front sideline, and the back hash is <b>${mine.b}</b>.</p><p>${T(oth.n)} fields are different: ${oth.f} and ${oth.b}. Competitive marchers meet both, so know the other one too.</p>`,
-    fig:()=>figHTML({extra:[{x:56,y:0},{x:64,y:bh+4}],minW:24,id:'dk4',full:true,depthMarks:[{y:0,label:'0'},{y:h,label:String(h)},{y:bh,label:String(bh)}],
-      aria:`A strip of the field from the front sideline, 0 steps, to the back hash, ${bh} steps, with the front hash at ${h} steps`},{ys:[0,bh+4],aspect:0.46,cls:'strip',nonote:true})},
-  {sec:'The field',title:'Why 85?',
+    fig:()=>figHTML({extra:[{x:56,y:0},{x:64,y:bh+4}],minW:24,id:'dk4',full:true,sidelineLabel:true,depthMarks:[{y:0,label:'0'},{y:h,label:String(h)},{y:bh,label:String(bh)}],
+      aria:`A strip of the field from the front sideline, 0 steps, to the back hash, ${bh} steps, with the front hash at ${h} steps`},{ys:[0,bh+4],aspect:0.46,cls:'strip',nonote:true,labelScale:1.7})},
+  {id:'p5',sec:'The field',title:'Why 85?',
     text:`<p>The field is 53⅓ yards deep, which is 85⅓ steps. You can't stand on a third of a step, so the back sideline is called at the last whole step: <b>${bs}</b>.</p><p>The shaded sliver is the ⅓ we leave out.</p>`,
-    fig:()=>figHTML({extra:[{x:56,y:bs-6},{x:72,y:bs}],minW:12,id:'dk5',full:true,third:true,depthMarks:[{y:bs,label:String(bs),below:true}],
-      aria:`A close-up of the back sideline at ${bs} steps, with the last third of a step behind it shaded`},{ys:[bs-6,bs+2.5],nonote:true})},
-  {sec:'The field',kind:'check',title:'Quick check',prompt:`How many steps is the front hash from the front sideline on ${hashName()}?`,
-    options:opts.map(lab),correct:opts.indexOf(h),
+    fig:()=>figHTML({extra:[{x:60,y:bs-8},{x:68,y:bs}],minW:12,id:'dk5',full:true,third:{x:66},
+      aria:`A close-up of the back sideline at ${bs} steps, with the last third of a step past it shaded`},{ys:[bs-8,bs+1],nonote:true,topMax:bs+0.8})},
+  {id:'q1',sec:'The field',kind:'check',title:'Quick check',prompt:`How many steps is the front hash from the front sideline on ${hashName()}?`,
+    options:o1.map(lab),correct:o1.indexOf(h),
     explain:`The front hash is ${h} steps from the front sideline on ${hashName()}. The back hash is ${mine.b}.`,
     why:{[lab(mine.b)]:`That's the back hash on your field. The front hash is ${h}.`,[lab(oth.f)]:`That's the front hash on a ${oth.n} field. Yours is ${h}.`,[lab(oth.b)]:`That's the back hash on a ${oth.n} field. The front hash on yours is ${h}.`}},
+  {id:'p6',sec:'Sides',title:'Side 1 and Side 2',img:{f:'l1-06-side-1-side-2.webp',alt:'The field seen from the audience, with Side 1 on the left, Side 2 on the right, and the 50 in the middle.'},
+    text:`<p>Face the field from the audience. <b>Side 1</b> is on your left, <b>Side 2</b> on your right, and the 50 splits them.</p>`},
+  {id:'p7',sec:'Sides',title:'Inside and outside',
+    text:`<p><b>Inside</b> means toward the 50. <b>Outside</b> means toward the goal line.</p><p>It works the same on both sides, so inside on Side 1 points right and inside on Side 2 points left.</p>`,
+    fig:()=>figHTML({pts:[{x:64,y:h+4,cls:'start'},{x:96,y:h+4,cls:'start'}],extra:[{x:50,y:h},{x:110,y:h}],minW:64,id:'dk7',
+      arrows:[{x1:64,y1:h+4,x2:76,y2:h+4,label:'Inside',tx:70,ty:h+5.4},{x1:64,y1:h+4,x2:52,y2:h+4,label:'Outside',tx:58,ty:h+5.4},{x1:96,y1:h+4,x2:84,y2:h+4,label:'Inside',tx:90,ty:h+5.4},{x1:96,y1:h+4,x2:108,y2:h+4,label:'Outside',tx:102,ty:h+5.4}],
+      aria:'The field across the 50: from a spot on each side, an arrow toward the 50 labelled inside and an arrow toward the goal line labelled outside'},{ys:[h-3,h+9],widen:true})},
+  {id:'p8',sec:'Yard lines',title:'5 yards is 8 steps',
+    text:`<p>Yard lines are 5 yards apart. At an 8-to-5, that's <b>8 steps</b> between them.</p>`,
+    fig:()=>figHTML({extra:[{x:32,y:h},{x:40,y:h}],minW:16,id:'dk8',stepMarks:[{x1:32,x2:40,y:h+3}],
+      aria:'Two yard lines 8 steps apart, with the 8 steps numbered one to eight between them'},{ys:[h-2,h+7],nonote:true})},
+  {id:'p9',sec:'Yard lines',title:'Name it from the closest line',
+    text:`<p>Pick the closest yard line, then count the steps from it. This dot is <b>${latDesc(p9)}</b>.</p><p>Halfway between two lines is 4 steps, and it works from either one: 4 inside the 30 is 4 outside the 35.</p>`,
+    fig:()=>figHTML({pts:[{x:p9,y:h,r:1.1}],extra:[{x:44,y:h},{x:60,y:h}],minW:24,id:'dk9',ruler:{x1:48,x2:p9,y:h,inner:true},
+      aria:`A dot ${latDesc(p9)}, with a ruler from the yard line to the dot`},{ys:[h-6],nonote:true})},
+  {id:'p10',sec:'Yard lines',title:'The 50 and the goal lines',
+    text:`<p>The 50 has no inside or outside, so say which way you lean: <b>${latDesc(83)}</b>.</p><p>A goal line works like any yard line: <b>${latDesc(0)}</b>, or <b>${latDesc(2)}</b>.</p>`,
+    fig:()=>`<div class="pair"><div>${figHTML({pts:[{x:83,y:h,r:1.1}],extra:[{x:78,y:h},{x:84,y:h}],minW:16,id:'dk10a',ruler:{x1:80,x2:83,y:h,inner:true},aria:`A dot ${latDesc(83)}`},{ys:[h-6],nonote:true,phoneAspect:1.8,aspect:1.25})}<p class="cap">${latDesc(83)}</p></div>`
+      +`<div>${figHTML({pts:[{x:2,y:h,r:1.1}],extra:[{x:0,y:h},{x:4,y:h}],minW:16,id:'dk10b',ruler:{x1:0,x2:2,y:h,inner:true},aria:`A dot ${latDesc(2)}`},{ys:[h-6],nonote:true,phoneAspect:1.8,aspect:1.25})}<p class="cap">${latDesc(2)}</p></div></div>`},
+  {id:'q2',sec:'Yard lines',kind:'check',title:'Quick check',prompt:'Name this spot, lateral only.',
+    fig:()=>figHTML({pts:[{x:x2,y:h,r:1.1}],minW:40,id:'dkq2',aria:'A dot on the field to name'},{ys:[h-6],nonote:true}),
+    options:o2,correct:0,explain:`${explainLat(x2)} Answer: <b>${o2[0]}</b>.`,
+    why:{[o2[1]]:`Check the direction. Toward the 50 is inside, and this dot is toward the 50 from its line.`,[o2[2]]:`That's a different yard line. Name the closest line to the dot.`,[o2[3]]:`That's the mirror image, on the other side of the 50. Side 2 is on the right.`}},
+  {id:'p11',sec:'Depth',title:'Four lines',
+    text:`<p>Depth has four lines to call from. On ${hashName()}, counting from the front sideline:</p><ul><li><b>Front sideline:</b> 0</li><li><b>Front hash:</b> ${h} steps</li><li><b>Back hash:</b> ${bh} steps</li><li><b>Back sideline:</b> ${bs} steps</li></ul>`,
+    fig:()=>depthRulerHTML()},
+  {id:'p12',sec:'Depth',title:'The closest line wins',
+    text:`<p>Call your depth off whichever of the four lines is closest, then say <b>in front of</b> or <b>behind</b> it.</p><p>This dot is <b>${D(p12)}</b>. The front hash is farther away, so it isn't the one to use.</p>`,
+    fig:()=>depthRulerHTML(p12)},
+  {id:'p13',sec:'Depth',title:'The hash ticks',
+    text:`<p>The small ticks along the hash lines are 1 yard apart, which is 1.6 steps.</p><p>They're for estimating: on a real field, the ticks and the yard lines are what you count from.</p>`,
+    fig:()=>figHTML({extra:[{x:40,y:h},{x:44,y:h}],minW:16,id:'dk13',arrows:[{x1:41.6,y1:h+2.4,x2:43.2,y2:h+2.4,both:true,label:'1 yard = 1.6 steps',tx:42.4,ty:h+3.8}],
+      aria:'A close-up of the front hash line with two ticks marked, 1 yard or 1.6 steps apart'},{ys:[h-6,h+6],nonote:true})},
+  {id:'q3',sec:'Depth',kind:'check',title:'Quick check',prompt:'Name this spot, depth only.',
+    fig:()=>figHTML({pts:[{x:60,y:y3,r:1.1}],minW:40,full:true,id:'dkq3',aria:'A dot on the field to name'},{}),
+    options:o3,correct:0,long:true,explain:`${withFullDepth(()=>explainDep(y3))} Answer: <b>${o3[0]}</b>.`,
+    why:{[o3[1]]:`Check the direction. Behind means toward the back sideline, and this dot is past the back hash.`,[o3[2]]:`True, but the front hash isn't the closest line. Name it off the closest one.`,[o3[3]]:`True, but the back sideline isn't the closest line. Name it off the closest one.`}},
+  {id:'p14',sec:'The 8-to-5 step',title:"The field's ruler",img:{f:'l1-14-eight-to-five.webp',alt:'A marcher taking an 8-to-5 step on a yard line, with the step measured against the 5-yard gap.'},
+    text:`<p>8 steps cover 5 yards, which is <b>22.5 inches</b> a step. Everyone takes that same step, which is why the grid works.</p>`},
+  {id:'p15',sec:'The 8-to-5 step',title:'Coming up: step size',
+    text:`<p>Sometimes a move doesn't fit 8-to-5 in the counts you have. 16 steps in 12 counts is one of those.</p><p>Fitting the move to the counts is step size, and that's Level 2.</p>`,
+    fig:()=>figHTML({pts:[{x:48,y:h,label:'Start'},{x:64,y:h,cls:'end',label:'End'}],extra:[{x:44,y:h},{x:68,y:h}],minW:24,id:'dk15',arrows:[{x1:48.8,y1:h+4,x2:63.2,y2:h+4,label:'16 steps in 12 counts?',tx:56,ty:h+5.4}],
+      aria:'A move of 16 steps along the front hash with a question: 16 steps in 12 counts?'},{ys:[h-4,h+8],nonote:true})},
+  {id:'p16',sec:'Put it together',title:'Name this dot',
+    text:`<p>Lateral first, then depth, each off its closest line.</p><p>This dot is <b>${latDesc(p16.x)}</b>, <b>${D(p16.y)}</b>.</p><p>A real field has no grid. On the real field you'll count from the yard lines and hashes.</p>`,
+    fig:()=>figHTML({pts:[{x:p16.x,y:p16.y,r:1.1}],minW:40,full:true,id:'dk16',aria:`A dot ${latDesc(p16.x)}, ${D(p16.y)}`},{})},
   ];};
-
 function learn2(){const h=H();
   const f1a={x:48,y:h},f1b={x:64,y:h};
   const f2a={x:46,y:h},f2b={x:64,y:h};
