@@ -202,6 +202,10 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .field .path{fill:none;stroke:var(--signal);stroke-width:.45;stroke-linejoin:round;stroke-linecap:round}
 .field .path.ghost{stroke-opacity:.55;stroke-dasharray:1 .7}
 .field .leg{stroke:#fff;stroke-width:.25;stroke-dasharray:.8 .5}
+.field .arrow{fill:none;stroke:#fff;stroke-opacity:.92;stroke-width:.3;stroke-linecap:round;stroke-linejoin:round}
+.field .third{fill:var(--signal);fill-opacity:.9;stroke:#fff;stroke-width:.08}
+.field .dmark{fill:#fff;font-family:var(--display);font-weight:700;font-size:2.1px;text-anchor:end;paint-order:stroke;stroke:#132139;stroke-width:.4}
+.field .third-label{fill:#fff;font-family:var(--body);font-weight:700;font-size:1.3px;paint-order:stroke;stroke:#14301F;stroke-width:.3}
 .field .leg-label{fill:#fff;font-family:var(--body);font-weight:700;font-size:1.6px;paint-order:stroke;stroke:#14301F;stroke-width:.4}
 .field .dot{--dc:#6EC8FF}
 .field .dot.end{--dc:#C77DFF}
@@ -584,8 +588,7 @@ function fieldSVG(spec){
   return [fh,spec.crop?fhBoxOf(fh):{x0:v.x0,x1:v.x0+8,y0:yr+0.5,y1:yr+2.6}];};
   const [fh,fhBox]=refLabel(h),fhShow=!spec.crop||(fhBox.y0>=lo&&fhBox.y1<=top);
   // Labels on the field: a turf-coloured pad behind any label a yard line would cross (RW: widths at 1.5px, measured in Chrome on desktop).
-  // spec.refPad: the pad filter is defined for page CSS to use (the whole-field figure, whose labels grow on phones).
-  const RW={'Front hash':6.95,'Back hash':6.75,'Back sideline':8.7};let padOn=!!spec.refPad;
+  const RW={'Front hash':6.95,'Back hash':6.75,'Back sideline':8.7};let padOn=false;
   const rw=t=>RW[t]*(mode()==='phone'?1.12:1); // small on phones, the text renders up to about 10% wider
   const refText=(x,a,y,txt)=>{const x0=a==='end'?x-rw(txt):x,hit=txt!=='Back sideline'&&[...Array(21).keys()].some(k=>8*k>x0&&8*k<x0+rw(txt)&&8*k>=vbX&&8*k<=vbX+vbW);if(hit)padOn=true;
     return `<text class="ref-label" x="${x}" y="${-y}"${a==='end'?' text-anchor="end"':''}${hit?` filter="url(#${id}pad)"`:''}>${txt}</text>`;};
@@ -601,6 +604,14 @@ function fieldSVG(spec){
   placeLabels(spec.pts||[],{x0:vbX,x1:vbX+vbW,y0:lo,y1:top},spec.place||!!spec.crop,
     [{x0:vbX,x1:vbX+vbW,y0:h-0.55,y1:h+0.55},{x0:vbX,x1:vbX+vbW,y0:0,y1:0.75},...triBoxes,
      ...(FF()?[{x0:vbX,x1:vbX+vbW,y0:bh-0.55,y1:bh+0.55},{x0:vbX,x1:vbX+vbW,y0:BS()-0.75,y1:BS()},...(bhShow?[bhBox]:[]),...(bsBox?[bsBox]:[])]:[]),...(spec.place||spec.crop?[fhBox,...(spec.marcher?[{x0:spec.marcher.x-0.9,x1:spec.marcher.x+0.9,y0:spec.marcher.y-0.9,y1:spec.marcher.y+0.9}]:[])]:[])]); // avoid hash + sideline ticks, Front hash label, marcher
+  // Opt-in marks for Learn's figures: spec.arrows [{x1,y1,x2,y2,both,label,tx,ty,anchor}], spec.depthMarks [{y,label,below}] (numbers at
+  // the right edge), spec.third (the last third of the 85th step, 85 to 85⅓, shaded, with its label).
+  (spec.arrows||[]).forEach(a=>{const dx=a.x2-a.x1,dy=-(a.y2-a.y1),L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,hs=0.95;
+    const head=(px,py,ux,uy)=>`M${round2(px-hs*ux-0.55*hs*uy)},${round2(py-hs*uy+0.55*hs*ux)}L${px},${py}L${round2(px-hs*ux+0.55*hs*uy)},${round2(py-hs*uy-0.55*hs*ux)}`;
+    s+=`<path class="arrow" d="M${a.x1},${-a.y1}L${a.x2},${-a.y2}${head(a.x2,-a.y2,ux,uy)}${a.both?head(a.x1,-a.y1,-ux,-uy):''}"/>`;
+    if(a.label)s+=`<text class="leg-label" x="${a.tx}" y="${-a.ty}" text-anchor="${a.anchor||'middle'}">${esc(a.label)}</text>`;});
+  (spec.depthMarks||[]).forEach(m=>{s+=`<text class="dmark" x="${round2(v.x1+padX-0.7)}" y="${-m.y+(m.below?2.1:-0.5)}">${m.label}</text>`;});
+  if(spec.third&&FF()){const b=BS();s+=`<rect class="third" x="${vbX}" y="${-round2(b+1/3)}" width="${vbW}" height="0.33"/><text class="third-label" x="${round2(v.x1+padX-0.7)}" y="${-(b+1.1)}" text-anchor="end">⅓ step, not counted</text>`;}
   (spec.pts||[]).forEach(p=>{s+=xDot(p);});
   if(spec.marcher)s+=`<g class="marcher" id="${id}m" data-y="${-spec.marcher.y}" transform="translate(${spec.marcher.x},${-spec.marcher.y})"><circle class="mo" r=".75"/><circle class="mr" r=".75"/><circle class="mc" r=".17"/></g>`;
   tris.forEach(t=>s+=t.over);
@@ -1501,7 +1512,7 @@ const mode=()=>innerWidth>=860?'wide':innerWidth<700?'phone':'mid';
 // The field is cropped in depth to fit beside or above the answers; yard lines are named under it (honest ruler),
 // and when the crop leaves out the sideline a note says how far away it is.
 function figHTML(spec,o){o=o||{};const md=mode();
-  spec.crop={aspect:md==='phone'?(o.phoneAspect||1.6):md==='mid'?2.2:shortWin()?(o.shortAspect||2.7):2,ys:o.ys};spec.minW=md==='phone'?Math.min(spec.minW||40,32):(spec.minW||40);
+  spec.crop={aspect:o.aspect||(md==='phone'?(o.phoneAspect||1.6):md==='mid'?2.2:shortWin()?(o.shortAspect||2.7):2),ys:o.ys};spec.minW=md==='phone'?Math.min(spec.minW||40,32):(spec.minW||40);
   let svg=fieldSVG(spec);
   // o.widen (desktop): a move deeper than the crop's shape shows more yard lines instead of a taller field
   for(let g=0;o.widen&&md==='wide'&&g<4;g++){const [,,w0,h0]=svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
@@ -1521,7 +1532,7 @@ function figHTML(spec,o){o=o||{};const md=mode();
   if(FF()&&spec.full&&note){const r=REFS(),inV=r.filter(c=>-c.y>=vy-0.01&&-c.y<=vy+vh+0.01);let best=null;
     for(const o of r.filter(c=>!inV.includes(c)))for(const i of inV){const d=Math.abs(o.y-i.y);if(!best||d<best.d)best={o,i,d};}
     note=best?`${best.o.n[0].toUpperCase()+best.o.n.slice(1)}: ${steps(best.d)} ${best.o.y<best.i.y?'in front of':'behind'} the ${best.i.n} (not shown).`:'';}
-  return `<div class="fig-wrap"><figure class="fig">${svg}</figure><div class="ruler" aria-hidden="true">${r}</div>${note?`<p class="fnote">${note}</p>`:''}</div>`;}
+  return `<div class="fig-wrap${o.cls?' '+o.cls:''}"><figure class="fig">${svg}</figure><div class="ruler" aria-hidden="true">${r}</div>${note&&!o.nonote?`<p class="fnote">${note}</p>`:''}</div>`;}
 
 // Level 4 labels, placed not searched. Start and End sit beyond the ends of the path. Each letter sits beside its dot at right
 // angles to the path, on the upper side, except that neighbours closer than 4 steps go on opposite sides. s scales the labels.

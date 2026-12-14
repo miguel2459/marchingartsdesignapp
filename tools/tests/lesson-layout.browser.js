@@ -14,8 +14,8 @@
 //   2. The demo, before (git ref, default Unity6_Dev) and after: every screen identical (the window's pixels, the DOM and the
 //      page height) at all 7 sizes
 //      (and dark at 1366x657 and 390x844).
-//   3. Screenshots in tools/tests/out/phase5a/ (gitignored), replaced each run: the halfway diagram answered (1366x657), a
-//      formation and Learn's whole-field figure (390x844).
+//   3. Screenshots in tools/tests/out/phase5a/ (gitignored), replaced each run: the halfway diagram answered (1366x657) and a
+//      formation (390x844). (Learn's screens are shot by learn.browser.js with SHOTS=1.)
 // --quick: one seed, one field type (high school). --size WxH: one size. --seeds N: a wider sample (N seeds per field type).
 // DEMO_ONLY=1: only the demo comparison. DIAG=1: print where a demo screen's DOM differs. CHROME=<path> overrides the browser. Nothing is sent anywhere (fetch fails).
 'use strict';
@@ -182,7 +182,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
         for (const n of [1, 2, 3, 4]) {
           await click(`[data-act=goto][data-n="${n}"]`); await sleep(30);
           await look(`L${n} learn`);
-          await ev(`(window.scrollTo(0,0),document.querySelector('.learn .btn-row [data-tab=practice]').click(),1)`); await sleep(30);
+          await ev(`(window.scrollTo(0,0),document.querySelector('[role=tab][data-tab=practice]').click(),1)`); await sleep(30);
           await look(`L${n} start`);
           await click('[data-act=begin]'); await sleep(30);
           for (let i = 0; i < 12 && await ev('!!quiz&&!quiz.done'); i++) {
@@ -386,7 +386,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
 
     if (!process.env.DEMO_ONLY) {
     // ====================== 3. Screenshots for review: Level 1 on the whole field ======================
-    // Replaces three of the six phase5a screenshots: the halfway diagram, Learn's whole-field figure, a formation on a phone.
+    // Replaces two of the phase5a screenshots: the halfway diagram and a formation on a phone.
     console.log('\nScreenshots: ' + OUT);
     // A Level 1 check with its areas in a set order, at question i (a concept slot set to the classic or whole-field bank)
     const l1At = (i, areas, extra) => ev(`(go({name:'level',n:1,tab:'practice'}),quiz=newQuiz(1),quiz.l1=${JSON.stringify(areas)},${extra || ''}quiz.i=${i},quiz.q=genQ(),preQuiz=null,render(),window.scrollTo(0,0),1)`);
@@ -396,8 +396,6 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     await ev(`(document.querySelector('[data-act=answer][data-i="'+quiz.q.correct+'"]').click(),window.scrollTo(0,0),1)`); await sleep(120); await shot('halfway-diagram-answered-1366x657', false);
     await viewport(390, 844, false); await load('/lessons/field-reading/?seed=4&field=hs');
     await l1At(1, ['back', 'front', 'goal', 'fifty', 'side', 'front']); await sleep(80); await shot('formation-390x844', true);
-    await ev(`(go({name:'level',n:1,tab:'learn'}),1)`); await sleep(80);
-    await ev(`(document.querySelector('.learn figure.whole').scrollIntoView({block:'center'}),1)`); await sleep(80); await shot('learn-whole-field-390x844', false);
     console.log('  ' + fs.readdirSync(OUT).filter(f => f.endsWith('.png')).length + ' screenshots');
     }
 

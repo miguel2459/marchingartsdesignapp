@@ -124,7 +124,7 @@ itself and drives headless Chrome:
   1366 × 657 and 390 × 844. The one change allowed: a turf pad behind a field label a yard line would cross (on phones,
   "Front hash" next to a yard line); those screens are listed (`DEMO_ONLY=1` runs only this; `DIAG=1` prints where a DOM differs)
 - screenshots for review in `tools/tests/out/phase5a/` (gitignored), replaced each run: the halfway diagram answered
-  (1366 × 657), a formation and Level 1 Learn's whole-field figure (390 × 844)
+  (1366 × 657) and a formation (390 × 844)
 
 ## Level 1 on the whole field
 
@@ -145,6 +145,25 @@ No browser. Runs the lesson's shared code (between the `demo-sync:js` markers) w
 
 `lesson-layout.browser.js` (above) checks Level 1's fit on both field types; its screenshots are in
 `tools/tests/out/phase5a/`.
+
+## Learn click-through (Deck)
+
+```
+node --experimental-websocket tools/tests/learn.browser.js [outDir]      # SHOTS=1 also writes the review screenshots
+```
+
+Headless Chrome; the hub is stubbed in the page, nothing is sent. Covers Level 1's deck (panels, quick checks):
+- Back / Next, the progress line and dots, arrow keys (not while typing), swipe on a phone (50px, mostly horizontal)
+- a quick check: Next stays off until the answer is right, a wrong option greys out with its reason, retry works; not
+  scored (no best score) and nothing queued or sent
+- the saved place (`S.learn[n]` = `{at, far}`) comes back after a reload; coach preview moves but saves nothing
+- the Practice lock (`DECK_LOCK`, off for now): locked for a new student with the reason shown; open after the last panel,
+  for a student who already passed, in coach preview, and for a level with no deck yet
+- images (`img/l1-NN-name.webp`): missing, the panel is text only and centred; there, 16:10 beside the text, with alt text
+- fit: every panel, both field types, with and without images, at 1366 × 657, 1280 × 800, 1440 × 900, 1920 × 1080 (no page
+  scroll), 768 × 1024, 390 × 844 and 375 × 700 (no sideways scroll, figure in its panel, under 62% of the window)
+
+SHOTS=1 writes every step at 1366 × 657 and 390 × 844 to `tools/tests/out/learn-deck/` (gitignored).
 
 ## Class field
 

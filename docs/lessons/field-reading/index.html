@@ -208,6 +208,10 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .field .path{fill:none;stroke:var(--signal);stroke-width:.45;stroke-linejoin:round;stroke-linecap:round}
 .field .path.ghost{stroke-opacity:.55;stroke-dasharray:1 .7}
 .field .leg{stroke:#fff;stroke-width:.25;stroke-dasharray:.8 .5}
+.field .arrow{fill:none;stroke:#fff;stroke-opacity:.92;stroke-width:.3;stroke-linecap:round;stroke-linejoin:round}
+.field .third{fill:var(--signal);fill-opacity:.9;stroke:#fff;stroke-width:.08}
+.field .dmark{fill:#fff;font-family:var(--display);font-weight:700;font-size:2.1px;text-anchor:end;paint-order:stroke;stroke:#132139;stroke-width:.4}
+.field .third-label{fill:#fff;font-family:var(--body);font-weight:700;font-size:1.3px;paint-order:stroke;stroke:#14301F;stroke-width:.3}
 .field .leg-label{fill:#fff;font-family:var(--body);font-weight:700;font-size:1.6px;paint-order:stroke;stroke:#14301F;stroke-width:.4}
 .field .dot{--dc:#6EC8FF}
 .field .dot.end{--dc:#C77DFF}
@@ -443,13 +447,45 @@ a.dash-btn{display:block;text-align:center;text-decoration:none;margin-bottom:10
 @media (min-width:600px){.q .opts.txt.long{grid-template-columns:1fr}}
 /* Home and locked: the main button under the intro, above the level list, on every screen size (as the demo does on phones) */
 .hero .btn-row,.locked .btn-row{order:3}.hero .levels-list{order:4}.hero .best{order:5}
+/* Learn click-through (Deck): the practice question's two columns, one point per panel */
+.tab:disabled{cursor:not-allowed;opacity:.55}
+.tab-note{align-self:center;margin-left:auto;font-size:.85rem;color:var(--muted)}
+.dk-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;color:var(--muted);font-size:.9rem;margin:0 0 6px}
+.dk-dots{display:flex;gap:4px;align-items:center}
+.dk-dots i{display:block;width:7px;height:7px;border-radius:50%;background:var(--line)}
+.dk-dots i.sec{margin-left:6px}
+.dk-dots i.past{background:var(--turf)}
+.dk-dots i.cur{width:20px;border-radius:4px;background:var(--signal)}
+.dk .side{display:flex;flex-direction:column}
+.dk h2{margin:2px 0 8px}
+.dk-text{font-size:1.1rem;line-height:1.55;max-width:46ch}
+.dk-text p{margin:.5em 0}
+.dk .dk-nav{display:flex;gap:10px;margin-top:18px}
+.dk .dk-nav .btn:disabled{opacity:.4;cursor:default}
+.dk .opts{margin:12px 0 0;max-width:none}
+.dk .opts.short{grid-template-columns:1fr 1fr}
+.dk .opt.wrong{opacity:.6}
+.dk .fb-box{margin-top:10px;min-height:0}
+.dk-img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--paper)}
+.dk .fig-wrap.strip{margin:0 auto}
+.dk .fig-wrap.strip .ref-label{font-size:2.5px}
+.dk .fig-wrap.strip .dmark{font-size:3.2px}
+.dk .fig-wrap.strip .ruler{display:none}
+.dk .field .leg-label{font-size:2.1px;stroke-width:.5}
+.dk.noart{display:block;max-width:600px;margin:0 auto}
+.dk.noart:not(.check) .side{text-align:center;align-items:center}
+@keyframes dkin-f{from{opacity:0;transform:translateX(18px)}}
+@keyframes dkin-b{from{opacity:0;transform:translateX(-18px)}}
+@media (prefers-reduced-motion:no-preference){.dk{overflow-x:clip}.dk.fwd .side>*,.dk.fwd .play>*{animation:dkin-f .18s ease-out}.dk.back .side>*,.dk.back .play>*{animation:dkin-b .18s ease-out}}
+@media (max-width:859px){.dk .side{display:contents}.dk .dk-bar{order:-2}.dk .play>*{order:-1}.dk .fig-wrap.strip{max-width:150px}.dk .dk-nav{margin-top:14px}.dk .dk-nav .btn{flex:1}.dk .opts.short{grid-template-columns:1fr 1fr}}
+@media (min-width:860px){
+  .dk{align-items:stretch;min-height:clamp(330px,calc(100dvh - 262px),480px)}
+  .dk .side{min-height:100%}.dk .dk-nav{margin-top:auto;padding-top:16px}.dk .play{display:flex;align-items:center;justify-content:center}.dk .play>*{width:100%}
+  .dk .dk-img{max-height:clamp(330px,calc(100dvh - 262px),480px)}
+  .dk .fig-wrap.strip{width:calc(clamp(330px,calc(100dvh - 262px),480px) * .46 - 4px);max-width:100%}}
+@media (min-width:860px) and (max-height:719px){.dk-text{font-size:15.5px;line-height:1.45}.dk h2{font-size:1.55rem}.dk .opts .opt{padding:6px 12px;font-size:15px}}
 /* phones: "How to solve it" after the question (givens, question, toggle, card, field, answers) */
 @media (max-width:699px){.q .tg-row{order:4;margin:8px 0 10px}.q .card-wrap{margin-bottom:10px}}
-/* Level 1 Learn: the whole field is a small map on phones, so its labels and dots draw larger there */
-@media (max-width:699px){.fig.whole .dot-label{font-size:7px;stroke-width:1.4px}.fig.whole .ref-label{font-size:5px;filter:url(#wholefieldpad)}
-  .fig.whole .dot .xo{stroke-width:1.3}.fig.whole .dot .xc{stroke-width:.7}.fig.whole .yl-label{display:none}}
-.fig.whole .ruler{display:none}
-@media (max-width:699px){.fig.whole .ruler{display:block}}
 .recap-list .sk{min-width:0}
 .results .tw{max-width:none}
 .results .score{margin-top:16px}
@@ -489,8 +525,9 @@ const LESSON_ID = 'field-reading'; const APP_VERSION = '1.0';
 const CLASS_KEY = 'mpr-class-v1'; // {classCode, studentId, name, joinedAt, attempts, lastSent}; progress in KEY is tied to the student via S.owner
 const qnFor=n=>n===2||n===3?10:QN;
 const passFor=n=>n===2||n===3?8:PASS;
-const S={name:'',hash:'hs',grid:true,best:{},unlocked:1,owner:''}; // owner: studentId the progress belongs to ('' = solo); hash: the class's field (syncField)
+const S={name:'',hash:'hs',grid:true,best:{},unlocked:1,owner:'',learn:{}}; // owner: studentId the progress belongs to ('' = solo); hash: the class's field (syncField)
 function load(){try{const r=localStorage.getItem(KEY);if(r)Object.assign(S,JSON.parse(r));}catch(e){}
+  if(!S.learn||typeof S.learn!=='object')S.learn={};
   if(S.best[2]!==undefined&&S.l2v!==2){delete S.best[2];S.l2v=2;save();}
   if(S.best[3]!==undefined&&S.l3v!==3){delete S.best[3];S.l3v=3;save();}
   if(S.unlocked>calcUnlocked()){S.unlocked=calcUnlocked();save();}} // also undoes old saved coach unlocks
@@ -718,8 +755,7 @@ function fieldSVG(spec){
   return [fh,spec.crop?fhBoxOf(fh):{x0:v.x0,x1:v.x0+8,y0:yr+0.5,y1:yr+2.6}];};
   const [fh,fhBox]=refLabel(h),fhShow=!spec.crop||(fhBox.y0>=lo&&fhBox.y1<=top);
   // Labels on the field: a turf-coloured pad behind any label a yard line would cross (RW: widths at 1.5px, measured in Chrome on desktop).
-  // spec.refPad: the pad filter is defined for page CSS to use (the whole-field figure, whose labels grow on phones).
-  const RW={'Front hash':6.95,'Back hash':6.75,'Back sideline':8.7};let padOn=!!spec.refPad;
+  const RW={'Front hash':6.95,'Back hash':6.75,'Back sideline':8.7};let padOn=false;
   const rw=t=>RW[t]*(mode()==='phone'?1.12:1); // small on phones, the text renders up to about 10% wider
   const refText=(x,a,y,txt)=>{const x0=a==='end'?x-rw(txt):x,hit=txt!=='Back sideline'&&[...Array(21).keys()].some(k=>8*k>x0&&8*k<x0+rw(txt)&&8*k>=vbX&&8*k<=vbX+vbW);if(hit)padOn=true;
     return `<text class="ref-label" x="${x}" y="${-y}"${a==='end'?' text-anchor="end"':''}${hit?` filter="url(#${id}pad)"`:''}>${txt}</text>`;};
@@ -735,6 +771,14 @@ function fieldSVG(spec){
   placeLabels(spec.pts||[],{x0:vbX,x1:vbX+vbW,y0:lo,y1:top},spec.place||!!spec.crop,
     [{x0:vbX,x1:vbX+vbW,y0:h-0.55,y1:h+0.55},{x0:vbX,x1:vbX+vbW,y0:0,y1:0.75},...triBoxes,
      ...(FF()?[{x0:vbX,x1:vbX+vbW,y0:bh-0.55,y1:bh+0.55},{x0:vbX,x1:vbX+vbW,y0:BS()-0.75,y1:BS()},...(bhShow?[bhBox]:[]),...(bsBox?[bsBox]:[])]:[]),...(spec.place||spec.crop?[fhBox,...(spec.marcher?[{x0:spec.marcher.x-0.9,x1:spec.marcher.x+0.9,y0:spec.marcher.y-0.9,y1:spec.marcher.y+0.9}]:[])]:[])]); // avoid hash + sideline ticks, Front hash label, marcher
+  // Opt-in marks for Learn's figures: spec.arrows [{x1,y1,x2,y2,both,label,tx,ty,anchor}], spec.depthMarks [{y,label,below}] (numbers at
+  // the right edge), spec.third (the last third of the 85th step, 85 to 85⅓, shaded, with its label).
+  (spec.arrows||[]).forEach(a=>{const dx=a.x2-a.x1,dy=-(a.y2-a.y1),L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,hs=0.95;
+    const head=(px,py,ux,uy)=>`M${round2(px-hs*ux-0.55*hs*uy)},${round2(py-hs*uy+0.55*hs*ux)}L${px},${py}L${round2(px-hs*ux+0.55*hs*uy)},${round2(py-hs*uy-0.55*hs*ux)}`;
+    s+=`<path class="arrow" d="M${a.x1},${-a.y1}L${a.x2},${-a.y2}${head(a.x2,-a.y2,ux,uy)}${a.both?head(a.x1,-a.y1,-ux,-uy):''}"/>`;
+    if(a.label)s+=`<text class="leg-label" x="${a.tx}" y="${-a.ty}" text-anchor="${a.anchor||'middle'}">${esc(a.label)}</text>`;});
+  (spec.depthMarks||[]).forEach(m=>{s+=`<text class="dmark" x="${round2(v.x1+padX-0.7)}" y="${-m.y+(m.below?2.1:-0.5)}">${m.label}</text>`;});
+  if(spec.third&&FF()){const b=BS();s+=`<rect class="third" x="${vbX}" y="${-round2(b+1/3)}" width="${vbW}" height="0.33"/><text class="third-label" x="${round2(v.x1+padX-0.7)}" y="${-(b+1.1)}" text-anchor="end">⅓ step, not counted</text>`;}
   (spec.pts||[]).forEach(p=>{s+=xDot(p);});
   if(spec.marcher)s+=`<g class="marcher" id="${id}m" data-y="${-spec.marcher.y}" transform="translate(${spec.marcher.x},${-spec.marcher.y})"><circle class="mo" r=".75"/><circle class="mr" r=".75"/><circle class="mc" r=".17"/></g>`;
   tris.forEach(t=>s+=t.over);
@@ -1635,7 +1679,7 @@ const mode=()=>innerWidth>=860?'wide':innerWidth<700?'phone':'mid';
 // The field is cropped in depth to fit beside or above the answers; yard lines are named under it (honest ruler),
 // and when the crop leaves out the sideline a note says how far away it is.
 function figHTML(spec,o){o=o||{};const md=mode();
-  spec.crop={aspect:md==='phone'?(o.phoneAspect||1.6):md==='mid'?2.2:shortWin()?(o.shortAspect||2.7):2,ys:o.ys};spec.minW=md==='phone'?Math.min(spec.minW||40,32):(spec.minW||40);
+  spec.crop={aspect:o.aspect||(md==='phone'?(o.phoneAspect||1.6):md==='mid'?2.2:shortWin()?(o.shortAspect||2.7):2),ys:o.ys};spec.minW=md==='phone'?Math.min(spec.minW||40,32):(spec.minW||40);
   let svg=fieldSVG(spec);
   // o.widen (desktop): a move deeper than the crop's shape shows more yard lines instead of a taller field
   for(let g=0;o.widen&&md==='wide'&&g<4;g++){const [,,w0,h0]=svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
@@ -1655,7 +1699,7 @@ function figHTML(spec,o){o=o||{};const md=mode();
   if(FF()&&spec.full&&note){const r=REFS(),inV=r.filter(c=>-c.y>=vy-0.01&&-c.y<=vy+vh+0.01);let best=null;
     for(const o of r.filter(c=>!inV.includes(c)))for(const i of inV){const d=Math.abs(o.y-i.y);if(!best||d<best.d)best={o,i,d};}
     note=best?`${best.o.n[0].toUpperCase()+best.o.n.slice(1)}: ${steps(best.d)} ${best.o.y<best.i.y?'in front of':'behind'} the ${best.i.n} (not shown).`:'';}
-  return `<div class="fig-wrap"><figure class="fig">${svg}</figure><div class="ruler" aria-hidden="true">${r}</div>${note?`<p class="fnote">${note}</p>`:''}</div>`;}
+  return `<div class="fig-wrap${o.cls?' '+o.cls:''}"><figure class="fig">${svg}</figure><div class="ruler" aria-hidden="true">${r}</div>${note&&!o.nonote?`<p class="fnote">${note}</p>`:''}</div>`;}
 
 // Level 4 labels, placed not searched. Start and End sit beyond the ends of the path. Each letter sits beside its dot at right
 // angles to the path, on the upper side, except that neighbours closer than 4 steps go on opposite sides. s scales the labels.
@@ -1767,29 +1811,86 @@ const LEVELS=[
 const ACTIVE=LEVELS.filter(L=>L.n<=ACTIVE_LEVELS);
 function fig(spec,cap){return `<figure class="fig">${fieldSVG(spec)}${cap?`<figcaption>${cap}</figcaption>`:''}</figure>`;}
 function cpTable(rows){return `<div class="tw"><table class="t"><thead><tr><th>Count</th><th>Lateral</th><th>Depth</th></tr></thead><tbody>${rows.map(r=>`<tr data-c="${r.c}"><td class="c">${r.c}</td><td>${latDesc(r.p.x)}</td><td>${depDesc(r.p.y)}</td></tr>`).join('')}</tbody></table></div>`;}
-function learn1(){return withFullDepth(learn1Full);}
-// The whole field: on phones the yard numbers go under it (G, 10 ... 50 ... 10, G) at the other figures' size, larger labels.
-function wholeFig(spec,cap){const svg=fieldSVG(spec),[vx,,vw]=svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);let r='';
-  for(let k=0;k<=20;k+=2)r+=`<span style="left:${((8*k-vx)/vw*100).toFixed(3)}%">${k===0||k===20?'G':5*Math.min(k,20-k)}</span>`;
-  return `<figure class="fig whole">${svg}<div class="ruler" aria-hidden="true">${r}</div>${cap?`<figcaption>${cap}</figcaption>`:''}</figure>`;}
-function learn1Full(){const h=H(),R=REFS();const p={x:8*6+3,y:h+4},fa={x:83,y:R[2].y+3},fb={x:2,y:5};return `<div class="prose">
-<p>Every spot on the field has two parts: where you are <b>side to side</b> (lateral) and where you are <b>front to back</b> (depth). Say lateral first, then depth, every time. If you can't name your spot instantly, nothing else in this lesson will hold up.</p>
-<h3>Lateral: yard lines</h3>
-<p>Yard lines are 5 yards apart, which is <b>8 steps</b> at an 8-to-5. Name the closest yard line, then how many steps you are from it.</p>
-<ul><li><b>Inside</b> means toward the 50. <b>Outside</b> means toward the goal line.</li>
-<li>Side 1 is on the left of a drill chart (the audience's left).</li>
-<li>Halfway between lines is 4 steps. "4 inside the 30" and "4 outside the 35" are the same spot.</li>
-<li>The 50 has no inside or outside. Near it, say which side you're toward: <b>3 steps toward Side 2 off the 50</b>.</li>
-<li>The goal line works like any yard line: <b>On the S1 goal line</b>, or <b>2 steps inside the S1 goal line</b>.</li></ul>
-<h3>Depth: four lines</h3>
-<p>Depth has four lines to call from. On ${hashName()}, counting from the front sideline:</p>
-<ul><li><b>Front sideline:</b> 0</li><li><b>Front hash:</b> ${h} steps</li><li><b>Back hash:</b> ${R[2].y} steps</li><li><b>Back sideline:</b> ${R[3].y} steps</li></ul>
-<p>Call your depth off whichever line is closest. <b>In front of</b> means toward the audience; <b>behind</b> means toward the back sideline. That works for every line: 4 steps behind the back hash is 4 steps closer to the back sideline.</p>
-<p><b>Why 85?</b> The field is 53⅓ yards deep, which is 85⅓ steps. You can't stand on a third of a step, so the back sideline is called at the last whole step: 85. So 3 steps in front of the back sideline is 82 steps from the front.</p>
-<ul><li>The small hash ticks are 1 yard apart (1.6 steps). Use them to estimate between yard lines.</li></ul></div>
-${fig({pts:[{...p,r:1.1}],minW:40},`This dot: <b>${posDesc(p)}</b>.`)}
-${wholeFig({pts:[{...fa,label:'A',cls:'opt'},{...fb,label:'B',cls:'opt'}],extra:[{x:80,y:R[3].y}],minW:160,full:true,id:'wholefield',refPad:true,aria:'The whole field, goal line to goal line and front sideline to back sideline, with dots A and B'},`<b>A:</b> ${posDesc(fa)}. <b>B:</b> ${posDesc(fb)}.`)}
-<p class="note">A real field has no step grid. The grid is here to train your eye; on the real field you'll count from the yard lines and hashes instead.</p>`;}
+/* ---------- Learn click-through (Deck): one point per panel, text + figure. Levels 2-4 get it later. ---------- */
+// A level's deck is DECKS[n](): [{sec, title, text, fig() | img:{f, alt}}, {sec, kind:'check', title, prompt, options, correct, explain, why}].
+// Saved per level in S.learn[n] = {at: last panel, far: furthest panel}; coach preview keeps it in memory only (save() skips it).
+// DECK_LOCK: the Practice tab opens only once the lesson is finished (the last panel reached; the checks gate the way there),
+// or the level was passed before, or in coach preview. Off until every level's deck is complete.
+let DECK_LOCK=false;
+const IMG_DIR='img/',IMG_OK=new Set(),IMG_TRY=new Set();
+const dk={n:0,i:0,dir:0,ok:new Set(),tried:new Set()};
+const DECKS={};
+const lrn=n=>S.learn[n]||(S.learn[n]={at:0,far:0});
+const deckSteps=n=>DECKS[n]();
+function learnDone(n){if(!DECK_LOCK||!DECKS[n]||PREVIEW)return true;return (S.best[n]||0)>=passFor(n)||S.unlocked>n||lrn(n).far>=deckSteps(n).length-1;}
+const ckDone=(n,i)=>lrn(n).far>i||dk.ok.has(n+':'+i);
+function dkGo(d){const n=view.n;if(!DECKS[n]||view.tab!=='learn')return;const st=deckSteps(n),j=dk.i+d;if(j<0||j>=st.length)return;
+  if(d>0&&st[dk.i].kind==='check'&&!ckDone(n,dk.i))return;
+  const f=document.activeElement&&document.activeElement.id;dk.dir=d;dk.i=j;const L=lrn(n);L.at=j;if(j>L.far)L.far=j;save();render();
+  const b=f&&document.getElementById(f);if(b&&!b.disabled)b.focus({preventScroll:true});}
+function dkAnswer(o){const n=view.n,s=deckSteps(n)[dk.i];if(!s||s.kind!=='check'||ckDone(n,dk.i))return;
+  if(o===s.correct)dk.ok.add(n+':'+dk.i);else dk.tried.add(n+':'+dk.i+':'+o);
+  render();const b=document.getElementById(o===s.correct?'dkNext':'dkOpts');if(b)(o===s.correct?b:b.querySelector('.opt:not(:disabled)')||b).focus({preventScroll:true});}
+// An image is drawn only once it is known to be there; an image that isn't (the file is added later) leaves the panel as text only,
+// centred, with no empty box in between.
+function probeImg(f){if(IMG_TRY.has(f))return;IMG_TRY.add(f);const im=new Image();im.onload=()=>{IMG_OK.add(f);if(view.name==='level'&&view.tab==='learn'&&DECKS[view.n])render();};im.src=IMG_DIR+f;}
+function deckHTML(n){const st=deckSteps(n),L=lrn(n);if(dk.n!==n){dk.n=n;dk.i=Math.max(0,Math.min(L.at||0,st.length-1));}
+  const i=Math.min(dk.i,st.length-1),s=st[i],last=i===st.length-1,check=s.kind==='check',img=s.img&&IMG_OK.has(s.img.f)?s.img:null;if(s.img)probeImg(s.img.f);
+  const art=check?'':s.fig?s.fig():img?`<img class="dk-img" src="${IMG_DIR+img.f}" alt="${esc(img.alt)}" width="1600" height="1000" decoding="async">`:'';
+  const dots=st.map((x,j)=>`<i class="${j===i?'cur':j<=L.far?'past':''}${j>0&&x.sec!==st[j-1].sec?' sec':''}"></i>`).join('');
+  let body='';
+  if(check){const done=ckDone(n,i),key=n+':'+i+':';
+    const opts=s.options.map((o,j)=>{const wrong=dk.tried.has(key+j);let c='opt';if(done&&j===s.correct)c+=' right';else if(wrong)c+=' wrong';
+      return `<button class="${c}" data-act="dkans" data-i="${j}"${done||wrong?' disabled':''}>${o}</button>`;}).join('');
+    const tr=[...dk.tried].filter(k=>k.startsWith(key)).map(k=>+k.slice(key.length)),lastW=tr.length?tr[tr.length-1]:-1;
+    body=`<div class="opts txt short" id="dkOpts" role="group" aria-label="Answers">${opts}</div>
+<div class="fb-box" role="status">${done?`<div class="fb ok"><p class="fb-h">Right.</p><p>${s.explain}</p></div>`:lastW>=0?`<div class="fb no"><p class="fb-h">Not quite.</p><p>${(s.why&&s.why[s.options[lastW]])||''} Try again.</p></div>`:''}</div>`;}
+  const nextOk=!check||ckDone(n,i);
+  const nav=`<div class="dk-nav"><button class="btn" id="dkPrev" data-act="dkprev"${i===0?' disabled':''}>Back</button>${last?`<button class="btn primary" id="dkNext" data-act="tab" data-tab="practice"${nextOk?'':' disabled'}>Start the practice check</button>`
+    :`<button class="btn primary" id="dkNext" data-act="dknext"${nextOk?'':' disabled'}>Next</button>`}</div>`;
+  const dir=dk.dir;dk.dir=0;
+  return `<div class="two dk${art?'':' noart'}${check?' check':''}${dir>0?' fwd':dir<0?' back':''}"><div class="side">
+<div class="dk-bar"><span class="dk-pos" aria-live="polite">Level ${n} · ${s.sec} · ${i+1} of ${st.length}</span><span class="dk-dots" aria-hidden="true">${dots}</span></div>
+<h2>${s.title}</h2>${check?`<p class="dk-text">${s.prompt}</p>`:`<div class="dk-text">${s.text}</div>`}${body}${nav}</div>
+<div class="play">${art}</div></div>`;}
+document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'))return;
+  if(!OPEN()||view.name!=='level'||view.tab!=='learn'||!DECKS[view.n])return;
+  const t=e.target;if(t&&(/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)||t.isContentEditable||(t.closest&&t.closest('#clsPanel'))))return;
+  e.preventDefault();dkGo(e.key==='ArrowRight'?1:-1);});
+// Swipe on phones and tablets: a mostly horizontal drag of 50px or more.
+let swipe=null;
+document.addEventListener('touchstart',e=>{const t=e.touches[0];swipe=e.touches.length===1&&e.target.closest&&e.target.closest('.dk')?{x:t.clientX,y:t.clientY}:null;},{passive:true});
+document.addEventListener('touchend',e=>{if(!swipe)return;const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;swipe=null;
+  if(Math.abs(dx)>=50&&Math.abs(dx)>1.5*Math.abs(dy))dkGo(dx<0?1:-1);},{passive:true});
+
+// Level 1: the field (panels 1-5 and quick check 1 so far)
+DECKS[1]=()=>{const h=H(),R=REFS(),bh=R[2].y,bs=R[3].y,hs=h===28,mine=hs?{n:'high school',f:28,b:57}:{n:'college',f:32,b:53},oth=hs?{n:'college',f:32,b:53}:{n:'high school',f:28,b:57};
+  const T=(n,txt)=>n[0].toUpperCase()+n.slice(1);
+  const opts=[28,32,53,57],lab=v=>`${v} steps`;
+  return [
+  {sec:'The field',title:'One field, one map',img:{f:'l1-01-why-a-field.webp',alt:'A football field painted with yard lines and hash marks, seen from the stands.'},
+    text:`<p>Every school has a football field. It's a painted grid, and drill charts are written on that grid, so everyone reads the same map.</p>`},
+  {sec:'The field',title:'Two directions',
+    text:`<p><b>Lateral</b> is side to side, from goal line to goal line. <b>Depth</b> is front to back.</p><p>Every spot has both. Say lateral first, then depth, every time.</p>`,
+    fig:()=>figHTML({extra:[{x:44,y:h-9},{x:76,y:h+13}],minW:32,id:'dk2',full:true,
+      arrows:[{x1:46,y1:h+1.5,x2:74,y2:h+1.5,both:true,label:'Lateral',tx:67,ty:h+3},{x1:60,y1:h-7,x2:60,y2:h+12,both:true,label:'Depth',tx:61.4,ty:h+9.5,anchor:'start'}],
+      aria:'A close-up of the field with a double arrow across it for lateral, side to side, and a double arrow up and down for depth, front to back'},{ys:[h-9,h+13],widen:true})},
+  {sec:'The field',title:'Front and back',img:{f:'l1-03-front-and-back.webp',alt:'The field seen from the audience side, with the front sideline close and the back sideline far away.'},
+    text:`<p>The front sideline is the audience's side. <b>In front of</b> means toward the audience. <b>Behind</b> means toward the back sideline.</p>`},
+  {sec:'The field',title:'The hashes',
+    text:`<p>On your field (${mine.n}) the front hash is <b>${mine.f} steps</b> from the front sideline, and the back hash is <b>${mine.b}</b>.</p><p>${T(oth.n)} fields are different: ${oth.f} and ${oth.b}. Competitive marchers meet both, so know the other one too.</p>`,
+    fig:()=>figHTML({extra:[{x:56,y:0},{x:64,y:bh+4}],minW:24,id:'dk4',full:true,depthMarks:[{y:0,label:'0'},{y:h,label:String(h)},{y:bh,label:String(bh)}],
+      aria:`A strip of the field from the front sideline, 0 steps, to the back hash, ${bh} steps, with the front hash at ${h} steps`},{ys:[0,bh+4],aspect:0.46,cls:'strip',nonote:true})},
+  {sec:'The field',title:'Why 85?',
+    text:`<p>The field is 53⅓ yards deep, which is 85⅓ steps. You can't stand on a third of a step, so the back sideline is called at the last whole step: <b>${bs}</b>.</p><p>The shaded sliver is the ⅓ we leave out.</p>`,
+    fig:()=>figHTML({extra:[{x:56,y:bs-6},{x:72,y:bs}],minW:12,id:'dk5',full:true,third:true,depthMarks:[{y:bs,label:String(bs),below:true}],
+      aria:`A close-up of the back sideline at ${bs} steps, with the last third of a step behind it shaded`},{ys:[bs-6,bs+2.5],nonote:true})},
+  {sec:'The field',kind:'check',title:'Quick check',prompt:`How many steps is the front hash from the front sideline on ${hashName()}?`,
+    options:opts.map(lab),correct:opts.indexOf(h),
+    explain:`The front hash is ${h} steps from the front sideline on ${hashName()}. The back hash is ${mine.b}.`,
+    why:{[lab(mine.b)]:`That's the back hash on your field. The front hash is ${h}.`,[lab(oth.f)]:`That's the front hash on a ${oth.n} field. Yours is ${h}.`,[lab(oth.b)]:`That's the back hash on a ${oth.n} field. The front hash on yours is ${h}.`}},
+  ];};
+
 function learn2(){const h=H();
   const f1a={x:48,y:h},f1b={x:64,y:h};
   const f2a={x:46,y:h},f2b={x:64,y:h};
@@ -1960,7 +2061,7 @@ ${fig({pts:[{...a,label:'Start'},{...b,cls:'end',label:'End'},{...cp,cls:'cp',r:
 <ul><li>Find the error at the checkpoint, not at the end dot.</li>
 <li>Fix lateral and depth separately, the same way you planned them.</li>
 <li>Eyes up. Read the field in your peripheral vision.</li></ul></div>`;}
-const LEARN={1:learn1,2:learn2,3:learn3,4:learn4,5:learn5,6:learn6};
+const LEARN={2:learn2,3:learn3,4:learn4,5:learn5,6:learn6};
 
 /* ---------- player ---------- */
 // Player state. The engine functions below take a state (default: the Level 5 player); id prefixes its element ids.
@@ -2124,8 +2225,10 @@ function introHTML(){const cont=S.unlocked>1;
 ${PREVIEW?`<p class="best"><b>Coach preview.</b> <span class="muted">Nothing here is recorded.</span></p>`:CLS?`<p class="best">${CLS.name?`Practicing as <b>${esc(CLS.name)}</b> (${esc(CLS.classCode)})`:`Practicing with class <b>${esc(CLS.classCode)}</b>`}</p>`:`<p class="best muted">Practicing on your own. Have a class code? <button class="linkbtn" data-act="clsopen">Join a class</button> to send results to your coach.</p>`}
 <div class="btn-row"><button class="btn primary" data-act="start">${cont?`Continue with level ${Math.min(ACTIVE_LEVELS,S.unlocked)}`:'Start level 1'}</button></div></div>
 <div class="play">${figHTML(heroSpec('hero',true),{phoneAspect:2})}</div></section>`;}
-function tabsHTML(){return `<div class="tabs" role="tablist"><button class="tab" role="tab" data-act="tab" data-tab="learn" aria-selected="${view.tab==='learn'}">Learn</button><button class="tab" role="tab" data-act="tab" data-tab="practice" aria-selected="${view.tab==='practice'}">Practice check</button></div>`;}
+function tabsHTML(){const lock=!learnDone(view.n);
+  return `<div class="tabs" role="tablist"><button class="tab" role="tab" data-act="tab" data-tab="learn" aria-selected="${view.tab==='learn'}">Learn</button><button class="tab" role="tab" data-act="tab" data-tab="practice" aria-selected="${view.tab==='practice'}"${lock?' disabled aria-describedby="tabnote"':''}>Practice check</button>${lock?'<span class="tab-note" id="tabnote">Finish the lesson to open the practice check.</span>':''}</div>`;}
 function levelHTML(){const L=LEVELS[view.n-1];
+  if(view.tab==='learn'&&DECKS[view.n])return `<section class="lvl deck">${tabsHTML()}<div role="tabpanel" class="learn-dk">${deckHTML(view.n)}</div></section>`;
   if(view.tab==='learn')return `<section class="lvl">${tabsHTML()}<div role="tabpanel" class="learn"><div class="lvl-head"><p class="num">Level ${L.n} of ${ACTIVE_LEVELS}</p><h2>${L.title}</h2><p class="sub">${L.sub}</p></div>
 ${LEARN[view.n]()}<div class="btn-row"><button class="btn primary" data-act="tab" data-tab="practice">Start the practice check</button></div></div></section>`;
   return `<section class="lvl prac">${tabsHTML()}<div role="tabpanel">${practiceHTML()}</div></section>`;}
@@ -2208,14 +2311,17 @@ let lastMode=layoutKey();
 addEventListener('resize',()=>{if(layoutKey()!==lastMode){const f=document.activeElement&&document.activeElement.id;render();if(f&&document.getElementById(f))document.getElementById(f).focus({preventScroll:true});}});
 function go(v){view=v;render();window.scrollTo(0,0);}
 
-const LOCKED_ACTS=['start','goto','results','tab','begin','answer','next','reset'];
+const LOCKED_ACTS=['start','goto','results','tab','begin','answer','next','reset','dkprev','dknext','dkans'];
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
   if(!OPEN()&&LOCKED_ACTS.includes(a))return;
   if(a==='home')return go({name:'intro'});
   if(a==='start')return go({name:'level',n:Math.min(ACTIVE_LEVELS,S.unlocked),tab:'learn'});
   if(a==='goto'){const n=+el.dataset.n;if(!levelOpen(n))return;return go({name:'level',n,tab:'learn'});}
   if(a==='results')return go({name:'results'});
-  if(a==='tab'){view.tab=el.dataset.tab;render();window.scrollTo(0,0);return;}
+  if(a==='tab'){if(el.dataset.tab==='practice'&&!learnDone(view.n))return;view.tab=el.dataset.tab;render();window.scrollTo(0,0);return;}
+  if(a==='dkprev')return dkGo(-1);
+  if(a==='dknext')return dkGo(1);
+  if(a==='dkans')return dkAnswer(+el.dataset.i);
   if(a==='begin'){startQuiz(view.n);view.tab='practice';render();window.scrollTo(0,0);return;}
   if(a==='answer'&&quiz&&!quiz.answered){Calc.close();quiz.answered=true;quiz.choice=+el.dataset.i;const ok=quiz.choice===quiz.q.correct;if(ok)quiz.score++;else quiz.missed.add(skillLabel(quiz.n,quiz.i));
     quiz.res[quiz.i]=ok;quiz.fbh=fbHeader(quiz.n,ok);render();showFeedback();return;}
@@ -2237,7 +2343,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   if(a==='clsopen'){const p=document.getElementById('clsPanel');p.hidden?classPanelOpen():classPanelClose();return;}
   if(a==='clsjoin'){classSubmit();return;}
   if(a==='clsleave'){classLeave();classRender();progressRender();classPanelOpen();return;}
-  if(a==='reset'){if(el.dataset.armed){S.best={};S.unlocked=1;quiz=null;save();el.dataset.armed='';el.textContent='Reset progress';return go({name:'intro'});}
+  if(a==='reset'){if(el.dataset.armed){S.best={};S.unlocked=1;S.learn={};dk.n=0;dk.ok.clear();dk.tried.clear();quiz=null;save();el.dataset.armed='';el.textContent='Reset progress';return go({name:'intro'});}
     el.dataset.armed='1';el.textContent='Click again to erase all scores';setTimeout(()=>{el.dataset.armed='';el.textContent='Reset progress';},4000);return;}
 });
 document.addEventListener('change',e=>{const t=e.target;
