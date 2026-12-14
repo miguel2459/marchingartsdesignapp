@@ -121,9 +121,28 @@ itself and drives headless Chrome:
 - the demo before (`--base`, default `Unity6_Dev`) and after: every screen (start, each question unanswered and
   answered, the calculator open, the score) identical, pixels, DOM and page height, at all 7 sizes and in dark at
   1366 × 657 and 390 × 844 (`DEMO_ONLY=1` runs only this; `DIAG=1` prints where a DOM differs)
-- screenshots for review in `tools/tests/out/phase4/` (gitignored): high school, 1366 × 657 and 390 × 844, every
-  level's Learn, start, a question, its answer and the end, plus home, Results and two dark ones; and a Level 3 question
-  with the calculator button and with the calculator open at 1366 × 657, 1280 × 800, 390 × 844 and 375 × 700
+- six screenshots for review in `tools/tests/out/phase5a/` (gitignored): a formation (1366 × 657 and 390 × 844), a
+  goal-line name, the halfway diagram answered, a college back-hash name, and Level 1 Learn's whole-field figure on a phone
+
+## Level 1 on the whole field
+
+```
+node tools/tests/l1.test.js [runs per field type, default 5000]
+```
+
+No browser. Runs the lesson's shared code (between the `demo-sync:js` markers) with a seeded `Math.random`, on high school
+(28 / 57 / 85) and college (32 / 53 / 85) fields:
+- every answer is right: an independent parser turns each name back into coordinates and checks the closest-line rule
+- 4 distinct options; no dot or option on a midpoint (high school 14, 42.5, 71; college 16, 42.5, 69)
+- "Find your dot": the dot is in a formation (whole steps, on the field, no end zone), letters A-D 2+ steps apart, a near
+  miss lettered (mirror twin or neighbour), letters clear of each other, the other dots and the hash labels
+- every run covers the back hash, the 50, a goal line, a sideline and the front hash, and asks one back-of-field concept
+- the halfway, "inside" and "4 behind" questions have their diagrams
+- Levels 2–4: depth named from the front sideline or front hash exactly as before (only "off the front sideline" became
+  "behind the front sideline")
+
+`lesson-layout.browser.js` (above) checks Level 1's fit on both field types; its screenshots are in
+`tools/tests/out/phase5a/`.
 
 ## Class field
 
@@ -136,6 +155,7 @@ Serves `docs/` itself and stubs the hub inside the page (nothing is sent). Check
   `field` sent with the sign-up
 - pilot sign-up: the report seasons question (Winter checked with Jan 11 – Apr 5, the Winter-unchecked note, at least
   one season, one-day seasons refused, February's 29 days, "Runs into the next year.", `schedule` in the payload, 375px)
+- Reset progress: hidden for students; in coach preview it shows, and using it leaves storage untouched
 - the lesson: no footer selector; the field comes from the join (saved in `mpr-class-v1`), from progress (also when the
   tab comes back, at most every 5 minutes) and from coachcheck in a coach preview; missing or unknown -> `hs`; a
   question on screen keeps its field and the next one uses the new field; a check reports the field most of its

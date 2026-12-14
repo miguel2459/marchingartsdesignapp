@@ -209,6 +209,7 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .field .dot.cp,.field .dot.reveal{--dc:var(--signal)}
 .field .dot.opt.right{--dc:#62D99A}
 .field .dot.opt.dim{opacity:.4}
+.field .dot.form{--dc:#fff;opacity:.55}
 .field .dot .xo{fill:none;stroke:#0B1526;stroke-width:.46;stroke-linecap:round}
 .field .dot .xc{fill:none;stroke:var(--dc);stroke-width:.22;stroke-linecap:round}
 .field .dot.start .dot-label,.field .dot.end .dot-label,.field .dot.opt .dot-label{fill:var(--dc)}
@@ -422,10 +423,24 @@ function lineName(k){if(k<=0)return 'S1 goal line';if(k>=20)return 'S2 goal line
 function the(k){return 'the '+lineName(k);}
 function latParts(x){x=round2(x);let k=Math.round(x/8);const fr=x/8-Math.floor(x/8);if(Math.abs(fr-0.5)<1e-9){k=x<80?Math.floor(x/8):Math.ceil(x/8);}const off=round2(x-8*k);let inside=null;if(k<10)inside=off>0;else if(k>10)inside=off<0;return {k,off,inside};}
 function latDesc(x){const {k,off,inside}=latParts(x);if(off===0)return 'On '+the(k);const n=Math.abs(off);if(k===10)return `${steps(n)} toward Side ${off<0?1:2} off the 50`;return `${steps(n)} ${inside?'inside':'outside'} ${the(k)}`;}
-function depDesc(y){const h=H();y=round2(y);if(y<h/2)return y===0?'on the front sideline':`${steps(y)} off the front sideline`;const off=round2(y-h);if(off===0)return 'on the front hash';return `${steps(Math.abs(off))} ${off>0?'behind':'in front of'} the front hash`;}
+// FULL_FIELD: four depth lines. Level 1 (DEP_FULL, set while its questions and Learn are made) names depth from the closest of
+// all four and never asks about a midpoint. Levels 2-4 keep the front sideline and front hash, as before (some of their moves
+// reach past the middle of the field; renaming those from the back hash would change their questions).
+const FF=()=>typeof FULL_FIELD!=='undefined'&&FULL_FIELD;
+let DEP_FULL=false;
+function withFullDepth(f){const was=DEP_FULL;DEP_FULL=true;try{return f();}finally{DEP_FULL=was;}}
+function REFS(){const f=FIELDS[FIELD_Q||S.hash]||FIELDS.hs;return [{y:0,n:'front sideline'},{y:f.fh,n:'front hash'},{y:f.bh,n:'back hash'},{y:f.bs,n:'back sideline'}];}
+const BS=()=>REFS()[3].y;
+const MIDS=()=>{const r=REFS();return [1,2,3].map(i=>(r[i-1].y+r[i].y)/2);};
+const onMid=y=>MIDS().some(m=>Math.abs(m-y)<1e-9);
+function depRef(y,all){const r=all||DEP_FULL?REFS():REFS().slice(0,2);let b=r[0];for(const c of r)if(Math.abs(y-c.y)<=Math.abs(y-b.y)+1e-9)b=c;return b;} // exactly halfway: the line behind (as before)
+function depDesc(y){const h=H();y=round2(y);if(FF()){const r=depRef(y),off=round2(y-r.y);return off===0?'on the '+r.n:`${steps(Math.abs(off))} ${off>0?'behind':'in front of'} the ${r.n}`;}
+  if(y<h/2)return y===0?'on the front sideline':`${steps(y)} off the front sideline`;const off=round2(y-h);if(off===0)return 'on the front hash';return `${steps(Math.abs(off))} ${off>0?'behind':'in front of'} the front hash`;}
 function posDesc(p){return latDesc(p.x)+', '+depDesc(p.y);}
 function explainLat(x){const {k,off,inside}=latParts(x);if(off===0)return `Laterally, it's right on ${the(k)}.`;const n=Math.abs(off);if(k===10)return `Laterally, it's ${steps(n)} toward Side ${off<0?1:2} off the 50.`;return `Laterally, the closest yard line is ${the(k)}, and the dot is ${steps(n)} from it toward ${inside?"the 50, so it's <b>inside</b>":"the goal line, so it's <b>outside</b>"}.`;}
-function explainDep(y){const h=H();y=round2(y);if(y<h/2)return y===0?"For depth, it's on the front sideline.":`For depth, it's closer to the sideline than the hash, so call it ${steps(y)} off the front sideline.`;const off=round2(y-h);if(off===0)return "For depth, it's right on the front hash.";return `For depth, it's ${steps(Math.abs(off))} ${off>0?'behind the front hash (toward the back sideline)':'in front of the front hash (toward the audience)'}.`;}
+function explainDep(y){const h=H();y=round2(y);if(FF()){const r=depRef(y),off=round2(y-r.y);if(off===0)return `For depth, it's right on the ${r.n}.`;
+    return `For depth, the closest line is the ${r.n}, and the dot is ${steps(Math.abs(off))} ${off>0?'behind it (toward the back sideline)':'in front of it (toward the audience)'}.`;}
+  if(y<h/2)return y===0?"For depth, it's on the front sideline.":`For depth, it's closer to the sideline than the hash, so call it ${steps(y)} off the front sideline.`;const off=round2(y-h);if(off===0)return "For depth, it's right on the front hash.";return `For depth, it's ${steps(Math.abs(off))} ${off>0?'behind the front hash (toward the back sideline)':'in front of the front hash (toward the audience)'}.`;}
 
 /* ---------- field drawing ---------- */
 function rulerSegments(x1,x2){
@@ -479,7 +494,7 @@ function gradPath(pts,gid,cls){const a=pts[0],b=pts[pts.length-1];
     `<polyline class="path ${cls||''}" points="${pts.map(p=>`${p.x},${-p.y}`).join(' ')}" style="stroke:url(#${gid})"/>`;}
 // Dot = thin X centered on its coordinate (arms 0.6 steps), dark outline underneath.
 function xDot(p){const d=0.6/Math.SQRT2,x=p.x,y=-p.y;const cls=p.cls||'';
-  const kind=/\b(end|opt|cp|reveal)\b/.test(cls)?'':' start';
+  const kind=/\b(end|opt|cp|reveal|form)\b/.test(cls)?'':' start';
   const xp=`M${x-d},${y-d}L${x+d},${y+d}M${x-d},${y+d}L${x+d},${y-d}`;
   let s=`<g class="dot ${cls}${kind}"${p.dc!==undefined?` data-c="${p.dc}"`:''}><path class="xo" d="${xp}"/><path class="xc" d="${xp}"/>`;
   if(p.label){const opt=cls.includes('opt');const lx=p.lx!==undefined?p.lx:(opt?0:1.3),ly=p.ly!==undefined?p.ly:(opt?1.6:1.2);
@@ -527,41 +542,56 @@ function fieldSVG(spec){
   // spec.crop {aspect, ys}: depth trimmed to the content and padded to width ÷ height = aspect. The depth reference stays in view:
   // the front hash, or the front sideline when every dot is named off the sideline. Step rulers and extra crop.ys stay in view too.
   // No yard numbers in front of the sideline: the page names the yard lines under the figure instead.
-  if(spec.crop){let ys=all.map(p=>p.y).concat(...[spec.ruler,...(spec.rulers||[])].filter(Boolean).map(r=>r.y-6),...(spec.crop.ys||[]));
-    ys=ys.concat(ys.every(y=>y<h/2)?0:h);let a=Math.min(...ys)-3.2,b=Math.max(...ys)+4.2;const need=vbW/spec.crop.aspect;
+  // FULL_FIELD: the reference each dot is named from (a formation's plain dots aside); the front sideline only when nothing else is.
+  if(spec.crop){const ysOf=pts=>pts.map(p=>p.y).concat(...[spec.ruler,...(spec.rulers||[])].filter(Boolean).map(r=>r.y-6),...(spec.crop.ys||[]));
+    let ys=ysOf(all);
+    if(FF()&&spec.full){let rs=uniq(ysOf(all.filter(p=>!/\bform\b/.test(p.cls||''))).map(y=>depRef(y,true).y));if(rs.length>1)rs=rs.filter(r=>r!==0);ys=ys.concat(rs);}
+    else ys=ys.concat(ys.every(y=>y<h/2)?0:h);let a=Math.min(...ys)-3.2,b=Math.max(...ys)+4.2;const need=vbW/spec.crop.aspect;
     if(b-a<need){const c=(need-(b-a))/2;a-=c;b+=c;}
-    if(a<0.8){b+=Math.max(0,-0.6-a);a=-0.6;}if(b>DEPTH){a-=b-DEPTH;b=DEPTH;}
+    const bMax=FF()?BS()+2.5:DEPTH;
+    if(a<0.8){b+=Math.max(0,-0.6-a);a=-0.6;}if(b>bMax){a-=b-bMax;b=bMax;}
     lo=Math.max(0,a);vbY=-round2(b);top=round2(b);vbH=round2(b-a);}
   const grid=spec.grid===undefined?true:spec.grid;
   let s=`<svg class="field" id="${id}" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" role="img" aria-label="${esc(spec.aria||'Top-down view of the field')}" preserveAspectRatio="xMidYMid meet">`;
   s+=`<rect x="${vbX}" y="${vbY}" width="${vbW}" height="${top}" fill="var(--turf)"/>`;
   for(let k=Math.floor(vbX/8);k*8<vbX+vbW;k++){if(k%2===0){const rx=Math.max(vbX,8*k);s+=`<rect x="${rx}" y="${vbY}" width="${Math.min(8*k+8,vbX+vbW)-rx}" height="${top}" fill="var(--turf-2)"/>`;}}
+  const gTop=FF()?Math.min(top,BS()):top; // FULL_FIELD: nothing marked behind the back sideline, an apron band instead
+  if(FF()&&top>BS())s+=`<rect x="${vbX}" y="${vbY}" width="${vbW}" height="${round2(top-BS())}" fill="var(--apron)"/>`;
   s+=`<rect x="${vbX}" y="0" width="${vbW}" height="${band}" fill="var(--apron)"/>`;
-  if(grid){let g='';for(let x=Math.ceil(vbX);x<=vbX+vbW;x++){if(x%8===0)continue;g+=`<line x1="${x}" y1="0" x2="${x}" y2="${vbY}" class="${x%4===0?'g4':'g1'}"/>`;}
-    for(let y=1;y<=top;y++){g+=`<line x1="${vbX}" y1="${-y}" x2="${vbX+vbW}" y2="${-y}" class="${y%4===0?'g4':'g1'}"/>`;}s+=`<g>${g}</g>`;}
-  let t='';for(let yd=0;yd<=100;yd++){const x=yd*1.6;if(x<vbX||x>vbX+vbW||yd%5===0)continue;t+=`<line x1="${x}" y1="${-h-0.6}" x2="${x}" y2="${-h+0.6}"/><line x1="${x}" y1="0" x2="${x}" y2="-0.8"/>`;}
-  s+=`<line class="hashline" x1="${vbX}" y1="${-h}" x2="${vbX+vbW}" y2="${-h}"/><g class="ticks">${t}</g>`;
+  if(grid){let g='';for(let x=Math.ceil(vbX);x<=vbX+vbW;x++){if(x%8===0)continue;g+=`<line x1="${x}" y1="0" x2="${x}" y2="${-gTop}" class="${x%4===0?'g4':'g1'}"/>`;}
+    for(let y=1;y<=gTop;y++){g+=`<line x1="${vbX}" y1="${-y}" x2="${vbX+vbW}" y2="${-y}" class="${y%4===0?'g4':'g1'}"/>`;}s+=`<g>${g}</g>`;}
+  let t='';for(let yd=0;yd<=100;yd++){const x=yd*1.6;if(x<vbX||x>vbX+vbW||yd%5===0)continue;t+=`<line x1="${x}" y1="${-h-0.6}" x2="${x}" y2="${-h+0.6}"/><line x1="${x}" y1="0" x2="${x}" y2="-0.8"/>`;
+    if(FF()){const bh=REFS()[2].y,bs=BS();t+=`<line x1="${x}" y1="${-bh-0.6}" x2="${x}" y2="${-bh+0.6}"/><line x1="${x}" y1="${-bs}" x2="${x}" y2="${-bs+0.8}"/>`;}}
+  s+=`<line class="hashline" x1="${vbX}" y1="${-h}" x2="${vbX+vbW}" y2="${-h}"/>`;
+  if(FF()){const bh=REFS()[2].y;s+=`<line class="hashline" x1="${vbX}" y1="${-bh}" x2="${vbX+vbW}" y2="${-bh}"/>`;}
+  s+=`<g class="ticks">${t}</g>`;
   for(let k=Math.max(0,Math.ceil(vbX/8));k<=Math.min(20,Math.floor((vbX+vbW)/8));k++){
-    s+=`<line class="yl${k===0||k===20?' goal':''}" x1="${8*k}" y1="0" x2="${8*k}" y2="${vbY}"/>`;
+    s+=`<line class="yl${k===0||k===20?' goal':''}" x1="${8*k}" y1="0" x2="${8*k}" y2="${-gTop}"/>`;
     const lab=k===0||k===20?'G':k===10?'50':`<tspan class="sd">${k<10?'S1 ':'S2 '}</tspan>${k<10?5*k:5*(20-k)}`;
     if(!spec.crop)s+=`<text class="yl-label" x="${8*k}" y="3.3">${lab}</text>`;
   }
   s+=`<line class="sideline" x1="${vbX}" y1="0" x2="${vbX+vbW}" y2="0"/>`;
+  if(FF()&&top>=BS())s+=`<line class="sideline" x1="${vbX}" y1="${-BS()}" x2="${vbX+vbW}" y2="${-BS()}"/>`;
   // "Front hash" sits inside the first 8-step gap, clear of the yard lines; cropped figures use whichever end has fewer dots near the hash.
   // "Front hash" sits inside the first 8-step gap, clear of the yard lines. Cropped figures try both ends, above and below the hash,
   // and take the spot with the least overlap with dots, fixed labels and triangle labels; it's left out when the hash is out of view.
-  let fh=[v.x0+0.6,'start',h+1];
+  const refLabel=yr=>{let fh=[v.x0+0.6,'start',yr+1];
   if(spec.crop){const ob=[...all.map(p=>({x0:p.x-1,x1:p.x+1,y0:p.y-1,y1:p.y+1})),...(spec.pts||[]).filter(p=>p.label&&p.lx!==undefined).map(p=>{const w=0.9*p.label.length,x=p.x+p.lx,an=p.anchor||'start',x0=an==='start'?x:an==='end'?x-w:x-w/2;return {x0,x1:x0+w,y0:p.y+p.ly-0.4,y1:p.y+p.ly+2};}),
       ...triBoxes];
     const ovl=(a,c)=>Math.max(0,Math.min(a.x1,c.x1)-Math.max(a.x0,c.x0))*Math.max(0,Math.min(a.y1,c.y1)-Math.max(a.y0,c.y0));let bestA=Infinity;
-    for(const c of [[v.x0+0.6,'start',h+1],[v.x1-0.6,'end',h+1],[v.x0+0.6,'start',h-2],[v.x1-0.6,'end',h-2]]){const bx=fhBoxOf(c);const o=ob.reduce((t,q)=>t+ovl(bx,q),0);if(o<bestA-1e-9){bestA=o;fh=c;}}}
-  const fhBox=spec.crop?fhBoxOf(fh):{x0:v.x0,x1:v.x0+8,y0:h+0.5,y1:h+2.6},fhShow=!spec.crop||(fhBox.y0>=lo&&fhBox.y1<=top);
+    for(const c of [[v.x0+0.6,'start',yr+1],[v.x1-0.6,'end',yr+1],[v.x0+0.6,'start',yr-2],[v.x1-0.6,'end',yr-2]]){const bx=fhBoxOf(c);const o=ob.reduce((t,q)=>t+ovl(bx,q),0);if(o<bestA-1e-9){bestA=o;fh=c;}}}
+  return [fh,spec.crop?fhBoxOf(fh):{x0:v.x0,x1:v.x0+8,y0:yr+0.5,y1:yr+2.6}];};
+  const [fh,fhBox]=refLabel(h),fhShow=!spec.crop||(fhBox.y0>=lo&&fhBox.y1<=top);
   if(fhShow)s+=`<text class="ref-label" x="${fh[0]}" y="${-fh[2]}"${fh[1]==='end'?' text-anchor="end"':''}>Front hash</text>`;
+  const bh=FF()?REFS()[2].y:null,[bhL,bhBox]=bh!==null?refLabel(bh):[null,null],bhShow=bh!==null&&bhBox.y0>=lo&&bhBox.y1<=Math.min(top,BS());
+  if(bhShow)s+=`<text class="ref-label" x="${bhL[0]}" y="${-bhL[2]}"${bhL[1]==='end'?' text-anchor="end"':''}>Back hash</text>`;
+  spec.refBoxes=[...(fhShow?[fhBox]:[]),...(bhShow?[bhBox]:[])]; // where the hash labels went (Level 1 keeps its letters clear of them)
   (spec.legs||[]).forEach(l=>{s+=`<line class="leg" x1="${l.x1}" y1="${-l.y1}" x2="${l.x2}" y2="${-l.y2}"/><text class="leg-label" x="${l.tx}" y="${-l.ty}" text-anchor="${l.anchor||'middle'}">${esc(l.label)}</text>`;});
   const tris=triSpecs.map((t,i)=>triSVG(t,id+'t'+i));tris.forEach(t=>s+=t.under);
   (spec.paths||[]).forEach((pa,i)=>{s+=gradPath(pa.pts,id+'p'+i,pa.cls);});
   placeLabels(spec.pts||[],{x0:vbX,x1:vbX+vbW,y0:lo,y1:top},spec.place||!!spec.crop,
-    [{x0:vbX,x1:vbX+vbW,y0:h-0.55,y1:h+0.55},{x0:vbX,x1:vbX+vbW,y0:0,y1:0.75},...triBoxes,...(spec.place||spec.crop?[fhBox,...(spec.marcher?[{x0:spec.marcher.x-0.9,x1:spec.marcher.x+0.9,y0:spec.marcher.y-0.9,y1:spec.marcher.y+0.9}]:[])]:[])]); // avoid hash + sideline ticks, Front hash label, marcher
+    [{x0:vbX,x1:vbX+vbW,y0:h-0.55,y1:h+0.55},{x0:vbX,x1:vbX+vbW,y0:0,y1:0.75},...triBoxes,
+     ...(FF()?[{x0:vbX,x1:vbX+vbW,y0:bh-0.55,y1:bh+0.55},{x0:vbX,x1:vbX+vbW,y0:BS()-0.75,y1:BS()},...(bhShow?[bhBox]:[])]:[]),...(spec.place||spec.crop?[fhBox,...(spec.marcher?[{x0:spec.marcher.x-0.9,x1:spec.marcher.x+0.9,y0:spec.marcher.y-0.9,y1:spec.marcher.y+0.9}]:[])]:[])]); // avoid hash + sideline ticks, Front hash label, marcher
   (spec.pts||[]).forEach(p=>{s+=xDot(p);});
   if(spec.marcher)s+=`<g class="marcher" id="${id}m" data-y="${-spec.marcher.y}" transform="translate(${spec.marcher.x},${-spec.marcher.y})"><circle class="mo" r=".75"/><circle class="mr" r=".75"/><circle class="mc" r=".17"/></g>`;
   tris.forEach(t=>s+=t.over);
@@ -617,14 +647,15 @@ function mc(correct,wrongs,o){
   } else w=uniq(wrongs).filter(x=>x!==correct).slice(0,3);
   const items=shuffle([{t:correct,c:1},...w.map(t=>({t,c:0}))]);return {options:items.map(i=>i.t),correct:items.findIndex(i=>i.c)};}
 function cq(prompt,correct,wrongs,explain){return Object.assign({prompt,field:null,explain},mc(correct,wrongs));}
-function pickConcept(bank,qz){const avail=bank.map((f,i)=>i).filter(i=>!qz.used.has(i));const i=avail.length?pick(avail):rnd(0,bank.length-1);qz.used.add(i);return bank[i]();}
+function pickConcept(bank,qz,used){used=used||qz.used;const avail=bank.map((f,i)=>i).filter(i=>!used.has(i));const i=avail.length?pick(avail):rnd(0,bank.length-1);used.add(i);return bank[i]();}
 function posDistractors(p,n,extra,o){
-  extra=extra||[];o=o||{};const h=H();const {k,off}=latParts(p.x);
-  const base=[{x:8*k-off,y:p.y},{x:p.x+2,y:p.y},{x:p.x-2,y:p.y},{x:p.x,y:p.y+2},{x:p.x,y:p.y-2},{x:p.x,y:2*h-p.y},{x:8*k-off,y:2*h-p.y},{x:p.x+1,y:p.y},{x:p.x,y:p.y-1},{x:p.x+8,y:p.y},{x:p.x-8,y:p.y},{x:p.x+4,y:p.y+4}];
+  extra=extra||[];o=o||{};const h=H();const {k,off}=latParts(p.x);const ry=FF()&&DEP_FULL?depRef(p.y).y:h; // mirror across the line the depth is named from
+  const base=[{x:8*k-off,y:p.y},{x:p.x+2,y:p.y},{x:p.x-2,y:p.y},{x:p.x,y:p.y+2},{x:p.x,y:p.y-2},{x:p.x,y:2*ry-p.y},{x:8*k-off,y:2*ry-p.y},{x:p.x+1,y:p.y},{x:p.x,y:p.y-1},{x:p.x+8,y:p.y},{x:p.x-8,y:p.y},{x:p.x+4,y:p.y+4}];
   if(!o.near)base.push({x:160-p.x,y:p.y});
   const out=[],chosen=[p],avoid=o.avoid||[],seen=new Set([posDesc(p)]);const ms=o.minSep||0.01;
   const tryAdd=c0=>{const c={x:round2(c0.x),y:round2(c0.y)};
-    if(c.x<0||c.x>160||c.y<0||c.y>DEPTH-1)return;
+    if(c.x<0||c.x>160||c.y<0||c.y>(FF()&&DEP_FULL?BS():DEPTH-1))return;
+    if(FF()&&DEP_FULL&&(onMid(c.y)||Math.abs(latParts(c.x).off)===4))return; // never an option on a midpoint
     if(o.near&&(Math.abs(c.x-p.x)>10||Math.abs(c.y-p.y)>8))return;
     if(chosen.some(q=>Math.hypot(q.x-c.x,q.y-c.y)<ms))return;
     if(avoid.some(q=>Math.hypot(q.x-c.x,q.y-c.y)<1.5))return;
@@ -651,14 +682,77 @@ function pickPosQ(o){
 function randDot(){const h=H();const k=rnd(2,18),off=rnd(-3,3);const y=Math.random()<0.78?h+rnd(-6,8):rnd(2,8);return {x:8*k+off,y};}
 const C1=[
  ()=>cq('How many 8-to-5 steps are between two yard lines?','8',['5','6','10'],'Yard lines are 5 yards apart, and at an 8-to-5 that takes <b>8 steps</b>..'),
- ()=>cq('Which direction is "inside"?','Toward the 50',['Toward the goal line','Toward the front sideline','Toward the back sideline'],'<b>Inside</b> always means toward the 50, on either side of the field. <b>Outside</b> means toward the goal line.'),
- ()=>{const h=H();return cq('On this field, how many steps is the front hash from the front sideline?',String(h),[String(h===32?28:32),'24','36'],`On ${hashName()} the front hash is <b>${h} steps</b> off the front sideline.`);},
- ()=>cq('You are exactly halfway between the S1 30 and the S1 35. Which pair of names describes that spot?','4 inside the S1 30, or 4 outside the S1 35',['4 outside the S1 30, or 4 inside the S1 35','2.5 inside the S1 30, or 2.5 outside the S1 35','8 inside the S1 30, or 8 outside the S1 35'],"Halfway is 4 of the 8 steps. From the 30 you're heading toward the 50 (<b>inside</b>). From the 35 you're heading toward the goal line (<b>outside</b>)."),
- ()=>cq('"4 behind the front hash" means you are…','4 steps toward the back sideline from the hash',['4 steps toward the audience from the hash','4 steps toward the 50 from the hash','4 steps toward the goal line from the hash'],'<b>Behind</b> is away from the audience, toward the back sideline. <b>In front of</b> is toward the audience.'),
+ ()=>Object.assign(cq('Which direction is "inside"?','Toward the 50',['Toward the goal line','Toward the front sideline','Toward the back sideline'],'<b>Inside</b> always means toward the 50, on either side of the field. <b>Outside</b> means toward the goal line.'),
+   {field:{pts:[{x:40,y:H(),label:'You'}],minW:160},reveal:[{x:43,y:H(),cls:'reveal',label:'3 inside'}]}),
+ ()=>{const h=H();return cq('On this field, how many steps is the front hash from the front sideline?',String(h),[String(h===32?28:32),'24','36'],`On ${hashName()} the front hash is <b>${h} steps</b> behind the front sideline.`);},
+ ()=>Object.assign(cq('You are exactly halfway between the S1 30 and the S1 35. Which pair of names describes that spot?','4 inside the S1 30, or 4 outside the S1 35',['4 outside the S1 30, or 4 inside the S1 35','2.5 inside the S1 30, or 2.5 outside the S1 35','8 inside the S1 30, or 8 outside the S1 35'],"Halfway is 4 of the 8 steps. From the 30 you're heading toward the 50 (<b>inside</b>). From the 35 you're heading toward the goal line (<b>outside</b>)."),
+   {field:{pts:[{x:52,y:H(),label:'You'}],rulers:[{x1:52,x2:48,y:H(),after:true},{x1:52,x2:56,y:H(),after:true}]}}),
+ ()=>Object.assign(cq('"4 behind the front hash" means you are…','4 steps toward the back sideline from the hash',['4 steps toward the audience from the hash','4 steps toward the 50 from the hash','4 steps toward the goal line from the hash'],'<b>Behind</b> is away from the audience, toward the back sideline. <b>In front of</b> is toward the audience.'),
+   {field:{pts:[{x:52,y:H(),label:'You'}]},reveal:[{x:52,y:H()+4,cls:'reveal',label:'4 behind'}]}),
  ()=>cq('The small hash ticks are 1 yard apart. How many 8-to-5 steps is that?','1.6',['1','2','0.8'],'8 steps cover 5 yards, so 1 yard is 8 ÷ 5 = <b>1.6 steps</b>..'),
 ];
 const P1=['name','find','concept','name','find','name','concept','find'];
-function gen1(qz){const t=P1[qz.i];if(t==='concept')return Object.assign(pickConcept(C1,qz),{givens:[]});const p=randDot();
+// FULL_FIELD: the back of the field, asked once in every run (in one of its two concept slots)
+const C1F=[
+ ()=>{const r=REFS(),bh=r[2].y;return cq('On this field, how many steps is the back hash from the front sideline?',String(bh),[String(bh===57?53:57),'56','60'],
+   `On ${hashName()} the back hash is <b>${bh} steps</b> behind the front sideline. That's ${r[3].y-bh} steps in front of the back sideline: the same as the front hash from the front sideline.`);},
+ ()=>cq('How many steps is the back sideline from the front sideline?','85',['85⅓','84','80'],"The field is 53⅓ yards deep, which is 85⅓ steps. You can't stand on a third of a step, so the back sideline is called at the last whole step: <b>85</b>."),
+ ()=>cq('"3 in front of the back hash" means you are…','3 steps toward the front sideline from the back hash',['3 steps toward the back sideline from the back hash','3 steps toward the 50 from the back hash','3 steps toward the goal line from the back hash'],'<b>In front of</b> is always toward the audience, even at the back hash. <b>Behind</b> is toward the back sideline.'),
+];
+// Every run's six dot questions cover these areas, in random order. 50 and goal-line spots take any depth area.
+const L1_AREAS=['back','fifty','goal','side','front','front'];
+function l1Spot(area){const r=REFS(),fh=r[1].y,bh=r[2].y,bs=r[3].y;
+  for(let g=0;g<200;g++){const k=pick([2,3,4,5,6,7,8,9,11,12,13,14,15,16,17,18]);
+    const x=area==='fifty'?80+rnd(-3,3):area==='goal'?pick([rnd(0,3),160-rnd(0,3)]):8*k+rnd(-3,3); // no end-zone spots
+    const da=area==='fifty'||area==='goal'?pick(['front','back','side']):area;
+    const y=da==='front'?fh+rnd(-6,8):da==='back'?bh+rnd(-8,8):pick([rnd(0,8),bs-rnd(0,8)]);
+    if(!onMid(y))return {x,y};}
+  return {x:80,y:fh};}
+// Find your dot: a formation, as on a drill sheet. Whole steps, real intervals: lines (company front, file, diagonal), a box
+// outline, or an arc on Pythagorean points (so every dot is a whole step). The student's dot is one of its dots.
+const ARCS=[[[5,0],[4,3],[3,4],[0,5],[-3,4],[-4,3],[-5,0]],[[10,0],[8,6],[6,8],[0,10],[-6,8],[-8,6],[-10,0]]];
+function formationPts(shape,sp){const A=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+  if(shape==='h')return A(rnd(6,8),i=>[i*sp,0]);
+  if(shape==='v')return A(rnd(5,6),i=>[0,i*Math.min(sp,3)]);
+  if(shape==='d'){const [dx,dy]=pick([[2,2],[3,3],[4,2]]),sy=pick([1,-1]);return A(rnd(5,6),i=>[i*dx,i*dy*sy]);}
+  if(shape==='box'){const c=rnd(3,4),r=rnd(3,4),o=[];for(let i=0;i<c;i++)for(let j=0;j<r;j++)if(i===0||j===0||i===c-1||j===r-1)o.push([i*sp,j*sp]);return o;}
+  const sy=pick([1,-1]);return pick(ARCS).map(([x,y])=>[x,y*sy]);}
+// Three more dots get letters: the ones easiest to mix up with yours. Mirror twin across the line your name uses (a yard line,
+// the 50, a hash or a sideline) +3; a neighbour one interval (or one step) away +2; same lateral or depth name +1. Lettered dots
+// are 2+ steps apart and never on a midpoint; without a mirror twin or a neighbour among them the formation is drawn again.
+// A letter touching another letter, another dot's X or a hash label, at any of the crop shapes the question can be drawn with.
+function letterClash(field){return [[2,40],[2.2,40],[2.8,32],[2.7,40]].some(([aspect,minW])=>{const sp=JSON.parse(JSON.stringify(field));sp.crop={aspect};sp.minW=minW;sp.id='lc';fieldSVG(sp);
+  const L=sp.pts.filter(d=>d.cls==='opt').map(d=>{const x=d.x+d.lx,a=d.anchor||'middle',x0=a==='start'?x:a==='end'?x-1.3:x-0.65;return {d,b:{x0:x0-0.05,x1:x0+1.35,y0:d.y+d.ly-0.25,y1:d.y+d.ly+1.5}};});
+  const ov=(a,b)=>Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>0&&Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)>0;
+  return L.some((a,i)=>L.slice(i+1).some(b=>ov(a.b,b.b))||sp.pts.some(o=>o!==a.d&&ov(a.b,{x0:o.x-0.5,x1:o.x+0.5,y0:o.y-0.5,y1:o.y+0.5}))||sp.refBoxes.some(r=>ov(a.b,r)));});}
+function l1Find(area){
+  for(let g=0;g<800;g++){const p=l1Spot(area),shape=pick(['h','v','d','box','arc']),sp=pick([2,2,3,4]);
+    const rel=formationPts(shape,sp),m=pick(rel),pts=rel.map(([dx,dy])=>({x:p.x+dx-m[0],y:p.y+dy-m[1]}));
+    if(pts.some(q=>q.x<0||q.x>160||q.y<0||q.y>BS()))continue;
+    const me=pts.find(q=>q.x===p.x&&q.y===p.y),lat=latParts(p.x),ry=depRef(p.y).y;
+    let iv=Infinity;pts.forEach((a,i)=>pts.slice(i+1).forEach(b=>{iv=Math.min(iv,Math.hypot(a.x-b.x,a.y-b.y));}));
+    const cands=pts.filter(q=>q!==me&&!onMid(q.y)&&Math.abs(latParts(q.x).off)!==4).map(q=>{
+      const mirror=(q.y===p.y&&(q.x===16*lat.k-p.x||q.x===160-p.x))||(q.x===p.x&&q.y===2*ry-p.y);
+      const near=Math.hypot(q.x-p.x,q.y-p.y)<=iv+1e-9||(q.x===p.x&&Math.abs(q.y-p.y)===1);
+      return {q,mirror,near,s:(mirror?3:0)+(near?2:0)+(latDesc(q.x)===latDesc(p.x)||depDesc(q.y)===depDesc(p.y)?1:0)+Math.random()*0.5};}).sort((a,b)=>b.s-a.s);
+    const ch=[];for(const c of cands){if(ch.length===3)break;if([me,...ch.map(d=>d.q)].every(o=>Math.hypot(o.x-c.q.x,o.y-c.q.y)>=2))ch.push(c);}
+    if(ch.length<3||!ch.some(c=>c.mirror||c.near))continue;
+    const lets=shuffle([{q:me,c:1},...ch.map(c=>({q:c.q,c:0}))]),Lt='ABCD',correct=lets.findIndex(it=>it.c);
+    const field={full:true,pts:pts.filter(q=>!lets.some(it=>it.q===q)).map(q=>({x:q.x,y:q.y,cls:'form'})).concat(lets.map((it,i)=>({x:it.q.x,y:it.q.y,label:Lt[i],cls:'opt',opt:i})))};
+    if(letterClash(field))continue;
+    return {prompt:'Find your dot.',givens:[G('Your dot',posDesc(p))],field,options:[...Lt],correct,pick:true,form:{shape,sp,iv},
+      explain:`${explainLat(p.x)} ${explainDep(p.y)} That's dot <b>${Lt[correct]}</b>.`};}
+  return null;}
+function gen1Full(qz){const q=withFullDepth(()=>gen1FullQ(qz));if(q.field)q.field.full=true;return q;}
+function gen1FullQ(qz){const t=P1[qz.i],before=P1.slice(0,qz.i);
+  if(t==='concept'){if(qz.l1c===undefined)qz.l1c=rnd(0,1);const whole=before.filter(x=>x==='concept').length===qz.l1c;
+    if(whole&&!qz.usedF)qz.usedF=new Set();return Object.assign(pickConcept(whole?C1F:C1,qz,whole?qz.usedF:qz.used),{givens:[]});}
+  if(!qz.l1)qz.l1=shuffle(L1_AREAS);const area=qz.l1[before.filter(x=>x!=='concept').length];
+  if(t==='find'){const q=l1Find(area);if(q)return Object.assign(q,{area});}
+  const p=l1Spot(area),explain=`${explainLat(p.x)} ${explainDep(p.y)} Answer: <b>${posDesc(p)}</b>.`;
+  if(t==='name')return Object.assign(textPosQ({prompt:'Name this dot. Lateral first, then depth.',givens:[],field:{pts:[{x:p.x,y:p.y,r:1.1}]},p,explain}),{area});
+  return Object.assign(pickPosQ({prompt:'Find your dot.',givens:[G('Your dot',posDesc(p))],field:{pts:[]},p,explain}),{area});}
+function gen1(qz){if(FF())return gen1Full(qz);const t=P1[qz.i];if(t==='concept')return Object.assign(pickConcept(C1,qz),{givens:[]});const p=randDot();
   const explain=`${explainLat(p.x)} ${explainDep(p.y)} Answer: <b>${posDesc(p)}</b>.`;
   if(t==='name')return textPosQ({prompt:'Name this dot. Lateral first, then depth.',givens:[],field:{pts:[{x:p.x,y:p.y,r:1.1}]},p,explain});
   return pickPosQ({prompt:'Find this spot.',givens:[G('Spot',posDesc(p))],field:{pts:[]},p,explain});}
@@ -1409,7 +1503,12 @@ function figHTML(spec,o){o=o||{};const md=mode();
     const n=k===0||k===20?'G':k===10?'50':lineName(k);const sp=n.indexOf(' ');
     r+=`<span style="left:${((8*k-vx)/vw*100).toFixed(3)}%">${sp>0?`<small>${n.slice(0,sp)}</small> ${n.slice(sp+1)}`:n}</span>`;}
   const sideline=vy+vh>=-0.01,hash=-H()>=vy&&-H()<=vy+vh;
-  const note=!sideline?`Front sideline: ${H()} steps in front of the hash (not shown).`:!hash?`Front hash: ${H()} steps from the front sideline (not shown).`:'';
+  let note=!sideline?`Front sideline: ${H()} steps in front of the hash (not shown).`:!hash?`Front hash: ${H()} steps from the front sideline (not shown).`:'';
+  // FULL_FIELD: Level 1 figures name the nearest line out of view, measured from the nearest one in view; the others say "front hash"
+  if(FF()&&!spec.full&&note)note=!sideline?`Front sideline: ${H()} steps in front of the front hash (not shown).`:`Front hash: ${H()} steps behind the front sideline (not shown).`;
+  if(FF()&&spec.full&&note){const r=REFS(),inV=r.filter(c=>-c.y>=vy-0.01&&-c.y<=vy+vh+0.01);let best=null;
+    for(const o of r.filter(c=>!inV.includes(c)))for(const i of inV){const d=Math.abs(o.y-i.y);if(!best||d<best.d)best={o,i,d};}
+    note=best?`${best.o.n[0].toUpperCase()+best.o.n.slice(1)}: ${steps(best.d)} ${best.o.y<best.i.y?'in front of':'behind'} the ${best.i.n} (not shown).`:'';}
   return `<div class="fig-wrap"><figure class="fig">${svg}</figure><div class="ruler" aria-hidden="true">${r}</div>${note?`<p class="fnote">${note}</p>`:''}</div>`;}
 
 // Level 4 labels, placed not searched. Start and End sit beyond the ends of the path. Each letter sits beside its dot at right
@@ -1429,6 +1528,7 @@ const layoutKey=()=>mode()+(shortWin()?'-short':'');
 function qFieldHTML(q,st,o){if(!q.field)return '';const spec=JSON.parse(JSON.stringify(q.field));spec.pts=spec.pts||[];spec.extra=q.reveal||[];
   if(spec.triangle)spec.pts.forEach(p=>{delete p.lx;delete p.ly;delete p.anchor;}); // placed around the triangle's labels instead of fixed spots
   let ys;const r=spec.ruler;if(r){spec.extra.push({x:r.x2+(r.x2>r.x1?12:-12),y:r.y});if(r.after&&!st.answered){ys=[r.y-6];delete spec.ruler;}} // room for "= N steps"; same crop once the ruler appears
+  const ra=(spec.rulers||[]).filter(r=>r.after);if(ra.length&&!st.answered){ra.forEach(r=>spec.extra.push({x:r.x2+(r.x2>r.x1?12:-12),y:r.y}));ys=(ys||[]).concat(ra.map(r=>r.y-6));spec.rulers=spec.rulers.filter(r=>!r.after);}
   if(st.answered){if(q.pick)spec.pts.forEach(p=>{if(p.opt!==undefined){p.cls+=p.opt===q.correct?' right':p.opt===st.choice?' wrong':' dim';}});
     if(q.reveal)spec.pts=spec.pts.concat(q.reveal);if(q.triAfter&&spec.triangle)Object.assign(spec.triangle,q.triAfter);}
   return figHTML(spec,Object.assign({},o,{ys}));}

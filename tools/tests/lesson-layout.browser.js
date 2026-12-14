@@ -14,8 +14,8 @@
 //   2. The demo, before (git ref, default Unity6_Dev) and after: every screen identical (the window's pixels, the DOM and the
 //      page height) at all 7 sizes
 //      (and dark at 1366x657 and 390x844).
-//   3. Screenshots in tools/tests/out/phase4/ (gitignored): high school, 1366x657 and 390x844, plus the calculator open at
-//      1366x657, 1280x800, 390x844 and 375x700.
+//   3. Six screenshots in tools/tests/out/phase5a/ (gitignored): Level 1 on the whole field (a formation at 1366x657 and
+//      390x844, a goal-line name, the halfway diagram answered, a college back-hash name, Learn's whole-field figure on a phone).
 // --quick: one seed, one field type (high school). --size WxH: one size. --seeds N: a wider sample (N seeds per field type).
 // DEMO_ONLY=1: only the demo comparison. DIAG=1: print where a demo screen's DOM differs. CHROME=<path> overrides the browser. Nothing is sent anywhere (fetch fails).
 'use strict';
@@ -33,7 +33,7 @@ const ni = args.indexOf('--seeds'), NSEEDS = ni >= 0 ? +args[ni + 1] : 0; // --s
 const si = args.indexOf('--size'), ONLY = si >= 0 ? args[si + 1] : ''; // --size 1366x657: the lesson fit checks at one size only
 const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const ROOT = path.join(__dirname, '..', '..');
-const OUT = path.join(__dirname, 'out', 'phase4');
+const OUT = path.join(__dirname, 'out', 'phase5a');
 const PORT = 8767, DBG = 9336, BASE = `http://localhost:${PORT}`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DESK = [[1280, 800], [1366, 657], [1440, 900], [1920, 1080]];
@@ -375,38 +375,23 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
     check('demo: every screen identical before and after, at every size', diff.length === 0, diff);
 
     if (!process.env.DEMO_ONLY) {
-    // ====================== 3. Screenshots for review (high school) ======================
+    // ====================== 3. Screenshots for review: Level 1 on the whole field ======================
     console.log('\nScreenshots: ' + OUT);
     for (const f of fs.readdirSync(OUT)) if (f.endsWith('.png')) fs.unlinkSync(path.join(OUT, f));
-    for (const [w, h, tag] of [[1366, 657, 'desktop-1366x657'], [390, 844, 'phone-390x844']]) {
-      const full = w < 860;
-      await viewport(w, h, false); await load('/lessons/field-reading/?seed=3&field=hs');
-      await shot(`${tag}-home`, full);
-      for (const n of [1, 2, 3, 4]) {
-        await click(`[data-act=goto][data-n="${n}"]`); await sleep(60); await shot(`${tag}-L${n}-learn`, false);
-        await ev(`(window.scrollTo(0,0),document.querySelector('.learn .btn-row [data-tab=practice]').click(),1)`); await sleep(60); await shot(`${tag}-L${n}-start`, full);
-        await click('[data-act=begin]'); await sleep(60); await shot(`${tag}-L${n}-question`, full);
-        await ev(`(document.querySelector('[data-act=answer][data-i="'+(quiz.q.correct?0:1)+'"]').click(),1)`); await sleep(150);
-        await ev('window.scrollTo(0,0)'); await shot(`${tag}-L${n}-answered`, full);
-        await ev(`(()=>{for(let k=0;k<12&&!quiz.done;k++){if(!quiz.answered)document.querySelector('[data-act=answer][data-i="'+(k%3?quiz.q.correct:(quiz.q.correct?0:1))+'"]').click();document.getElementById('nextBtn').click();}return 1})()`);
-        await sleep(60); await ev('window.scrollTo(0,0)'); await shot(`${tag}-L${n}-end`, full);
-      }
-      await click('[data-act=results]'); await sleep(60); await shot(`${tag}-results`, full);
-    }
-    await viewport(1366, 657, true); await load('/lessons/field-reading/?seed=3&field=hs');
-    await ev(`(go({name:'level',n:4,tab:'practice'}),1)`); await click('[data-act=begin]');
-    await ev(`(document.querySelector('[data-act=answer][data-i="'+(quiz.q.correct?0:1)+'"]').click(),1)`); await sleep(150); await shot('desktop-1366x657-L4-answered-dark', false);
-    await viewport(390, 844, true); await load('/lessons/field-reading/?seed=3&field=hs');
-    await ev(`(go({name:'level',n:2,tab:'practice'}),1)`); await click('[data-act=begin]'); await sleep(60); await shot('phone-390x844-L2-question-dark', true);
-    for (const [w, h] of [[1366, 657], [1280, 800], [390, 844], [375, 700]]) {
-      const ph = w < 700;
-      await viewport(w, h, false); await load('/lessons/field-reading/?seed=3&field=hs');
-      await ev(`(go({name:'level',n:3,tab:'practice'}),1)`); await click('[data-act=begin]'); await sleep(60);
-      await shot(`${ph ? 'phone' : 'desktop'}-${w}x${h}-L3-question-calc-button`, false);
-      const r = await rect('#calcBtn'); ph ? await tap(r.cx, r.cy) : await clickAt(r.cx, r.cy); await sleep(80);
-      await typeKeys('8^+6^'); await key('Enter'); await sleep(60);
-      await shot(`${ph ? 'phone' : 'desktop'}-${w}x${h}-L3-calculator-open`, false);
-    }
+    // A Level 1 check with its areas in a set order, at question i (a concept slot set to the classic or whole-field bank)
+    const l1At = (i, areas, extra) => ev(`(go({name:'level',n:1,tab:'practice'}),quiz=newQuiz(1),quiz.l1=${JSON.stringify(areas)},${extra || ''}quiz.i=${i},quiz.q=genQ(),preQuiz=null,render(),window.scrollTo(0,0),1)`);
+    const AREAS = ['back', 'goal', 'front', 'fifty', 'side', 'front'];
+    const answer = () => ev(`(document.querySelector('[data-act=answer][data-i="'+quiz.q.correct+'"]').click(),window.scrollTo(0,0),1)`);
+    await viewport(1366, 657, false); await load('/lessons/field-reading/?seed=4&field=hs');
+    await l1At(1, ['front', 'back', 'goal', 'fifty', 'side', 'front']); await sleep(80); await shot('formation-1366x657', false);
+    await l1At(0, ['goal', 'back', 'front', 'fifty', 'side', 'front']); await sleep(80); await shot('goal-line-name-1366x657', false);
+    await l1At(2, AREAS, `quiz.l1c=1,quiz.used=new Set([0,1,2,4,5]),`); await sleep(60); await answer(); await sleep(120); await shot('halfway-diagram-answered-1366x657', false);
+    await load('/lessons/field-reading/?seed=5&field=college');
+    await l1At(0, AREAS); await sleep(80); await shot('college-back-hash-name-1366x657', false);
+    await viewport(390, 844, false); await load('/lessons/field-reading/?seed=4&field=hs');
+    await l1At(1, ['back', 'front', 'goal', 'fifty', 'side', 'front']); await sleep(80); await shot('formation-390x844', true);
+    await ev(`(go({name:'level',n:1,tab:'learn'}),1)`); await sleep(80);
+    await ev(`(document.querySelectorAll('.learn figure.fig')[1].scrollIntoView({block:'center'}),1)`); await sleep(80); await shot('learn-whole-field-390x844', false);
     console.log('  ' + fs.readdirSync(OUT).filter(f => f.endsWith('.png')).length + ' screenshots');
     }
 

@@ -57,6 +57,7 @@ The lesson keeps the localStorage key `cb-lesson-v1` so saved progress from the 
 `docs/try/index.html` contains copies of the lesson's shared CSS and JS (between `demo-sync` markers).
 After editing the lesson's shared code, run node tools/demo-sync.mjs (and --check before committing).
 The screens' layout (panel, two columns, centring, compact mode, the cropped field) is shared too; tools/tests/lesson-layout.browser.js checks the lesson's fit on both field types, the lesson's calculator (on for Levels 2-4 practice questions, as in the demo) and that every demo screen is unchanged.
+Page switches outside the shared code: `CALC_ON` (the calculator) and `FULL_FIELD` (back hash, back sideline, Level 1 on the whole field: four depth lines, formations). The lesson has both on; the demo has `FULL_FIELD` off for now. The field's depth lines are `FIELDS` in the lesson (high school 28/57/85, college 32/53/85); tools/tests/l1.test.js checks Level 1's generators.
 
 ## Scene Architecture
 

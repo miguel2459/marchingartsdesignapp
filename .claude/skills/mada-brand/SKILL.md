@@ -80,8 +80,9 @@ Coordinates: **1 SVG unit = one 8-to-5 step.** x runs goal line to goal line; y 
 
 - Goal lines at x = 0 and x = 160; yard lines every 8 steps (5 yards); the 50 at x = 80.
 - Yard labels at the front: `G`, `S1 5` … `S1 45`, `50`, `S2 45` … `S2 5`, `G` (the side prefix smaller, about 75% opacity), white, display face.
-- Front sideline at y = 0. Front hash at **32 steps (college)** or **28 steps (high school)**. Field depth is about 85 steps.
-- Hash ticks every yard (1.6 steps) at the hash and the sideline; the hash line is dashed white at about 22% opacity.
+- Front sideline at y = 0. Front hash at **32 steps (college)** or **28 steps (high school)**. Back hash at **53 steps (college)** or **57 steps (high school)**. Back sideline at **85 steps** on both: the field is 53⅓ yards (85⅓ steps) deep, cut at the last whole step.
+- Midpoints between the depth lines (never used for a spot in Level 1): high school 14, 42.5, 71; college 16, 42.5, 69.
+- Hash ticks every yard (1.6 steps) at both hashes and both sidelines; the hash lines are dashed white at about 22% opacity, labelled "Front hash" and "Back hash". Behind the back sideline: an apron band, no markings.
 - Turf `--turf` with alternating 8-step stripes in `--turf-2`; an apron band (`--apron`, 5 units deep) in front of the sideline holds the yard numbers.
 - Grid on: 1-step lines white at 9% opacity and 0.06 width; every 4th step at 20% and 0.08. Yard lines white 0.32 (goal lines 0.6); sideline 0.6.
 - **Dots are thin X's**, not circles: arms 0.6 steps, a `#0B1526` stroke (0.46) underneath, the colored stroke (0.22) on top, round caps.
@@ -89,13 +90,14 @@ Coordinates: **1 SVG unit = one 8-to-5 step.** x runs goal line to goal line; y 
 - Checkpoints: X's or marks in `--signal`. The marcher: a `--signal` disc with a `#0B1526` outline.
 - Labels on the field: white, display face, with a `paint-order:stroke` outline in `#132139` so they read on turf.
 - Moves are believable: real step sizes (for example 8-to-5, 6-to-5, 16 counts over 10 steps), whole or half steps, measured from the front hash.
+- Lateral names: "On the S1 30", "3 steps inside the S1 30", "3 steps toward Side 2 off the 50", "On the S1 goal line", "2 steps inside the S1 goal line" (no end-zone spots).
 - Every field SVG has `role="img"` and a real `aria-label` describing the move.
 
 ## 6. Voice and copy
 
 - Plain, coach-to-student, encouraging, exact. Short sentences. Second person.
 - Key words: **checkpoint**, step size, "Where's my dot on count ___?", front hash, 8-to-5.
-- Answers to one decimal at most; no per-count rates; depth from the front hash only.
+- Answers to one decimal at most; no per-count rates. Depth: Level 1 names it from the closest of the four depth lines ("4 steps behind the back hash", "2 steps in front of the back sideline", "5 steps behind the front sideline"; never "off"); Levels 2–4 use the front sideline and the front hash only.
 - **Never name specific drum corps, bands or groups.**
 - Never invent testimonials, quotes, customer names, logos, statistics or prices. Leave a clearly marked TODO instead.
 - The privacy promise is a feature; state it plainly: first name + last initial only, no student emails or accounts, results never sold, coaches see only their own class.

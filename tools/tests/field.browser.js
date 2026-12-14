@@ -185,7 +185,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);
   await sleep(300);
   check('join saves the class field in mpr-class-v1', JSON.parse(await ev(`localStorage.getItem('mpr-class-v1')`)).field === 'college');
   check('the lesson uses it: S.hash college, H() 32', await ev(`S.hash==='college' && H()===32`));
-  check('footer field selector is gone; Reset progress stays', await ev(`!document.getElementById('hashSel') && !document.querySelector('.foot select') && !!document.getElementById('resetBtn')`));
+  check('footer field selector is gone; Reset progress is hidden for students', await ev(`!document.getElementById('hashSel') && !document.querySelector('.foot select') && document.getElementById('resetBtn').hidden`));
   check('progress was asked for on join', await ev(`window.__reqs.some(r=>/action=progress/.test(r.u))`));
   await shot('lesson-footer-1280', '.foot', 200);
   await goPractice(1);
@@ -245,6 +245,12 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);
   await goPractice(1);
   check('preview questions are on college hashes', (await nextWithField()) && (await ev(hashY)) === 32);
   check('preview saves nothing (no class, no college setting stored)', await ev(`!localStorage.getItem('mpr-class-v1') && !/college/.test(localStorage.getItem('cb-lesson-v1')||'')`));
+  {
+    const before = await ev(`JSON.stringify(Object.entries(localStorage))`);
+    const shown = await ev(`!document.getElementById('resetBtn').hidden`);
+    await ev(`(document.getElementById('resetBtn').click(),document.getElementById('resetBtn').click(),1)`); await sleep(100);
+    check('coach preview: Reset progress shows, and using it leaves storage untouched', shown && before === await ev(`JSON.stringify(Object.entries(localStorage))`) && await ev(`PREVIEW===true`), before);
+  }
   await open(L + '#coachclass=TEST-01&coachkey=' + 'b'.repeat(40), 1280, false, { coach: undefined });
   await until(`PREVIEW===true`);
   check('preview with no field: hs', await ev(`S.hash==='hs' && H()===28`));
