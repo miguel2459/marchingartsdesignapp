@@ -245,6 +245,42 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
       check(`${w}x${h} in coach preview: the tabs don't move between Learn and Practice`, cpTabs.length === 0, cpTabs);
     }
 
+    // Find your dot, measured on screen: many formations at every size, both field types
+    console.log('\nFind your dot: letters');
+    const FIND = `(()=>{const svg=document.querySelector('#app svg.field.find');if(!svg)return null;const m=svg.getScreenCTM(),vb=svg.viewBox.baseVal;
+      const pt=(x,y)=>({x:m.a*x+m.e,y:m.d*y+m.f}),step=m.a;
+      const dots=[...svg.querySelectorAll('g.dot')].map(g=>{const b=g.querySelector('.xc').getBBox(),t=g.querySelector('text');
+        const d={c:pt(b.x+b.width/2,b.y+b.height/2),x:[pt(b.x,b.y),pt(b.x+b.width,b.y+b.height)]};
+        if(t){const fs=parseFloat(getComputedStyle(t).fontSize),tb=t.getBBox(),base=+t.getAttribute('y'),cx=tb.x+tb.width/2;
+          d.t=t.textContent;d.l=pt(cx,base-0.35*fs);d.box=[pt(tb.x,base-0.7*fs),pt(tb.x+tb.width,base)];}return d;});
+      const bad=[],L=dots.filter(d=>d.t),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),ov=(a,b)=>Math.min(a[1].x,b[1].x)-Math.max(a[0].x,b[0].x)>0&&Math.min(a[1].y,b[1].y)-Math.max(a[0].y,b[0].y)>0;
+      const e0=pt(vb.x,vb.y),e1=pt(vb.x+vb.width,vb.y+vb.height),r=svg.getBoundingClientRect();
+      const inside=(a,g)=>a[0].x-e0.x>=g&&e1.x-a[1].x>=g&&a[0].y-e0.y>=g&&e1.y-a[1].y>=g;
+      for(const d of L){for(const o of dots){if(o===d)continue;if(dist(d.l,o.c)<2*dist(d.l,d.c))bad.push(d.t+' 2x '+(dist(d.l,o.c)/dist(d.l,d.c)).toFixed(2));if(o.t&&ov(d.box,o.box))bad.push(d.t+' over '+o.t);}
+        for(const o of dots)if(ov(d.box,o.x))bad.push(d.t+' over an X');
+        if(!inside(d.box,2*step-0.5))bad.push(d.t+' near the edge');
+        if(d.box[0].x<r.left-0.5||d.box[1].x>r.right+0.5||d.box[0].y<r.top-0.5||d.box[1].y>r.bottom+0.5)bad.push(d.t+' clipped');}
+      for(const d of dots)if(!inside([d.c,d.c],2*step-0.5))bad.push('a dot near the edge');
+      return {n:L.length,bad,shape:quiz.q.form.shape}})()`;
+    const l1Find = (areas, want) => ev(`(()=>{go({name:'level',n:1,tab:'practice'});for(let g=0;g<200;g++){quiz=newQuiz(1);quiz.l1=${JSON.stringify(areas)};quiz.i=1;quiz.q=genQ();if(quiz.q.form&&(${want || 'true'}))break;}preQuiz=null;render();window.scrollTo(0,0);return quiz.q.form&&quiz.q.form.shape})()`);
+    for (const fld of FIELDS) for (const [w, h] of SIZES) {
+      await viewport(w, h, false); await load(`/lessons/field-reading/?seed=11&field=${fld}`);
+      const bad = [], shapes = new Set();
+      for (let i = 0; i < 40; i++) {
+        await l1Find([['back', 'fifty', 'goal', 'side', 'front'][i % 5]]); await sleep(10);
+        const r = await ev(FIND);
+        if (!r || r.n !== 4) bad.push('no formation'); else { shapes.add(r.shape); if (r.bad.length) bad.push(r.shape + ': ' + r.bad.join(', ')); }
+      }
+      check(`${w}x${h} ${fld}: 40 formations (${[...shapes].join(' ')}): letters 2x from other dots, no overlaps, 2 steps from the edge`, bad.length === 0, bad.slice(0, 5));
+    }
+    const DOTS = path.join(__dirname, 'out', 'l1-dots'); fs.mkdirSync(DOTS, { recursive: true });
+    for (const [w, h] of [[1366, 657], [390, 844]]) {
+      await viewport(w, h, false); await load('/lessons/field-reading/?seed=4&field=hs');
+      for (const [name, areas, want] of [['vertical-file', ['front'], `quiz.q.form.shape==='v'`], ['goal-line', ['goal'], `quiz.q.field.pts.some(p=>p.x===0||p.x===160)`]]) {
+        await l1Find(areas, want); await sleep(150); fs.writeFileSync(path.join(DOTS, `${name}-${w}x${h}.png`), await shot(null, w < 700));
+      }
+    }
+
     // Home and locked: the main button is under the intro, above the level list, in view without scrolling
     console.log('\nHome and locked: main button in view');
     for (const fld of FIELDS) for (const [w, h] of [[1280, 800], [1366, 657]]) {

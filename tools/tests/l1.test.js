@@ -92,12 +92,30 @@ for (const fld of ['hs', 'college']) {
         } else check(`${fld} find: built as a formation`, false, q.prompt);
         // letters: placed by the field drawing (desktop crop); boxes of letters never overlap each other or another dot's X
         const spec = JSON.parse(JSON.stringify(q.field)); spec.crop = { aspect: 2 }; spec.minW = 40; A.fieldSVG(spec);
-        const box = d => { const x = d.x + d.lx, a = d.anchor || 'middle', w = 1.2, x0 = a === 'start' ? x : a === 'end' ? x - w : x - w / 2; return { x0, x1: x0 + w, y0: d.y + d.ly - 0.2, y1: d.y + d.ly + 1.45 }; };
+        const box = d => ({ x0: d.x + d.lx - 0.6, x1: d.x + d.lx + 0.6, y0: d.y + d.ly, y1: d.y + d.ly + 1.68 }); // Barlow Condensed capital at 2.4
         const ov = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.05 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0.05;
         const lb = spec.pts.filter(d => d.cls === 'opt').map(d => ({ d, b: box(d) }));
         const clash = []; lb.forEach((a, i) => { lb.slice(i + 1).forEach(b => { if (ov(a.b, b.b)) clash.push(a.d.label + '/' + b.d.label); });
           spec.pts.forEach(o => { if (o !== a.d && ov(a.b, { x0: o.x - 0.45, x1: o.x + 0.45, y0: o.y - 0.45, y1: o.y + 0.45 })) clash.push(a.d.label + '/X'); });
           (spec.refBoxes || []).forEach(r => { if (ov(a.b, r)) clash.push(a.d.label + '/hash label'); }); });
+        // 2x rule: a letter's middle is at least twice as far from every other dot as from its own X
+        const far = L.every(d => { const cx = d.x + d.lx, cy = d.y + d.ly + 0.84, own = Math.hypot(cx - d.x, cy - d.y);
+          return d.anchor === 'middle' && q.field.pts.every(o => o === d || Math.hypot(cx - o.x, cy - o.y) >= 2 * own); });
+        check(`${fld} find: every letter is 2x closer to its own X than to any other dot`, far, q.field.pts);
+        // outside, one side: lines square to the line and all the same way; boxes and arcs away from the centre
+        if (q.form) { const all = q.field.pts, xs = all.map(d => d.x), ys = all.map(d => d.y), v = d => [d.lx, d.ly + 0.84], sh = q.form.shape;
+          let out;
+          if (sh === 'h' || sh === 'v' || sh === 'd') { const dx = all[1].x - all[0].x, dy = all[1].y - all[0].y;
+            out = L.every(d => Math.abs(v(d)[0] * dx + v(d)[1] * dy) / Math.hypot(dx, dy) < 0.03 && Math.hypot(v(d)[0] - v(L[0])[0], v(d)[1] - v(L[0])[1]) < 0.02); }
+          else { // no dot of the formation lies further out than the letter's own dot in the letter's direction (box), or the letter leaves the hull (arc)
+            out = L.every(d => all.every(o => (o.x - d.x) * v(d)[0] + (o.y - d.y) * v(d)[1] <= 0.05)); }
+          check(`${fld} find: letters outside the formation, on one side of a line (${sh})`, out, { sh, all }); }
+        // 2+ steps of field from any dot or letter to the figure edge, at every crop shape
+        for (const [aspect, minW] of [[1.6, 32], [2, 40], [2.2, 40], [2.7, 40]]) {
+          const sp = JSON.parse(JSON.stringify(q.field)); sp.crop = { aspect }; sp.minW = minW;
+          const [vx, vy, vw, vh] = A.fieldSVG(sp).match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+          const bx = q.field.pts.flatMap(d => [{ x0: d.x, x1: d.x, y0: d.y, y1: d.y }, ...(d.cls === 'opt' ? [box(d)] : [])]);
+          check(`${fld} find: nothing within 2 steps of the figure edge`, bx.every(b => b.x0 - vx >= 2 && vx + vw - b.x1 >= 2 && b.y0 - (-vy - vh) >= 2 - 0.011 && -vy - b.y1 >= 2 - 0.011), { aspect, view: [vx, vy, vw, vh], pts: q.field.pts }); }
         check(`${fld} find: letters never overlap each other, another dot or a hash label`, clash.length === 0, { clash, pts: spec.pts.map(d => [d.x, d.y, d.label || '']) });
       }
       check(`${fld}: the answer's dot is never on a midpoint`, !onMid(p.y, F), p);

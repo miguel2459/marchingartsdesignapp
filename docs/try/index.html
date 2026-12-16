@@ -215,6 +215,8 @@ svg.field{display:block;width:100%;height:auto;border-radius:6px}
 .field .dot.opt.right{--dc:#62D99A}
 .field .dot.opt.dim{opacity:.4}
 .field .dot.form{--dc:#fff;opacity:.55}
+.field.find .dot.opt .xo{stroke-width:.6}
+.field.find .dot.opt .xc{stroke-width:.32}
 .field .dot-label.sm{font-size:1.4px}
 .field .dot .xo{fill:none;stroke:#0B1526;stroke-width:.46;stroke-linecap:round}
 .field .dot .xc{fill:none;stroke:var(--dc);stroke-width:.22;stroke-linecap:round}
@@ -543,7 +545,11 @@ function fieldSVG(spec){
     out.push({x0:g.cl.x-4.2,x1:g.cl.x+4.2,y0:g.cl.y-1.8,y1:g.cl.y+1.8});return out;}):[];
   if(!all.length)all.push({x:80,y:h});
   const v=computeView(all,spec.minW||40);
-  const pad=1.5,padX=3.2,band=5;const vbX=v.x0-padX,vbW=(v.x1-v.x0)+2*padX; // padX: room for the edge yard numbers
+  const pad=1.5,padX=3.2,band=5;let vbX=v.x0-padX,vbW=(v.x1-v.x0)+2*padX; // padX: room for the edge yard numbers
+  // spec.find (Level 1 formations): at least 2 steps of field between any dot or letter and the figure edge
+  let keep=null;if(spec.find){const bx=(spec.pts||[]).flatMap(p=>[{x0:p.x-0.5,x1:p.x+0.5,y0:p.y-0.5,y1:p.y+0.5},...(p.lx!==undefined?[letterBox(p)]:[])]);
+    keep={x0:Math.min(...bx.map(b=>b.x0))-2,x1:Math.max(...bx.map(b=>b.x1))+2,y0:Math.min(...bx.map(b=>b.y0))-2,y1:Math.max(...bx.map(b=>b.y1))+2};
+    const r=Math.max(vbX+vbW,keep.x1);vbX=round2(Math.min(vbX,keep.x0));vbW=round2(r-vbX);}
   let vbY=-v.y1-pad,top=v.y1+pad,vbH=top+band,lo=0;
   // spec.crop {aspect, ys}: depth trimmed to the content and padded to width ÷ height = aspect. The depth reference stays in view:
   // the front hash, or the front sideline when every dot is named off the sideline. Step rulers and extra crop.ys stay in view too.
@@ -557,9 +563,10 @@ function fieldSVG(spec){
     const bMax=FF()?BS()+2.5:DEPTH;
     if(a<0.8){b+=Math.max(0,-0.6-a);a=-0.6;}if(b>bMax){a-=b-bMax;b=bMax;}
     if(spec.crop.topMax!==undefined&&b>spec.crop.topMax){a-=b-spec.crop.topMax;b=spec.crop.topMax;}
+    if(keep){a=Math.min(a,keep.y0);b=Math.max(b,keep.y1);}
     lo=Math.max(0,a);vbY=-round2(b);top=round2(b);vbH=round2(b-a);}
   const grid=spec.grid===undefined?true:spec.grid;
-  let s=`<svg class="field" id="${id}" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" role="img" aria-label="${esc(spec.aria||'Top-down view of the field')}" preserveAspectRatio="xMidYMid meet">`;
+  let s=`<svg class="field${spec.find?' find':''}" id="${id}" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" role="img" aria-label="${esc(spec.aria||'Top-down view of the field')}" preserveAspectRatio="xMidYMid meet">`;
   s+=`<rect x="${vbX}" y="${vbY}" width="${vbW}" height="${top}" fill="var(--turf)"/>`;
   for(let k=Math.floor(vbX/8);k*8<vbX+vbW;k++){if(k%2===0){const rx=Math.max(vbX,8*k);s+=`<rect x="${rx}" y="${vbY}" width="${Math.min(8*k+8,vbX+vbW)-rx}" height="${top}" fill="var(--turf-2)"/>`;}}
   const gTop=FF()?Math.min(top,BS()):top; // FULL_FIELD: nothing marked behind the back sideline, an apron band instead
@@ -749,19 +756,31 @@ const ARCS=[[[5,0],[4,3],[3,4],[0,5],[-3,4],[-4,3],[-5,0]],[[10,0],[8,6],[6,8],[
 function formationPts(shape,sp){const A=(n,f)=>Array.from({length:n},(_,i)=>f(i));
   if(shape==='h')return A(rnd(6,8),i=>[i*sp,0]);
   if(shape==='v')return A(rnd(5,6),i=>[0,i*Math.min(sp,3)]);
-  if(shape==='d'){const [dx,dy]=pick([[2,2],[3,3],[4,2]]),sy=pick([1,-1]);return A(rnd(5,6),i=>[i*dx,i*dy*sy]);}
+  if(shape==='d'){const [dx,dy]=pick([[3,3],[4,2]]),sy=pick([1,-1]);return A(rnd(5,6),i=>[i*dx,i*dy*sy]);}
   if(shape==='box'){const c=rnd(3,4),r=rnd(3,4),o=[];for(let i=0;i<c;i++)for(let j=0;j<r;j++)if(i===0||j===0||i===c-1||j===r-1)o.push([i*sp,j*sp]);return o;}
   const sy=pick([1,-1]);return pick(ARCS).map(([x,y])=>[x,y*sy]);}
 // Three more dots get letters: the ones easiest to mix up with yours. Mirror twin across the line your name uses (a yard line,
 // the 50, a hash or a sideline) +3; a neighbour one interval (or one step) away +2; same lateral or depth name +1. Lettered dots
 // are 2+ steps apart and never on a midpoint; without a mirror twin or a neighbour among them the formation is drawn again.
-// A letter touching another letter, another dot's X or a hash label, at any of the crop shapes the question can be drawn with.
-function letterClash(field){return [[2,40],[2.2,40],[2.8,32],[2.7,40]].some(([aspect,minW])=>{const sp=JSON.parse(JSON.stringify(field));sp.crop={aspect};sp.minW=minW;sp.id='lc';fieldSVG(sp);
-  const L=sp.pts.filter(d=>d.cls==='opt').map(d=>{const x=d.x+d.lx,a=d.anchor||'middle',x0=a==='start'?x:a==='end'?x-1.3:x-0.65;return {d,b:{x0:x0-0.05,x1:x0+1.35,y0:d.y+d.ly-0.25,y1:d.y+d.ly+1.5}};});
+// Letters sit outside the formation, LET steps from their X: a file or diagonal has them all on one side, square to the line; a
+// company front all above (or all below); a box or arc outward from its centre. Every letter is over twice as far from any other
+// dot as from its own X, or the formation is drawn again.
+const LET=1.6,CAP=0.84; // CAP: from a letter's baseline up to its middle (field steps)
+const letterBox=d=>({x0:d.x+d.lx-0.7,x1:d.x+d.lx+0.7,y0:d.y+d.ly,y1:d.y+d.ly+1.7});
+// Unit vector from dot m ([x,y] in rel) to its letter. side: 1 or -1, which side of a line.
+function letterDir(shape,rel,m,side){const unit=(x,y)=>{const l=Math.hypot(x,y);return [x/l,y/l];};
+  if(shape==='arc')return unit(m[0],m[1]); // the arc's centre is [0,0]
+  if(shape==='box'){const edge=i=>{const a=rel.map(r=>r[i]);return m[i]===Math.min(...a)?-1:m[i]===Math.max(...a)?1:0;};return unit(edge(0),edge(1));}
+  const dx=rel[1][0]-rel[0][0],dy=rel[1][1]-rel[0][1],[nx,ny]=unit(-dy,dx),f=(ny||nx)<0?-side:side; // square to the line; side 1 is up (or right)
+  return [nx*f,ny*f];}
+// A letter too close to another dot, or touching another letter or a hash label, at any of the crop shapes the question can be drawn with.
+function letterClash(field){const L=field.pts.filter(d=>d.cls==='opt');
   const ov=(a,b)=>Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>0&&Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)>0;
-  return L.some((a,i)=>L.slice(i+1).some(b=>ov(a.b,b.b))||sp.pts.some(o=>o!==a.d&&ov(a.b,{x0:o.x-0.5,x1:o.x+0.5,y0:o.y-0.5,y1:o.y+0.5}))||sp.refBoxes.some(r=>ov(a.b,r)));});}
+  if(L.some((a,i)=>field.pts.some(o=>o!==a&&Math.hypot(a.x+a.lx-o.x,a.y+a.ly+CAP-o.y)<2.1*LET)||L.slice(i+1).some(b=>ov(letterBox(a),letterBox(b)))))return true;
+  return [[1.6,32],[2,40],[2.2,40],[2.8,32],[2.7,40]].some(([aspect,minW])=>{const sp=JSON.parse(JSON.stringify(field));sp.crop={aspect};sp.minW=minW;sp.id='lc';fieldSVG(sp);
+    return L.some(a=>sp.refBoxes.some(r=>ov(letterBox(a),r)));});}
 function l1Find(area){
-  for(let g=0;g<800;g++){const p=l1Spot(area),shape=pick(['h','v','d','box','arc']),sp=pick([2,2,3,4]);
+  for(let g=0;g<800;g++){const p=l1Spot(area),shape=pick(['h','v','d','box','arc']),sp=pick([3,3,4]);
     const rel=formationPts(shape,sp),m=pick(rel),pts=rel.map(([dx,dy])=>({x:p.x+dx-m[0],y:p.y+dy-m[1]}));
     if(pts.some(q=>q.x<0||q.x>160||q.y<0||q.y>BS()))continue;
     const me=pts.find(q=>q.x===p.x&&q.y===p.y),lat=latParts(p.x),ry=depRef(p.y).y;
@@ -773,8 +792,13 @@ function l1Find(area){
     const ch=[];for(const c of cands){if(ch.length===3)break;if([me,...ch.map(d=>d.q)].every(o=>Math.hypot(o.x-c.q.x,o.y-c.q.y)>=2))ch.push(c);}
     if(ch.length<3||!ch.some(c=>c.mirror||c.near))continue;
     const lets=shuffle([{q:me,c:1},...ch.map(c=>({q:c.q,c:0}))]),Lt='ABCD',correct=lets.findIndex(it=>it.c);
-    const field={full:true,pts:pts.filter(q=>!lets.some(it=>it.q===q)).map(q=>({x:q.x,y:q.y,cls:'form'})).concat(lets.map((it,i)=>({x:it.q.x,y:it.q.y,label:Lt[i],cls:'opt',opt:i})))};
-    if(letterClash(field))continue;
+    const plain=pts.filter(q=>!lets.some(it=>it.q===q)).map(q=>({x:q.x,y:q.y,cls:'form'}));
+    // a file's letters go toward the 50 first, so they stay off the end zone; the other side if the first one clashes
+    let field=null;for(const side of shape==='v'?(p.x<=80?[-1,1]:[1,-1]):shape==='h'||shape==='d'?[1,-1]:[1]){
+      const f={full:true,find:true,pts:plain.concat(lets.map((it,i)=>{const [nx,ny]=letterDir(shape,rel,rel[pts.indexOf(it.q)],side);
+        return {x:it.q.x,y:it.q.y,label:Lt[i],cls:'opt',opt:i,lx:round2(nx*LET),ly:round2(ny*LET-CAP),anchor:'middle'};}))};
+      if(!letterClash(f)){field=f;break;}}
+    if(!field)continue;
     return {prompt:'Find your dot.',givens:[G('Your dot',posDesc(p))],field,options:[...Lt],correct,pick:true,form:{shape,sp,iv},
       explain:`${explainLat(p.x)} ${explainDep(p.y)} That's dot <b>${Lt[correct]}</b>.`};}
   return null;}

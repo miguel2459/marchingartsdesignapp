@@ -138,6 +138,9 @@ No browser. Runs the lesson's shared code (between the `demo-sync:js` markers) w
 - 4 distinct options; no dot or option on a midpoint (high school 14, 42.5, 71; college 16, 42.5, 69)
 - "Find your dot": the dot is in a formation (whole steps, on the field, no end zone), letters A-D 2+ steps apart, a near
   miss lettered (mirror twin or neighbour), letters clear of each other, the other dots and the hash labels
+- formation letters sit outside the formation (files, diagonals and company fronts all on one side), each at least twice as far
+  from any other dot as from its own X, with 2+ steps of field from every dot and letter to the figure edge;
+  `lesson-layout.browser.js` measures the same on screen at all 7 sizes (screenshots in `tools/tests/out/l1-dots/`)
 - every run covers the back hash, the 50, a goal line, a sideline and the front hash, and asks one back-of-field concept
 - the halfway, "inside" and "4 behind" questions have their diagrams
 - Levels 2–4: depth named from the front sideline or front hash exactly as before (only "off the front sideline" became
