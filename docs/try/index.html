@@ -420,10 +420,10 @@ const mT=s=>`<span class="t">${s}</span>`;
 const ssRow=(den,denSr,on)=>mRow(`Step size equals 8 times counts, divided by ${denSr}.`,mT(`Step size = ${mFrac('8 × counts',den)}`),on);
 const abRow=on=>mRow('A is the steps over. B is the steps forward or back.',mT('A = steps over')+mT('B = steps forward or back'),on);
 const cRow=on=>mRow('C equals the square root of A squared plus B squared.',mT('C = √(A² + B²)'),on);
-// Practice formula card. q.formula keys: 'none' (card, nothing lit), 'ss' / 'counts' / 'dist' (step size), Level 3: 'ab', 'c', 'gut'; 'cp' = Level 4.
+// Practice formula card. q.formula keys: 'none' (card, nothing lit), 'ss' (step size), Level 3: 'ab', 'c', 'gut'; 'cp' = Level 4.
 function formulaCard(q,n){if(!q.formula)return '';if(q.formula==='cp')return CP_CARD;
   const hl=q.formula!=='none',on=(...k)=>hl&&k.includes(q.formula);
-  const rows=n===3?abRow(on('ab'))+cRow(on('c'))+ssRow('C','C',on('ss','gut')):ssRow('steps','steps',on('ss','counts','dist'));
+  const rows=n===3?abRow(on('ab'))+cRow(on('c'))+ssRow('C','C',on('ss','gut')):ssRow('steps','steps',on('ss'));
   return `<div class="fcard${hl?' hl':''}" role="group" aria-label="Formula reference">${rows}</div>`;}
 
 /* ---------- coordinates ---------- */
@@ -855,7 +855,7 @@ function mkExplain2(x1,x2,counts,ss){
   const calcPart=`<b>Calculate:</b> Step size = (8 × ${counts}) ÷ ${total} = <b>${fmtSS(ss)}</b>, ${ssLean(ss)}.`;
   return `${countPart}<br>${gutPart}<br>${calcPart}`;
 }
-const P2=['countLine','gut','sizeLine','countOffset','sizeOffOn','sizeOffOff','cross50','countsNeeded','land','compare'];
+const P2=['countLine','gut','sizeLine','countOffset','sizeOffOn','sizeOffOff','cross50','countOffset','gut','compare'];
 const C2=[];
 function gen2_countLine(){
   const h=H();const gaps=rnd(1,4);const k=rnd(1,20-gaps);const k2=k+gaps;
@@ -989,53 +989,6 @@ function gen2_cross50(qz){
   }
   return gen2_countLine();
 }
-function gen2_countsNeeded(){
-  const h=H();const N=pick([6,8,12,16]);
-  for(let g=0;g<200;g++){
-    const {x1,x2,steps}=randLat2();
-    // need SS×steps÷8 to be a whole number
-    const C=N*steps/8;if(!Number.isInteger(C)||C<=0||C>64)continue;
-    const a={x:x1,y:h},b={x:x2,y:h};
-    const wrongInv=Math.round(8*steps/N); // inverted
-    const wrongYards=Math.round(N*Math.abs(latParts(x2).k-latParts(x1).k)); // used yard gaps not steps
-    const wrongs=uniq([String(wrongInv),String(wrongYards),String(C+N),String(C-N)]).filter(w=>w!==String(C)&&+w>0).slice(0,3);
-    const explain=`<b>Count:</b> ${steps} steps. <b>Calculate:</b> ${N} = (8 × counts) ÷ ${steps}, so counts = ${N} × ${steps} ÷ 8 = <b>${C}</b>.`;
-    return Object.assign({prompt:'How many counts do you need?',givens:[gStart(latDesc(x1)),gEnd(latDesc(x2)),G('Step size',`${N}-to-5`)],
-      field:{pts:[{...a,label:'Start'},{...b,cls:'end',label:'End'}],paths:[{pts:[a,b]}],ruler:{x1,x2,y:h}}},
-      mc(String(C),wrongs,{kind:'count'}),{explain,formula:'counts'});
-  }
-  return gen2_sizeLine();
-}
-function gen2_land(qz){
-  const h=H();const N=pick([6,8,12,16]);const useText=qz.i%2===0;
-  for(let g=0;g<200;g++){
-    const k1=rnd(2,16),off1=rnd(0,4);
-    const dir1=off1===0?0:pick([-1,1]);
-    const x1=k1<10?8*k1+dir1*off1:8*k1-dir1*off1;
-    const counts=pick([4,6,8,12,16,24,32]);
-    const stepsRaw=8*counts/N;if(!Number.isInteger(stepsRaw))continue;
-    const dir=pick([-1,1]);
-    const x2=round2(x1+dir*stepsRaw);
-    if(x2<4||x2>156)continue;
-    const a={x:x1,y:h},b={x:x2,y:h};
-    const flipX=round2(x1-dir*stepsRaw); // landed wrong direction
-    const eightToFive=round2(x1+dir*counts); // used 8-to-5 instead of given SS
-    const wrongInside=8*latParts(x2).k-(latParts(x2).off); // flipped inside/outside
-    const explain=`<b>Count:</b> ${round2(Math.abs(x2-x1))} steps. <b>Calculate:</b> ${N} = (8 × ${counts}) ÷ steps, so steps = ${8*counts} ÷ ${N} = ${stepsRaw}. Moving ${dir>0?'toward Side 2':'toward Side 1'}: you land at <b>${latDesc(x2)}</b>.`;
-    const givens=[gStart(`${latDesc(x1)}, front hash`),G('Step size',`${N}-to-5`),gCounts(counts),G('Direction',`Toward Side ${dir>0?2:1}`)];
-    if(useText){
-      const wrongs=uniq([latDesc(flipX),latDesc(eightToFive),latDesc(round2(x1+dir*(stepsRaw+8)))]).filter(w=>w!==latDesc(x2)&&w!==latDesc(x2)).slice(0,3);
-      return Object.assign({prompt:'Where do you land?',givens,
-        field:{pts:[{...a,label:'Start'}],ruler:{x1,x2,y:h,after:true}},reveal:[{...b,cls:'reveal',label:'Here'}]},
-        mc(latDesc(x2),wrongs,{kind:'pos',x:x2}),{explain,formula:'dist'});
-    }
-    return Object.assign(pickPosQ({prompt:'Tap your landing dot.',givens,
-      field:{pts:[{...a,label:'Start'}],ruler:{x1,x2,y:h,after:true}},p:b,
-      extra:[{x:flipX,y:h},{x:eightToFive,y:h}],
-      explain,reveal:[{...b,cls:'reveal',label:'Here'}]}),{formula:'dist'});
-  }
-  return gen2_sizeLine();
-}
 function gen2_compare(){
   const h=H();const askInches=Math.random()<0.4;
   for(let g=0;g<200;g++){
@@ -1081,8 +1034,6 @@ function gen2(qz){
   if(t==='sizeOffOn')return gen2_sizeOffOn();
   if(t==='sizeOffOff')return gen2_sizeOffOff();
   if(t==='cross50')return gen2_cross50(qz);
-  if(t==='countsNeeded')return gen2_countsNeeded();
-  if(t==='land')return gen2_land(qz);
   if(t==='compare')return gen2_compare();
   return gen2_sizeLine();
 }

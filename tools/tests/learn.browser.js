@@ -73,7 +73,8 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: 'light' }] });
   }
   // The lesson as a student of a joined class (Level 1 open), or as a coach in preview. state: the saved progress to start from.
-  async function openLesson({ field = 'hs', state = {}, preview = false, fresh = true } = {}) {
+  async function openLesson({ field = 'hs', state = {}, preview = false, fresh = true, level = 1 } = {}) {
+    if (level === 2) state = Object.assign({ best: { 1: 8 }, unlocked: 2 }, state);
     const saved = Object.assign({ name: '', hash: field, grid: true, best: {}, unlocked: 1, owner: 'S000000000001' }, state);
     const setup = preview ? {} : { 'mpr-class-v1': { classCode: 'TEST-01', studentId: 'S000000000001', name: 'Alex R.', field, joinedAt: '2026-01-01T00:00:00Z' }, 'cb-lesson-v1': saved };
     const qs = `?field=${field}` + (fresh ? `&setup=${encodeURIComponent(JSON.stringify(setup))}` : '');
@@ -83,6 +84,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);
     await ev('document.fonts.ready.then(()=>1)');
     if (preview) await until(`document.getElementById('clsChip').textContent==='Coach preview'`);
     await ev(`(()=>{const b=document.querySelector('[data-act=start]')||document.querySelector('[data-act=goto][data-n="1"]');if(b)b.click();return 1})()`); await sleep(120);
+    if (level !== 1) { await ev(`(go({name:'level',n:${level},tab:'learn'}),1)`); await sleep(120); }
   }
   const click = sel => ev(`(()=>{const b=document.querySelector(${JSON.stringify(sel)});if(!b||b.disabled)return false;b.click();return true})()`);
   const pos = () => ev(`(document.querySelector('.dk-pos')||{}).textContent||''`);
@@ -159,8 +161,47 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);
   check('a student who already passed Level 1 is treated as finished', !t.disabled, t);
   await openLesson({ preview: true }); await lockOn(); t = await tabLocked();
   check('coach preview is never locked', !t.disabled, t);
-  await openLesson({ state: {} }); await lockOn(); await ev(`(view={name:'level',n:2,tab:'learn'},render(),1)`); t = await tabLocked();
-  check('a level without a deck yet is never locked (Level 2)', !t.disabled, t);
+  await openLesson({ state: {} }); await lockOn(); await ev(`(view={name:'level',n:3,tab:'learn'},render(),1)`); t = await tabLocked();
+  check('a level without a deck yet is never locked (Level 3)', !t.disabled, t);
+
+  // ======================= Level 2 deck =======================
+  console.log('Level 2 deck');
+  await openLesson({ level: 2 });
+  const L2 = await ev(`DECKS[2]().map(s=>s.id)`), N2 = L2.length;
+  check('Level 2: 14 panels and 3 quick checks, in order', L2.join() === 'p1,p2,p3,p4,p5,p6,q1,p7,p8,q2,p9,p10,p11,p12,p13,q3,p14', L2);
+  check('Level 2 opens on panel 1', (await pos()) === `Level 2 · The one question · 1 of ${N2}` && (await title()) === 'One question', await pos());
+  await click('#dkNext'); await key('ArrowRight'); await click('#dkPrev');
+  check('Level 2: Next, arrow key, Back', (await pos()).includes(`2 of ${N2}`), await pos());
+  await openLesson({ level: 2, fresh: false });
+  check('Level 2: the place comes back after a reload', (await pos()).includes(`2 of ${N2}`), await pos());
+  await lockOn(); t = await tabLocked();
+  check('Level 2: Practice locked until the lesson is finished', t.disabled && t.note, t);
+  await ev(`(S.learn[2].far=${N2 - 1},render(),1)`); t = await tabLocked();
+  check('Level 2: open after the last panel', !t.disabled, t);
+  await openLesson({ level: 2, state: { best: { 1: 8, 2: 8 }, unlocked: 3, l2v: 2 } }); t = await tabLocked();
+  check('Level 2: a student who already passed is not locked', !t.disabled, t);
+  await openLesson({ level: 2, preview: true }); await click('#dkNext'); t = await tabLocked();
+  check('Level 2: coach preview is not locked and saves nothing', !t.disabled && !((await saved()).learn), t);
+  await openLesson({ level: 2 });
+  for (let i = 0; i < N2; i++) {
+    const st = await ev(`(()=>{const s=DECKS[2]()[dk.i];return {kind:s.kind||'',c:s.correct,n:s.options&&s.options.length}})()`);
+    if (st.kind === 'check') {
+      const id = L2[i];
+      check(`Level 2 ${id}: Next off until answered`, await ev(`document.getElementById('dkNext').disabled`));
+      await click(`#dkOpts .opt[data-i="${(st.c + 1) % st.n}"]`);
+      check(`Level 2 ${id}: a wrong answer says why, Next still off`, await ev(`/Not quite/.test(document.querySelector('.fb-box').textContent)&&document.querySelector('.fb-box .fb p+p').textContent.length>20&&document.getElementById('dkNext').disabled`));
+      await click(`#dkOpts .opt[data-i="${st.c}"]`);
+      check(`Level 2 ${id}: right answer enables Next`, await ev(`!!document.querySelector('.fb.ok')&&!document.getElementById('dkNext').disabled`));
+    }
+    if (i < N2 - 1) await click('#dkNext');
+  }
+  check('Level 2 checks are not scored or sent', await ev(`S.best[2]===undefined&&!localStorage.getItem('mpr-queue-v1')&&!window.__reqs.some(r=>/result/i.test(r.body))`));
+  check('Level 2: the last panel offers the practice check', await ev(`/Start the practice check/.test(document.getElementById('dkNext').textContent)`));
+  await click('#dkNext');
+  check('it opens the Level 2 practice check', (await ev(`view.tab+view.n`)) === 'practice2');
+  await ev(`(go({name:'level',n:2,tab:'learn'}),dk.i=13,render(),1)`);
+  const bars = await ev(`[...document.querySelectorAll('.dk .ssbar')].map(r=>({v:+r.querySelector('.bar').style.getPropertyValue('--in'),w:r.querySelector('.bar').getBoundingClientRect().width}))`);
+  check('Level 2 step-length bars are to scale', bars.length >= 4 && bars.every(b => Math.abs(b.w / b.v - bars[0].w / bars[0].v) < 0.1), bars);
 
   // ======================= 5. Images =======================
   console.log('Images');
@@ -191,33 +232,36 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);
   // ======================= 7. Fit, and the same panel and buttons on every step =======================
   console.log('Fit');
   const SIZES = [[1366, 657], [1280, 800], [1440, 900], [1920, 1080], [768, 1024], [390, 844], [375, 700]];
-  const answerCheck = () => ev(`(()=>{const s=DECKS[1]()[dk.i];if(s.kind==='check'&&!ckDone(1,dk.i)){dk.ok.add('1:'+dk.i);render();}return 1})()`);
+  const answerCheck = () => ev(`(()=>{const n=view.n,s=DECKS[n]()[dk.i];if(s.kind==='check'&&!ckDone(n,dk.i)){dk.ok.add(n+':'+dk.i);render();}return 1})()`);
   const MEASURE = `(()=>{const d=document.querySelector('.dk'),r=d.getBoundingClientRect(),de=document.documentElement,f=d.querySelector('.play svg'),fr=f&&f.getBoundingClientRect(),
     pv=document.getElementById('dkPrev').getBoundingClientRect(),nx=document.getElementById('dkNext').getBoundingClientRect(),side=d.querySelector('.side'),tx=d.querySelector('.dk-text').getBoundingClientRect(),
     rd=e=>[Math.round(e.left*10)/10,Math.round(e.top*10)/10];
-    return {over:de.scrollHeight-innerHeight,x:de.scrollWidth-innerWidth,panel:[Math.round(r.left*10)/10,Math.round(r.top*10)/10,Math.round(r.width*10)/10,Math.round(r.height*10)/10],prev:rd(pv),next:rd(nx),
+    const bar=d.querySelector('.dk-bar').getBoundingClientRect(),ps=d.querySelector('.dk-pos').getBoundingClientRect();
+    return {bar:[Math.round(bar.height),Math.round(ps.height)],over:de.scrollHeight-innerHeight,x:de.scrollWidth-innerWidth,panel:[Math.round(r.left*10)/10,Math.round(r.top*10)/10,Math.round(r.width*10)/10,Math.round(r.height*10)/10],prev:rd(pv),next:rd(nx),
       clipped:d.scrollHeight>d.clientHeight+1||side.scrollHeight>side.clientHeight+1,clip:[d.scrollHeight,d.clientHeight,side.scrollHeight,side.clientHeight],fig:fr?[Math.round(fr.width),Math.round(fr.height)]:null,
       figInside:fr?(fr.left>=r.left-1&&fr.right<=r.right+1&&fr.top>=r.top-1&&fr.bottom<=r.bottom+1):true,textInside:tx.right<=r.right+1}})()`;
   // text on the field (labels, numbers) with no pad that a yard line runs through
   const CROSSED = `(()=>{const out=[];document.querySelectorAll('.dk .play svg.field').forEach(sv=>{const ls=[...sv.querySelectorAll('line.yl')].map(l=>+l.getAttribute('x1'));
     sv.querySelectorAll('text.ref-label,text.dmark,text.third-label').forEach(t=>{if(t.getAttribute('filter'))return;const b=t.getBBox();if(ls.some(x=>x>b.x+0.05&&x<b.x+b.width-0.05))out.push(t.textContent)});});return out})()`;
   const bad = {}, push = (k, m) => (bad[k] = bad[k] || []).push(m);
-  const SAME = {};
-  for (const imgs of [false, true]) for (const field of ['hs', 'college']) for (const [w, h] of SIZES) {
-    withImages = imgs; await viewport(w, h); await openLesson({ field }); await sleep(150);
+  const SAME = {}, BARS = {};
+  for (const LV of [1, 2]) for (const imgs of LV === 1 ? [false, true] : [false]) for (const field of ['hs', 'college']) for (const [w, h] of SIZES) {
+    withImages = imgs; await viewport(w, h); await openLesson({ field, level: LV }); await sleep(150);
+    const N = await ev(`DECKS[${LV}]().length`);
     for (let i = 0; i < N; i++) {
-      const isCheck = (await ev(`DECKS[1]()[dk.i].kind`)) === 'check';
+      const isCheck = (await ev(`DECKS[${LV}]()[dk.i].kind`)) === 'check';
       for (const answered of isCheck ? [false, true] : [false]) {
         if (answered) await answerCheck();
-        const m = await ev(MEASURE); const k = `${field} ${w}x${h} step ${i + 1}${imgs ? ' (with images)' : ''}${answered ? ' answered' : ''}`;
+        const m = await ev(MEASURE); const k = `L${LV} ${field} ${w}x${h} step ${i + 1}${imgs ? ' (with images)' : ''}${answered ? ' answered' : ''}`;
         const desktop = w >= 860;
         if (m.x > 0) push('x', `${k}: ${m.x}px sideways`);
         if (desktop && m.over > 0) push('over', `${k}: page ${m.over}px taller than the window`);
         if (desktop && m.clipped) push('clipped', `${k}: content taller than the panel ${JSON.stringify(m.clip)}`);
         if (!m.figInside || !m.textInside) push('inside', `${k}: figure ${JSON.stringify(m.fig)} outside the panel`);
         if (m.fig && w < 860 && m.fig[1] > h * 0.62) push('tall', `${k}: figure ${m.fig[1]}px tall`);
+        (BARS[`L${LV} ${field} ${w}x${h}`] = BARS[`L${LV} ${field} ${w}x${h}`] || new Set()).add(JSON.stringify(m.bar));
         const cr = await ev(CROSSED); if (cr.length) push('crossed', `${k}: ${cr.join(', ')}`);
-        if (desktop) { const key = `${field} ${w}x${h}${imgs ? ' img' : ''}`; (SAME[key] = SAME[key] || []).push({ k, panel: m.panel, prev: m.prev, next: m.next }); }
+        if (desktop) { const key = `L${LV} ${field} ${w}x${h}${imgs ? ' img' : ''}`; (SAME[key] = SAME[key] || []).push({ k, panel: m.panel, prev: m.prev, next: m.next, bar: m.bar }); }
       }
       if (i < N - 1) { await answerCheck(); await click('#dkNext'); await sleep(40); }
     }
@@ -232,6 +276,9 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);
   const diff = [];
   for (const [key, list] of Object.entries(SAME)) { const a = list[0]; for (const e of list) if (JSON.stringify([e.panel, e.prev, e.next]) !== JSON.stringify([a.panel, a.prev, a.next])) diff.push(`${key}: ${e.k} panel ${e.panel} back ${e.prev} next ${e.next} vs step 1: panel ${a.panel} back ${a.prev} next ${a.next}`); }
   check('desktop: every step (text only, figure, quick check) has the same panel size and Back / Next in the same place', diff.length === 0, diff.slice(0, 4));
+
+  const wraps = Object.entries(BARS).filter(([, v]) => v.size !== 1).map(([k, v]) => k + ' ' + [...v].join(' '));
+  check('the progress line is the same height on every step (never wraps), every size', wraps.length === 0, wraps);
 
   // ======================= 8. Phones: order; the figures =======================
   console.log('Phone order and figures');
@@ -260,6 +307,19 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);
   }
 
   // ======================= Screenshots =======================
+  if (process.env.SHOTS) {
+    const dir = path.join(__dirname, 'out', 'l2-learn'); fs.mkdirSync(dir, { recursive: true });
+    for (const [w, h, ids] of [[1366, 657, ['p2', 'p6', 'p11', 'p12', 'q2']], [390, 844, ['p12']]]) {
+      await viewport(w, h); await openLesson({ field: 'hs', level: 2 });
+      for (const id of ids) {
+        await ev(`(()=>{const st=DECKS[2](),k=st.findIndex(s=>s.id==='${id}');st.forEach((x,j)=>{if(j<k&&x.kind==='check')dk.ok.add('2:'+j)});dk.i=k;render();return 1})()`); await sleep(150);
+        const full = w < 700, wd = await ev('document.documentElement.clientWidth'), ht = await ev('document.documentElement.scrollHeight');
+        const r = await send('Page.captureScreenshot', full ? { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: wd, height: Math.max(ht, h), scale: 1 } } : { format: 'png' });
+        fs.writeFileSync(path.join(dir, `${id[0] === 'q' ? 'quick-check-' + id[1] : 'panel-' + String(+id.slice(1)).padStart(2, '0')}-${w}x${h}.png`), Buffer.from(r.result.data, 'base64'));
+      }
+    }
+    console.log('  Level 2 screenshots in ' + dir);
+  }
   if (process.env.SHOTS) {
     fs.mkdirSync(OUT, { recursive: true });
     for (const f of fs.readdirSync(OUT)) if (f.endsWith('.png')) fs.unlinkSync(path.join(OUT, f));

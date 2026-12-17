@@ -221,7 +221,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);const sd=q.g
       }
     }
     console.log(`  ${questions} questions measured (each unanswered and answered)`);
-    if (!NSEEDS || NSEEDS >= 1) check('every question type (31: Level 1 repeats its 3) seen at every size', Object.values(stats).every(st => st.seen.size === 31), Object.entries(stats).map(([k, st]) => k + ':' + st.seen.size));
+    if (!NSEEDS || NSEEDS >= 1) check('every question type (29: Level 1 repeats its 3) seen at every size', Object.values(stats).every(st => st.seen.size === 29), Object.entries(stats).map(([k, st]) => k + ':' + st.seen.size));
 
     // Coach preview strip showing: the hardest levels still fit on the short and the common desktop window
     console.log('\nLesson fit in coach preview (the strip showing)');

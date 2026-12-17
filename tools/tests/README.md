@@ -173,6 +173,19 @@ Headless Chrome; the hub is stubbed in the page, nothing is sent. Covers Level 1
 SHOTS=1 replaces the review screenshots in `tools/tests/out/learn-deck/` (gitignored): 1366 × 657 panels 1, 5, 9, 11, 15 and
 quick check 2; 390 × 844 panels 4 and 11.
 
+Level 2's deck (14 panels, 3 quick checks) is checked too: order, Back / Next, resume, the lock, checks not scored, the step-length
+bars to scale; the fit checks run on both decks, and the progress line is one height on every step. SHOTS=1 also writes six
+Level 2 screenshots to `tools/tests/out/l2-learn/`.
+
+## Level 2 practice
+
+```
+node tools/tests/l2.test.js [runs per field type, default 3000]
+```
+
+No browser. The type mix (10 questions), 4 distinct options, step counts, gut checks and step sizes re-worked from the givens,
+no dot past the midpoint between the hashes, and the retired types' skill names still listed.
+
 ## Class field
 
 ```

@@ -457,7 +457,8 @@ a.dash-btn{display:block;text-align:center;text-decoration:none;margin-bottom:10
 .tab-note{align-self:center;margin-left:auto;font-size:.85rem;color:var(--muted)}
 @media (max-width:699px){.tabs{flex-wrap:wrap}.tab-note{flex-basis:100%;margin:0;padding:2px 0 8px}}
 .dk{--dkh:clamp(330px,calc(100dvh - 205px),560px)}
-.dk-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;color:var(--muted);font-size:.9rem;margin:0 0 6px}
+.dk-bar{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;max-width:100%;color:var(--muted);font-size:.9rem;margin:0 0 6px}
+.dk-pos{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .dk-dots{display:flex;gap:3px;align-items:center}
 .dk-dots i{display:block;width:6px;height:6px;border-radius:50%;background:var(--line)}
 .dk-dots i.sec{margin-left:4px}
@@ -482,6 +483,15 @@ a.dash-btn{display:block;text-align:center;text-decoration:none;margin-bottom:10
 .dk .pair{display:grid;grid-template-columns:1fr;gap:14px}
 .dk .pair .fig-wrap .ruler span{font-size:.9rem}
 .dk .cap{margin:2px 0 0;font-size:.95rem;font-weight:700}
+.dk .gutrows{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.dk .gutrows li{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border:1.5px solid var(--line);border-radius:8px}
+.dk .gutrows b{text-align:right}
+.dk .fcard{margin:0;font-size:1.2rem}
+.dk .ssbars{display:grid;gap:12px}
+.dk .ssbar{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:10px;align-items:center;font-weight:700}
+.dk .ssbar .tr{display:flex;align-items:center;gap:8px}
+.dk .ssbar .bar{flex:none;height:24px;border-radius:4px;background:var(--turf);width:calc((100% - 4.5em) * var(--in) / 30)}
+.dk .ssbar.mark .bar{background:var(--signal)}
 .dk .dr{display:flex;justify-content:center}
 .dk .dr svg{display:block;height:300px;width:auto;max-width:100%}
 .dk .dr .d-line{stroke:#fff;stroke-width:.5}
@@ -617,10 +627,10 @@ const mT=s=>`<span class="t">${s}</span>`;
 const ssRow=(den,denSr,on)=>mRow(`Step size equals 8 times counts, divided by ${denSr}.`,mT(`Step size = ${mFrac('8 × counts',den)}`),on);
 const abRow=on=>mRow('A is the steps over. B is the steps forward or back.',mT('A = steps over')+mT('B = steps forward or back'),on);
 const cRow=on=>mRow('C equals the square root of A squared plus B squared.',mT('C = √(A² + B²)'),on);
-// Practice formula card. q.formula keys: 'none' (card, nothing lit), 'ss' / 'counts' / 'dist' (step size), Level 3: 'ab', 'c', 'gut'; 'cp' = Level 4.
+// Practice formula card. q.formula keys: 'none' (card, nothing lit), 'ss' (step size), Level 3: 'ab', 'c', 'gut'; 'cp' = Level 4.
 function formulaCard(q,n){if(!q.formula)return '';if(q.formula==='cp')return CP_CARD;
   const hl=q.formula!=='none',on=(...k)=>hl&&k.includes(q.formula);
-  const rows=n===3?abRow(on('ab'))+cRow(on('c'))+ssRow('C','C',on('ss','gut')):ssRow('steps','steps',on('ss','counts','dist'));
+  const rows=n===3?abRow(on('ab'))+cRow(on('c'))+ssRow('C','C',on('ss','gut')):ssRow('steps','steps',on('ss'));
   return `<div class="fcard${hl?' hl':''}" role="group" aria-label="Formula reference">${rows}</div>`;}
 
 /* ---------- coordinates ---------- */
@@ -1052,7 +1062,7 @@ function mkExplain2(x1,x2,counts,ss){
   const calcPart=`<b>Calculate:</b> Step size = (8 × ${counts}) ÷ ${total} = <b>${fmtSS(ss)}</b>, ${ssLean(ss)}.`;
   return `${countPart}<br>${gutPart}<br>${calcPart}`;
 }
-const P2=['countLine','gut','sizeLine','countOffset','sizeOffOn','sizeOffOff','cross50','countsNeeded','land','compare'];
+const P2=['countLine','gut','sizeLine','countOffset','sizeOffOn','sizeOffOff','cross50','countOffset','gut','compare'];
 const C2=[];
 function gen2_countLine(){
   const h=H();const gaps=rnd(1,4);const k=rnd(1,20-gaps);const k2=k+gaps;
@@ -1186,53 +1196,6 @@ function gen2_cross50(qz){
   }
   return gen2_countLine();
 }
-function gen2_countsNeeded(){
-  const h=H();const N=pick([6,8,12,16]);
-  for(let g=0;g<200;g++){
-    const {x1,x2,steps}=randLat2();
-    // need SS×steps÷8 to be a whole number
-    const C=N*steps/8;if(!Number.isInteger(C)||C<=0||C>64)continue;
-    const a={x:x1,y:h},b={x:x2,y:h};
-    const wrongInv=Math.round(8*steps/N); // inverted
-    const wrongYards=Math.round(N*Math.abs(latParts(x2).k-latParts(x1).k)); // used yard gaps not steps
-    const wrongs=uniq([String(wrongInv),String(wrongYards),String(C+N),String(C-N)]).filter(w=>w!==String(C)&&+w>0).slice(0,3);
-    const explain=`<b>Count:</b> ${steps} steps. <b>Calculate:</b> ${N} = (8 × counts) ÷ ${steps}, so counts = ${N} × ${steps} ÷ 8 = <b>${C}</b>.`;
-    return Object.assign({prompt:'How many counts do you need?',givens:[gStart(latDesc(x1)),gEnd(latDesc(x2)),G('Step size',`${N}-to-5`)],
-      field:{pts:[{...a,label:'Start'},{...b,cls:'end',label:'End'}],paths:[{pts:[a,b]}],ruler:{x1,x2,y:h}}},
-      mc(String(C),wrongs,{kind:'count'}),{explain,formula:'counts'});
-  }
-  return gen2_sizeLine();
-}
-function gen2_land(qz){
-  const h=H();const N=pick([6,8,12,16]);const useText=qz.i%2===0;
-  for(let g=0;g<200;g++){
-    const k1=rnd(2,16),off1=rnd(0,4);
-    const dir1=off1===0?0:pick([-1,1]);
-    const x1=k1<10?8*k1+dir1*off1:8*k1-dir1*off1;
-    const counts=pick([4,6,8,12,16,24,32]);
-    const stepsRaw=8*counts/N;if(!Number.isInteger(stepsRaw))continue;
-    const dir=pick([-1,1]);
-    const x2=round2(x1+dir*stepsRaw);
-    if(x2<4||x2>156)continue;
-    const a={x:x1,y:h},b={x:x2,y:h};
-    const flipX=round2(x1-dir*stepsRaw); // landed wrong direction
-    const eightToFive=round2(x1+dir*counts); // used 8-to-5 instead of given SS
-    const wrongInside=8*latParts(x2).k-(latParts(x2).off); // flipped inside/outside
-    const explain=`<b>Count:</b> ${round2(Math.abs(x2-x1))} steps. <b>Calculate:</b> ${N} = (8 × ${counts}) ÷ steps, so steps = ${8*counts} ÷ ${N} = ${stepsRaw}. Moving ${dir>0?'toward Side 2':'toward Side 1'}: you land at <b>${latDesc(x2)}</b>.`;
-    const givens=[gStart(`${latDesc(x1)}, front hash`),G('Step size',`${N}-to-5`),gCounts(counts),G('Direction',`Toward Side ${dir>0?2:1}`)];
-    if(useText){
-      const wrongs=uniq([latDesc(flipX),latDesc(eightToFive),latDesc(round2(x1+dir*(stepsRaw+8)))]).filter(w=>w!==latDesc(x2)&&w!==latDesc(x2)).slice(0,3);
-      return Object.assign({prompt:'Where do you land?',givens,
-        field:{pts:[{...a,label:'Start'}],ruler:{x1,x2,y:h,after:true}},reveal:[{...b,cls:'reveal',label:'Here'}]},
-        mc(latDesc(x2),wrongs,{kind:'pos',x:x2}),{explain,formula:'dist'});
-    }
-    return Object.assign(pickPosQ({prompt:'Tap your landing dot.',givens,
-      field:{pts:[{...a,label:'Start'}],ruler:{x1,x2,y:h,after:true}},p:b,
-      extra:[{x:flipX,y:h},{x:eightToFive,y:h}],
-      explain,reveal:[{...b,cls:'reveal',label:'Here'}]}),{formula:'dist'});
-  }
-  return gen2_sizeLine();
-}
 function gen2_compare(){
   const h=H();const askInches=Math.random()<0.4;
   for(let g=0;g<200;g++){
@@ -1278,8 +1241,6 @@ function gen2(qz){
   if(t==='sizeOffOn')return gen2_sizeOffOn();
   if(t==='sizeOffOff')return gen2_sizeOffOff();
   if(t==='cross50')return gen2_cross50(qz);
-  if(t==='countsNeeded')return gen2_countsNeeded();
-  if(t==='land')return gen2_land(qz);
   if(t==='compare')return gen2_compare();
   return gen2_sizeLine();
 }
@@ -1877,7 +1838,7 @@ const LEVELS=[
 const ACTIVE=LEVELS.filter(L=>L.n<=ACTIVE_LEVELS);
 function fig(spec,cap){return `<figure class="fig">${fieldSVG(spec)}${cap?`<figcaption>${cap}</figcaption>`:''}</figure>`;}
 function cpTable(rows){return `<div class="tw"><table class="t"><thead><tr><th>Count</th><th>Lateral</th><th>Depth</th></tr></thead><tbody>${rows.map(r=>`<tr data-c="${r.c}"><td class="c">${r.c}</td><td>${latDesc(r.p.x)}</td><td>${depDesc(r.p.y)}</td></tr>`).join('')}</tbody></table></div>`;}
-/* ---------- Learn click-through (Deck): one point per panel, text + figure. Levels 2-4 get it later. ---------- */
+/* ---------- Learn click-through (Deck): one point per panel, text + figure. Levels 3-4 get it later. ---------- */
 // A level's deck is DECKS[n](): [{sec, title, text, fig() | img:{f, alt}}, {sec, kind:'check', title, prompt, options, correct, explain, why}].
 // Saved per level in S.learn[n] = {at: last panel, far: furthest panel}; coach preview keeps it in memory only (save() skips it).
 // DECK_LOCK: the Practice tab opens only once the lesson is finished (the last panel reached; the checks gate the way there),
@@ -2019,68 +1980,74 @@ DECKS[1]=()=>{const h=H(),R=REFS(),bh=R[2].y,bs=R[3].y,hs=h===28,mine=hs?{n:'hig
     text:`<p>Lateral first, then depth, each off its closest line.</p><p>This dot is <b>${latDesc(p16.x)}</b>, <b>${D(p16.y)}</b>.</p><p>A real field has no grid. On the real field you'll count from the yard lines and hashes.</p>`,
     fig:()=>figHTML({pts:[{x:p16.x,y:p16.y,r:1.1}],minW:40,full:true,id:'dk16',aria:`A dot ${latDesc(p16.x)}, ${D(p16.y)}`},{})},
   ];};
-function learn2(){const h=H();
-  const f1a={x:48,y:h},f1b={x:64,y:h};
-  const f2a={x:46,y:h},f2b={x:64,y:h};
-  const f3a={x:52,y:h},f3b={x:60,y:h};
-  const f4a={x:75,y:h},f4b={x:86,y:h};
-  const f5a={x:34,y:h},f5b={x:50,y:h};
-  return `<div class="prose">
-<h3>The one question</h3>
-<p>Here's the secret: every step size question you'll ever get is really just one question.</p>
-<p><b>How many 8-to-5 steps to my dot, and how many counts do I have to get there?</b></p>
-<p>Answer those two numbers and the rest is easy math. Seriously. Let's get really good at both.</p>
-<h3>Your ruler</h3>
-<p>The 8-to-5 step is your ruler. Yard lines are always 8 of them apart, so the whole field is one giant ruler with a mark every 8 steps.</p>
-<p>To count the steps between two dots, walk it in pieces: from your dot to the nearest yard line, then line to line in 8s, then from the last line to your end dot. Add up the pieces.</p>
-<p><b>Line to line.</b> S1 30 to S1 40. Two gaps: 8 + 8 = <b>16 steps</b>. Easy.</p></div>
-${fig({pts:[{...f1a,label:'Start'},{...f1b,cls:'end',label:'End'}],paths:[{pts:[f1a,f1b]}],ruler:{x1:48,x2:64,y:h}},'S1 30 → S1 40')}
-<div class="prose"><p><b>Off a line.</b> 2 outside the S1 30 to the S1 40. You start 2 steps before the 30, so: 2 + 8 + 8 = <b>18 steps</b>.</p></div>
-${fig({pts:[{...f2a,label:'Start'},{...f2b,cls:'end',label:'End'}],paths:[{pts:[f2a,f2b]}],ruler:{x1:46,x2:64,y:h}},'2 outside S1 30 → S1 40')}
-<div class="prose"><p><b>Same line, opposite sides.</b> 4 outside the S1 35 to 4 inside the S1 35. This one fools people, because both dots "say" 35. But you're crossing the line: 4 + 4 = <b>8 steps</b>.</p></div>
-${fig({pts:[{...f3a,label:'Start'},{...f3b,cls:'end',label:'End'}],paths:[{pts:[f3a,f3b]}],ruler:{x1:52,x2:60,y:h}},'4 outside S1 35 → 4 inside S1 35')}
-<div class="prose"><p><b>Crossing the 50.</b> 3 inside the S1 45 to 2 inside the S2 45. After the 50, the yard numbers count back down, so use the 50 as your anchor. 3 inside the S1 45 is 5 steps from the 50. 2 inside the S2 45 is 6 steps past it. 5 + 6 = <b>11 steps</b>.</p></div>
-${fig({pts:[{...f4a,label:'Start'},{...f4b,cls:'end',label:'End'}],paths:[{pts:[f4a,f4b]}],ruler:{x1:75,x2:86,y:h}},'3 inside S1 45 → 2 inside S2 45')}
-<div class="prose"><p class="note">Tip: say your pieces out loud. "Two, plus eight, plus eight, is eighteen." Doing this in your head on the field is a skill every tech notices.</p>
-<h3>The gut check</h3>
-<p>Before you touch the formula, compare your two numbers. An 8-to-5 is the step where one count covers exactly one ruler step. So:</p>
-<ul><li><b>Same counts as steps:</b> it's an 8-to-5.</li>
-<li><b>More counts than steps:</b> you've got extra time, so your steps get <b>smaller</b>.</li>
-<li><b>Fewer counts than steps:</b> you're short on time, so your steps get <b>bigger</b>.</li></ul>
-<p>This takes two seconds, and it catches almost every math mistake. If your answer and your gut check ever disagree, trust your gut and redo the math.</p>
-<h3>The formula</h3>
-<div class="fcard show" role="group" aria-label="Step size formula">${ssRow('steps','steps')}</div>
-<p>The 8 is the ruler: there are 8 of these steps between yard lines. Counts is your time. Steps is how many 8-to-5 steps it is to your dot.</p>
-<p>Why the 8? A step size tells you how many of <i>your</i> steps fit in 5 yards, and 5 yards is 8 ruler steps.</p>
-<p>Let's try one together: <b>10 steps to your dot in 12 counts.</b><br>
-Gut check first: more counts than steps, so it should be smaller than an 8-to-5.<br>
-Now the math: step size = (8 × 12) ÷ 10 = <b>9.6</b>. A 9.6-to-5. Smaller than an 8-to-5, just like your gut said.</p>
-<h3>Real drill isn't always clean</h3>
-<p>Drill writers don't always hand you a perfect 6 or 8. You'll see a 9.6, a 7.1, a 6.1. That's completely normal. Here's how to read them.</p></div>
-<div class="tw"><table class="t"><thead><tr><th>Step size</th><th>Each step</th></tr></thead><tbody>
-<tr><td class="c">6-to-5</td><td>30"</td></tr>
-<tr><td class="c">8-to-5</td><td>22.5"</td></tr>
-<tr><td class="c">12-to-5</td><td>15"</td></tr>
-<tr><td class="c">16-to-5</td><td>11.25"</td></tr>
-</tbody></table></div>
-<div class="prose"><p>The one rule to remember: <b>bigger number, smaller step.</b> A 12-to-5 is smaller than a 6-to-5, because you're taking 12 steps to cover the same 5 yards.</p>
-<p>So a 9.6 sits between an 8 and a 12, closer to the 8: a little smaller than an 8-to-5. A 6.1 is basically a 6-to-5. Name the closest one, then say which way it leans.</p>
-<h3>Flip it around</h3>
-<p>Same formula, different missing number. Put in what you know and solve for the rest.</p>
-<p><b>How many counts do I need?</b> 12 steps at an 8-to-5:<br>
-8 = (8 × counts) ÷ 12, so counts = 8 × 12 ÷ 8 = <b>12 counts</b>.</p>
-<p><b>Where do I land?</b> Start 2 inside the S1 20 and do a 6-to-5 for 12 counts:<br>
-6 = (8 × 12) ÷ steps, so steps = 96 ÷ 6 = 16. You land <b>2 inside the S1 30</b>.</p></div>
-${fig({pts:[{...f5a,label:'Start'},{...f5b,cls:'end',label:'End'}],paths:[{pts:[f5a,f5b]}],ruler:{x1:34,x2:50,y:h}},'2 inside S1 20 → 2 inside S1 30 (16 steps)')}
-<div class="prose">
-<h3>In inches</h3>
-<p>Some people feel it better in inches: <b>Inches = 22.5 × Steps ÷ Counts.</b><br>
-10 steps in 12 counts: 22.5 × 10 ÷ 12 = <b>18.75"</b>. Put that next to 22.5" for an 8-to-5 and you can feel exactly how much to shorten up.</p>
-<h3>Coming up next</h3>
-<p>Everything so far has been straight side to side. In Level 3 we go diagonal. You'll use this exact formula; the only new trick is finding the Distance when your path isn't straight.</p>
-<h3>Try it yourself</h3>
-<p>Pick a start, an end, and your counts. Make your guess before you hit "Show me."</p></div>
-<div class="player" id="calc">${calcInner()}</div>`;}
+// Level 2: the one question, the ruler, the gut check, the formula, reading step sizes. Every move is on the front hash.
+DECKS[2]=()=>{const h=H(),P=x=>({x,y:h});
+  // one side-to-side move: Start, End, the path and (unless o.ruler is false) the step ruler
+  const move=(x1,x2,id,o={})=>figHTML(Object.assign({pts:[{...P(x1),label:'Start'},{...P(x2),cls:'end',label:'End'}],paths:[{pts:[P(x1),P(x2)]}],
+    extra:[P(x2+12),P(x1-4)],minW:32,id,aria:o.aria||`A move from ${latDesc(x1)} to ${latDesc(x2)} on the front hash`},o.ruler===false?{}:{ruler:{x1,x2,y:h}},o.spec||{}),
+    Object.assign({ys:[h-6,h+8],nonote:true},o.fig||{}));
+  const capped=(x1,x2,id,cap)=>`<div>${move(x1,x2,id)}<p class="cap">${cap}</p></div>`;
+  const bars=mark=>{const rows=[['6-to-5',30],['8-to-5',22.5],['12-to-5',15],['16-to-5',11.25]];if(mark)rows.splice(2,0,['9.6-to-5',18.75,true]);
+    return `<div class="ssbars" role="img" aria-label="Step lengths to scale: ${rows.map(r=>`${r[0]}, ${r[1]} inches`).join('; ')}">${rows.map(([n,v,m])=>`<div class="ssbar${m?' mark':''}"><span>${n}</span><span class="tr"><span class="bar" style="--in:${v}"></span><span>${v}"</span></span></div>`).join('')}</div>`;};
+  const gut=['Bigger than an 8-to-5','Smaller than an 8-to-5','Exactly an 8-to-5',"Can't tell without the math"];
+  const o1=['19','16','13','22'],o3=['12-to-5','8-to-5','6-to-5','16-to-5'];
+  return [
+  {id:'p1',sec:'The one question',title:'One question',
+    text:`<p>Every step size question you'll ever get is really just one question:</p><p><b>How many 8-to-5 steps to my dot, and how many counts do I have to get there?</b></p><p>Answer those two numbers and the rest is easy math.</p>`,
+    fig:()=>move(48,64,'dk21',{ruler:false,spec:{arrows:[{x1:48.8,y1:h+4,x2:63.2,y2:h+4,label:'? steps · ? counts',tx:56,ty:h+5.4}]},aria:'A move from a start dot to an end dot: how many steps, and how many counts?'})},
+  {id:'p2',sec:'Your ruler',title:'The 8-to-5 is your ruler',
+    text:`<p>Yard lines are always 8 of these steps apart, so the whole field is one giant ruler with a mark every 8 steps.</p><p>Count in pieces: from your dot to the nearest yard line, then line to line in 8s, then from the last line to your end dot. Add up the pieces.</p>`,
+    fig:()=>figHTML({extra:[P(32),P(64)],minW:32,id:'dk22',arrows:[32,40,48,56].map(x=>({x1:x+0.3,y1:h+3,x2:x+7.7,y2:h+3,both:true,label:'8',tx:x+4,ty:h+4.4})),
+      aria:'Five yard lines with 8 steps marked between each pair'},{ys:[h-4,h+8],nonote:true})},
+  {id:'p3',sec:'Your ruler',title:'Line to line',
+    text:`<p>S1 30 to S1 40. Two gaps: 8 + 8 = <b>16 steps</b>. Easy.</p>`,
+    fig:()=>capped(48,64,'dk23','S1 30 → S1 40')},
+  {id:'p4',sec:'Your ruler',title:'Off a line',
+    text:`<p>2 outside the S1 30 to the S1 40. You start 2 steps before the 30, so: 2 + 8 + 8 = <b>18 steps</b>.</p><p>Say your pieces out loud: "Two, plus eight, plus eight, is eighteen." Doing this in your head on the field is a skill every tech notices.</p>`,
+    fig:()=>capped(46,64,'dk24','2 outside S1 30 → S1 40')},
+  {id:'p5',sec:'Your ruler',title:'Same line, opposite sides',
+    text:`<p>4 outside the S1 35 to 4 inside the S1 35. This one fools people, because both dots "say" 35.</p><p>But you're crossing the line: 4 + 4 = <b>8 steps</b>.</p>`,
+    fig:()=>capped(52,60,'dk25','4 outside S1 35 → 4 inside S1 35')},
+  {id:'p6',sec:'Your ruler',title:'Crossing the 50',
+    text:`<p>3 inside the S1 45 to 2 inside the S2 45. After the 50, the yard numbers count back down, so use the 50 as your anchor.</p><p>3 inside the S1 45 is 5 steps from the 50. 2 inside the S2 45 is 6 steps past it. 5 + 6 = <b>11 steps</b>.</p>`,
+    fig:()=>capped(75,86,'dk26','3 inside S1 45 → 2 inside S2 45')},
+  {id:'q1',sec:'Your ruler',kind:'check',title:'Quick check',prompt:`How many 8-to-5 steps from <b>${latDesc(29)}</b> to <b>${latDesc(48)}</b>?`,
+    fig:()=>move(29,48,'dk2q1',{ruler:false}),
+    options:o1,correct:0,explain:`<b>Count:</b> ${rulerSegments(29,48).join(' + ')} = 19 steps.`,
+    why:{'16':'That counts only line to line. Add the steps from the start dot to its yard line.','13':'The steps to the first line get added, not taken away.','22':'Count the pieces again: the start dot is 3 steps from its yard line.'}},
+  {id:'p7',sec:'The gut check',title:'Compare first',
+    text:`<p>Before you touch the formula, compare your two numbers: steps and counts.</p><p>An 8-to-5 is the step where <b>one count covers exactly one ruler step</b>.</p>`,
+    fig:()=>move(49,55,'dk27',{ruler:false,spec:{stepMarks:[{x1:49,x2:55,y:h-3.5}],extra:[P(46),P(58)],minW:16},fig:{ys:[h-6,h+5]},aria:'A 6-step move with each 8-to-5 step numbered one to six'})},
+  {id:'p8',sec:'The gut check',title:'Three cases',
+    text:`<p><b>More counts than steps:</b> you've got extra time. <b>Fewer counts than steps:</b> you're short on time.</p><p>This takes two seconds, and it catches almost every math mistake. If your math and your gut check ever disagree, redo the math.</p>`,
+    fig:()=>`<ul class="gutrows"><li>Same counts as steps<b>8-to-5</b></li><li>More counts than steps<b>smaller step</b></li><li>Fewer counts than steps<b>bigger step</b></li></ul>`},
+  {id:'q2',sec:'The gut check',kind:'check',title:'Quick check',prompt:`<b>S1 30</b> to <b>S1 40</b> in <b>12 counts</b>. Without calculating: is the step bigger, smaller, or exactly an 8-to-5?`,
+    fig:()=>move(48,64,'dk2q2'),
+    options:gut,correct:0,long:true,explain:`12 counts, fewer than 16 steps. Less time means bigger steps: <b>bigger than an 8-to-5</b>.`,
+    why:{[gut[1]]:'Smaller steps come from extra time. You have fewer counts than steps.',[gut[2]]:'An 8-to-5 needs the same number of counts as steps: 16.',[gut[3]]:'You can tell. Compare the counts with the steps.'}},
+  {id:'p9',sec:'The formula',title:'The formula',
+    text:`<p><b>8</b> is the ruler: there are 8 of these steps between yard lines.</p><p><b>Counts</b> is your time.</p><p><b>Steps</b> is how many 8-to-5 steps it is to your dot.</p>`,
+    fig:()=>`<div class="fcard show" role="group" aria-label="Step size formula">${ssRow('steps','steps')}</div>`},
+  {id:'p10',sec:'The formula',title:'Why the 8?',
+    text:`<p>A step size tells you how many of <i>your</i> steps fit in 5 yards.</p><p>And 5 yards is <b>8 ruler steps</b>.</p>`,
+    fig:()=>figHTML({extra:[P(32),P(40)],minW:16,id:'dk210',stepMarks:[{x1:32,x2:40,y:h+3}],aria:'One 5-yard gap with 8 steps numbered one to eight'},{ys:[h-2,h+7],nonote:true})},
+  {id:'p11',sec:'The formula',title:'Try one',
+    text:`<p><b>10 steps to your dot in 12 counts.</b></p><p>Gut check first: more counts than steps, so it should be smaller than an 8-to-5.</p><p>Now the math: step size = (8 × 12) ÷ 10 = <b>9.6</b>. A 9.6-to-5. Smaller than an 8-to-5, just like your gut said.</p>`,
+    fig:()=>move(48,58,'dk211',{spec:{arrows:[{x1:48.4,y1:h+4,x2:57.6,y2:h+4,label:'12 counts',tx:53,ty:h+5.4}]},aria:'A 10-step move, to be marched in 12 counts'})},
+  {id:'p12',sec:'Reading step sizes',title:'How long is each step?',
+    text:`<p>Drill writers don't always hand you a perfect number, but these four are your landmarks.</p>`,
+    fig:()=>bars(false)},
+  {id:'p13',sec:'Reading step sizes',title:'Bigger number, smaller step',
+    text:`<p>A 12-to-5 is smaller than a 6-to-5, because you're taking 12 steps to cover the same 5 yards.</p><p>So a 9.6 sits between an 8 and a 12, closer to the 8: a little smaller than an 8-to-5. A 6.1 is basically a 6-to-5.</p><p>Name the closest one, then say which way it leans.</p>`,
+    fig:()=>bars(true)},
+  {id:'q3',sec:'Reading step sizes',kind:'check',title:'Quick check',prompt:`<b>S1 30</b> to <b>S1 40</b> in <b>24 counts</b>. What step size?`,
+    fig:()=>move(48,64,'dk2q3'),
+    options:o3,correct:0,explain:mkExplain2(48,64,24,12),
+    why:{'8-to-5':'An 8-to-5 would take 16 counts for 16 steps. You have 24.','6-to-5':'6-to-5 is a bigger step. With extra counts the step gets smaller, so the number goes up.','16-to-5':'Put the numbers in: (8 × 24) ÷ 16.'}},
+  {id:'p14',sec:'Coming up',title:'Next: diagonals',
+    text:`<p>Everything so far has been straight side to side. In Level 3 we go diagonal.</p><p>You'll use this exact formula; the only new trick is finding the distance when your path isn't straight.</p>`,
+    fig:()=>figHTML({pts:[{x:56,y:h-4,label:'Start'},{x:72,y:h+4,cls:'end',label:'End'}],paths:[{pts:[{x:56,y:h-4},{x:72,y:h+4}]}],extra:[{x:50,y:h},{x:78,y:h}],minW:32,id:'dk214',aria:'A diagonal move, over and back at the same time'},{ys:[h-7,h+7],nonote:true,widen:true})},
+  ];};
 function learn3(){const h=H();
   const a={x:56,y:h-4},b={x:72,y:h+4};
   const p6a={x:40,y:h-4},p6b={x:46,y:h+4};
@@ -2189,7 +2156,7 @@ ${fig({pts:[{...a,label:'Start'},{...b,cls:'end',label:'End'},{...cp,cls:'cp',r:
 <ul><li>Find the error at the checkpoint, not at the end dot.</li>
 <li>Fix lateral and depth separately, the same way you planned them.</li>
 <li>Eyes up. Read the field in your peripheral vision.</li></ul></div>`;}
-const LEARN={2:learn2,3:learn3,4:learn4,5:learn5,6:learn6};
+const LEARN={3:learn3,4:learn4,5:learn5,6:learn6};
 
 /* ---------- player ---------- */
 // Player state. The engine functions below take a state (default: the Level 5 player); id prefixes its element ids.
@@ -2237,45 +2204,8 @@ function playerPlay(s=player){if(s.t>=maxT(s)){s.t=0;if(s.hold)s.hold(null);}s.p
 function playerRefresh(){playerStop();player.shown=-1;const el=document.getElementById('player');if(el)el.innerHTML=playerHTML();}
 
 /* ---------- step size calculator ---------- */
-const calc={sk:6,soff:0,sdir:1,ek:8,eoff:0,edir:1,counts:12,shown:false};
 function calcX(k,off,dir){if(k===10)return 80+dir*off;if(k<10)return 8*k+(dir>0?off:-off);return 8*k+(dir>0?-off:off);}
 function calcDirLabel(k){return k===10?['Side 1','Side 2']:['Outside','Inside'];}
-function calcRefresh(){const el=document.getElementById('calc');if(el)el.innerHTML=calcInner();}
-function calcInner(){
-  const h=H();const x1=calcX(calc.sk,calc.soff,calc.sdir),x2=calcX(calc.ek,calc.eoff,calc.edir);
-  const totalSteps=round2(Math.abs(x2-x1));
-  const a={x:x1,y:h},b={x:x2,y:h};
-  const fspec={pts:[{...a,label:'Start'},{...b,cls:'end',label:'End'}],paths:[{pts:[a,b]}]};
-  if(totalSteps>0)fspec.ruler={x1,x2,y:h};
-  const mkYd=(sel,cur)=>Array.from({length:21},(_,k)=>`<option value="${k}"${k===cur?' selected':''}>${lineName(k)}</option>`).join('');
-  const mkOff=(sel,cur)=>Array.from({length:8},(_,i)=>`<option value="${i}"${i===cur?' selected':''}>${i===0?'On the line':i+' steps'}</option>`).join('');
-  const mkDir=(k,cur)=>{const[a,b]=calcDirLabel(k);return `<option value="-1"${cur===-1?' selected':''}>${a}</option><option value="1"${cur===1?' selected':''}>${b}</option>`;};
-  const countOpts=[4,6,8,12,16,24,32].map(c=>`<option value="${c}"${c===calc.counts?' selected':''}>${c}</option>`).join('');
-  const dirS=calc.soff>0?`<label>${calcDirLabel(calc.sk).join('/')} <select data-calc="sdir">${mkDir(calc.sk,calc.sdir)}</select></label>`:'';
-  const dirE=calc.eoff>0?`<label>${calcDirLabel(calc.ek).join('/')} <select data-calc="edir">${mkDir(calc.ek,calc.edir)}</select></label>`:'';
-  let results='';
-  if(totalSteps===0){results='<p class="note">Pick two different dots.</p>';}
-  else if(calc.shown){
-    const ss=8*calc.counts/totalSteps,inches=22.5*totalSteps/calc.counts,spc=totalSteps/calc.counts;
-    results=`<p>${gutSentence(totalSteps,calc.counts)}</p>
-<p><b>Step size</b> = (8 × ${calc.counts}) ÷ ${totalSteps} = <b>${fmtSS(ss)}</b> — ${ssLean(ss)}.</p>
-<p><b>Inches:</b> 22.5 × ${totalSteps} ÷ ${calc.counts} = <b>${fmtIn(inches)}</b></p>
-<p><b>Per count:</b> ${totalSteps} ÷ ${calc.counts} = <b>${fmtSPC(spc)} steps per count</b></p>
-${ss<4?'<p class="note">That\'s a huge step. Most drill won\'t ask for this.</p>':''}`;}
-  return `<div class="custom">
-<label>Start <select data-calc="sk">${mkYd('sk',calc.sk)}</select></label>
-<label>Offset <select data-calc="soff">${mkOff('soff',calc.soff)}</select></label>${dirS}
-</div>
-<div class="custom">
-<label>End <select data-calc="ek">${mkYd('ek',calc.ek)}</select></label>
-<label>Offset <select data-calc="eoff">${mkOff('eoff',calc.eoff)}</select></label>${dirE}
-</div>
-<div class="custom"><label>Counts <select data-calc="counts">${countOpts}</select></label></div>
-<figure class="fig">${fieldSVG(fspec)}</figure>
-${totalSteps>0?`<p><b>${rulerSegments(x1,x2).length>1?rulerSumLine(x1,x2):steps(totalSteps)}</b></p>`:''}
-${results?`<div class="fb ok"><div class="prose">${results}</div></div>`:''}
-${!calc.shown&&totalSteps>0?`<div class="btn-row"><button class="btn primary" data-act="calcshow">Show me</button></div>`:''}`;
-}
 
 /* ---------- diagonal calculator (Level 3) ---------- */
 const calc3={sk:7,soff:0,sdir:1,sdep:-4,ek:9,eoff:0,edir:1,edep:4,counts:16,shown:false};
@@ -2465,7 +2395,6 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   if(a==='cprestart'){playerStop(cpPlayer);cpPlayer.hold(null);cpPlayer.t=0;playerDraw(cpPlayer);playerPlay(cpPlayer);return;}
   if(a==='pstep'){playerStop();player.t=Math.max(0,Math.min(maxT(),Math.round(player.t)+(+el.dataset.d)));playerDraw();return;}
   if(a==='preset'){playerStop();player.t=0;playerDraw();return;}
-  if(a==='calcshow'){calc.shown=true;calcRefresh();return;}
   if(a==='calc3show'){calc3.shown=true;calc3Refresh();return;}
   if(a==='coachx'){document.getElementById('coachNote').hidden=true;return;}
   if(a==='clsopen'){const p=document.getElementById('clsPanel');p.hidden?classPanelOpen():classPanelClose();return;}
@@ -2476,7 +2405,6 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
 });
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset&&t.dataset.pc){player.v[t.dataset.pc]=+t.value;player.t=0;playerRefresh();}
-  if(t.dataset&&t.dataset.calc){calc[t.dataset.calc]=+t.value;calc.shown=false;calcRefresh();}
   if(t.dataset&&t.dataset.calc3){calc3[t.dataset.calc3]=+t.value;calc3.shown=false;calc3Refresh();}
 });
 document.addEventListener('input',e=>{if(e.target.id==='bpm'){player.bpm=+e.target.value;const s=document.getElementById('bpmv');if(s)s.textContent=player.bpm;}
