@@ -490,7 +490,7 @@ a.dash-btn{display:block;text-align:center;text-decoration:none;margin-bottom:10
 .dk .ssbars{display:grid;gap:12px}
 .dk .ssbar{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:10px;align-items:center;font-weight:700}
 .dk .ssbar .tr{display:flex;align-items:center;gap:8px}
-.dk .ssbar .bar{flex:none;height:24px;border-radius:4px;background:var(--turf);width:calc((100% - 4.5em) * var(--in) / 30)}
+.dk .ssbar .bar{flex:none;height:24px;border-radius:4px;background:var(--turf);width:calc(100% * var(--len) * .75)}
 .dk .ssbar.mark .bar{background:var(--signal)}
 .dk .dr{display:flex;justify-content:center}
 .dk .dr svg{display:block;height:300px;width:auto;max-width:100%}
@@ -806,7 +806,7 @@ function fieldSVG(spec){
   // Labels on the field: a turf-coloured pad behind any label a yard line would cross (RW: widths at 1.5px, measured in Chrome on desktop).
   const RW={'Front hash':6.95,'Back hash':6.75,'Back sideline':8.7,'Front sideline':9.2};let padOn=false,padLOn=false; // padLOn: the marks of Learn's figures (always padded)
   const rw=t=>RW[t]*(spec.labelScale||1)*(mode()==='phone'?1.12:1); // small on phones, the text renders up to about 10% wider
-  const refText=(x,a,y,txt)=>{const x0=a==='end'?x-rw(txt):x,hit=txt!=='Back sideline'&&[...Array(21).keys()].some(k=>8*k>x0&&8*k<x0+rw(txt)&&8*k>=vbX&&8*k<=vbX+vbW);if(hit)padOn=true;
+  const refText=(x,a,y,txt)=>{const x0=a==='end'?x-rw(txt):x,hit=txt!=='Back sideline'&&[...Array(21).keys()].some(k=>8*k>x0-(a==='end'?0.7:0)&&8*k<x0+rw(txt)&&8*k>=vbX&&8*k<=vbX+vbW);if(hit)padOn=true;
     return `<text class="ref-label" x="${x}" y="${-y}"${a==='end'?' text-anchor="end"':''}${hit?` filter="url(#${id}pad)"`:''}>${txt}</text>`;};
   if(fhShow)s+=refText(fh[0],fh[1],fh[2],'Front hash');
   if(spec.sidelineLabel)s+=refText(v.x0+0.6,'start',1,'Front sideline');
@@ -1197,27 +1197,13 @@ function gen2_cross50(qz){
   return gen2_countLine();
 }
 function gen2_compare(){
-  const h=H();const askInches=Math.random()<0.4;
+  const h=H();
   for(let g=0;g<200;g++){
     const rA=randLat2(),rB=randLat2();
     const ssA=8*rA.counts/rA.steps,ssB=8*rB.counts/rB.steps;
     if(Math.abs(ssA-ssB)<0.01)continue; // too close, skip for A/B question
-    const inA=round2(22.5*rA.steps/rA.counts),inB=round2(22.5*rB.counts/rB.counts);
     const aA={x:rA.x1,y:h},bA={x:rA.x2,y:h}; // Move A on the front hash
     const aB={x:rB.x1,y:h+8},bB={x:rB.x2,y:h+8}; // Move B 8 steps behind it
-    if(askInches){
-      const inchA=fmtIn(22.5*rA.steps/rA.counts);
-      const inchB=fmtIn(22.5*rB.steps/rB.counts);
-      const explainA=`Move A: ${rA.steps} steps in ${rA.counts} counts → 22.5 × ${rA.steps} ÷ ${rA.counts} = <b>${inchA}</b>.`;
-      const explainB=`Move B: ${rB.steps} steps in ${rB.counts} counts → 22.5 × ${rB.steps} ÷ ${rB.counts} = <b>${inchB}</b>.`;
-      // inch question — ask about move A only for simplicity
-      const cA=fmtSS(ssA);
-      const wrongs=uniq([fmtSS(ssB),fmtSS(8*rA.counts/rA.steps*1.1),fmtSS(ssA+1)]).filter(w=>w!==cA).slice(0,3);
-      return Object.assign({prompt:'What step size is that in inches?',givens:[G('Move A',`${latDesc(rA.x1)} → ${latDesc(rA.x2)} in ${rA.counts} counts`)],
-        field:{pts:[{x:rA.x1,y:h,label:'A start'},{x:rA.x2,y:h,cls:'end',label:'A end'}],paths:[{pts:[{x:rA.x1,y:h},{x:rA.x2,y:h}]}],ruler:{x1:rA.x1,x2:rA.x2,y:h}}},
-        mc(inchA,[fmtIn(180/ssNearest(ssA)),fmtIn(22.5*rA.counts/rA.steps),fmtIn(22.5*(rA.steps+2)/rA.counts)].filter(w=>w!==inchA).slice(0,3),{kind:'in'}),
-        {explain:`22.5 × ${rA.steps} ÷ ${rA.counts} = <b>${inchA}</b>.`,formula:'ss'});
-    }
     if([rA.x1,rA.x2,rB.x1,rB.x2].some(x=>x<12||x>148))continue; // keep ruler totals on the field
     const biggerSS=ssA>ssB?'A':'B'; // bigger SS number = physically smaller step
     const smallerStep=biggerSS; // confusingly named — the one with bigger number has smaller physical step
@@ -1987,8 +1973,9 @@ DECKS[2]=()=>{const h=H(),P=x=>({x,y:h});
     extra:[P(x2+12),P(x1-4)],minW:32,id,aria:o.aria||`A move from ${latDesc(x1)} to ${latDesc(x2)} on the front hash`},o.ruler===false?{}:{ruler:{x1,x2,y:h}},o.spec||{}),
     Object.assign({ys:[h-6,h+8],nonote:true},o.fig||{}));
   const capped=(x1,x2,id,cap)=>`<div>${move(x1,x2,id)}<p class="cap">${cap}</p></div>`;
-  const bars=mark=>{const rows=[['6-to-5',30],['8-to-5',22.5],['12-to-5',15],['16-to-5',11.25]];if(mark)rows.splice(2,0,['9.6-to-5',18.75,true]);
-    return `<div class="ssbars" role="img" aria-label="Step lengths to scale: ${rows.map(r=>`${r[0]}, ${r[1]} inches`).join('; ')}">${rows.map(([n,v,m])=>`<div class="ssbar${m?' mark':''}"><span>${n}</span><span class="tr"><span class="bar" style="--in:${v}"></span><span>${v}"</span></span></div>`).join('')}</div>`;};
+  // step lengths to scale (a step is 1/N of 5 yards, so bar length goes as 8/N of the 8-to-5); named by step size only
+  const bars=mark=>{const rows=[[6],[8],[12],[16]];if(mark)rows.splice(2,0,[9.6,true]);
+    return `<div class="ssbars" role="img" aria-label="Step lengths to scale, longest first: ${rows.map(r=>`${r[0]}-to-5`).join(', ')}">${rows.map(([n,m])=>`<div class="ssbar${m?' mark':''}"><span>${n}-to-5</span><span class="tr"><span class="bar" style="--len:${round2(8/n)}"></span></span></div>`).join('')}</div>`;};
   const gut=['Bigger than an 8-to-5','Smaller than an 8-to-5','Exactly an 8-to-5',"Can't tell without the math"];
   const o1=['19','16','13','22'],o3=['12-to-5','8-to-5','6-to-5','16-to-5'];
   return [
@@ -2034,10 +2021,10 @@ DECKS[2]=()=>{const h=H(),P=x=>({x,y:h});
   {id:'p11',sec:'The formula',title:'Try one',
     text:`<p><b>10 steps to your dot in 12 counts.</b></p><p>Gut check first: more counts than steps, so it should be smaller than an 8-to-5.</p><p>Now the math: step size = (8 × 12) ÷ 10 = <b>9.6</b>. A 9.6-to-5. Smaller than an 8-to-5, just like your gut said.</p>`,
     fig:()=>move(48,58,'dk211',{spec:{arrows:[{x1:48.4,y1:h+4,x2:57.6,y2:h+4,label:'12 counts',tx:53,ty:h+5.4}]},aria:'A 10-step move, to be marched in 12 counts'})},
-  {id:'p12',sec:'Reading step sizes',title:'How long is each step?',
-    text:`<p>Drill writers don't always hand you a perfect number, but these four are your landmarks.</p>`,
+  {id:'p12',sec:'Reading step sizes',title:'Bigger number, shorter step',
+    text:`<p>Drill writers don't always hand you a perfect number, but these four are your landmarks.</p><p>The <b>8-to-5</b> is your reference. A bigger number means a shorter step; a smaller number means a longer one.</p>`,
     fig:()=>bars(false)},
-  {id:'p13',sec:'Reading step sizes',title:'Bigger number, smaller step',
+  {id:'p13',sec:'Reading step sizes',title:'Name the closest one',
     text:`<p>A 12-to-5 is smaller than a 6-to-5, because you're taking 12 steps to cover the same 5 yards.</p><p>So a 9.6 sits between an 8 and a 12, closer to the 8: a little smaller than an 8-to-5. A 6.1 is basically a 6-to-5.</p><p>Name the closest one, then say which way it leans.</p>`,
     fig:()=>bars(true)},
   {id:'q3',sec:'Reading step sizes',kind:'check',title:'Quick check',prompt:`<b>S1 30</b> to <b>S1 40</b> in <b>24 counts</b>. What step size?`,

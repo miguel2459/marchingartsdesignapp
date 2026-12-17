@@ -599,7 +599,7 @@ function fieldSVG(spec){
   // Labels on the field: a turf-coloured pad behind any label a yard line would cross (RW: widths at 1.5px, measured in Chrome on desktop).
   const RW={'Front hash':6.95,'Back hash':6.75,'Back sideline':8.7,'Front sideline':9.2};let padOn=false,padLOn=false; // padLOn: the marks of Learn's figures (always padded)
   const rw=t=>RW[t]*(spec.labelScale||1)*(mode()==='phone'?1.12:1); // small on phones, the text renders up to about 10% wider
-  const refText=(x,a,y,txt)=>{const x0=a==='end'?x-rw(txt):x,hit=txt!=='Back sideline'&&[...Array(21).keys()].some(k=>8*k>x0&&8*k<x0+rw(txt)&&8*k>=vbX&&8*k<=vbX+vbW);if(hit)padOn=true;
+  const refText=(x,a,y,txt)=>{const x0=a==='end'?x-rw(txt):x,hit=txt!=='Back sideline'&&[...Array(21).keys()].some(k=>8*k>x0-(a==='end'?0.7:0)&&8*k<x0+rw(txt)&&8*k>=vbX&&8*k<=vbX+vbW);if(hit)padOn=true;
     return `<text class="ref-label" x="${x}" y="${-y}"${a==='end'?' text-anchor="end"':''}${hit?` filter="url(#${id}pad)"`:''}>${txt}</text>`;};
   if(fhShow)s+=refText(fh[0],fh[1],fh[2],'Front hash');
   if(spec.sidelineLabel)s+=refText(v.x0+0.6,'start',1,'Front sideline');
@@ -990,27 +990,13 @@ function gen2_cross50(qz){
   return gen2_countLine();
 }
 function gen2_compare(){
-  const h=H();const askInches=Math.random()<0.4;
+  const h=H();
   for(let g=0;g<200;g++){
     const rA=randLat2(),rB=randLat2();
     const ssA=8*rA.counts/rA.steps,ssB=8*rB.counts/rB.steps;
     if(Math.abs(ssA-ssB)<0.01)continue; // too close, skip for A/B question
-    const inA=round2(22.5*rA.steps/rA.counts),inB=round2(22.5*rB.counts/rB.counts);
     const aA={x:rA.x1,y:h},bA={x:rA.x2,y:h}; // Move A on the front hash
     const aB={x:rB.x1,y:h+8},bB={x:rB.x2,y:h+8}; // Move B 8 steps behind it
-    if(askInches){
-      const inchA=fmtIn(22.5*rA.steps/rA.counts);
-      const inchB=fmtIn(22.5*rB.steps/rB.counts);
-      const explainA=`Move A: ${rA.steps} steps in ${rA.counts} counts → 22.5 × ${rA.steps} ÷ ${rA.counts} = <b>${inchA}</b>.`;
-      const explainB=`Move B: ${rB.steps} steps in ${rB.counts} counts → 22.5 × ${rB.steps} ÷ ${rB.counts} = <b>${inchB}</b>.`;
-      // inch question — ask about move A only for simplicity
-      const cA=fmtSS(ssA);
-      const wrongs=uniq([fmtSS(ssB),fmtSS(8*rA.counts/rA.steps*1.1),fmtSS(ssA+1)]).filter(w=>w!==cA).slice(0,3);
-      return Object.assign({prompt:'What step size is that in inches?',givens:[G('Move A',`${latDesc(rA.x1)} → ${latDesc(rA.x2)} in ${rA.counts} counts`)],
-        field:{pts:[{x:rA.x1,y:h,label:'A start'},{x:rA.x2,y:h,cls:'end',label:'A end'}],paths:[{pts:[{x:rA.x1,y:h},{x:rA.x2,y:h}]}],ruler:{x1:rA.x1,x2:rA.x2,y:h}}},
-        mc(inchA,[fmtIn(180/ssNearest(ssA)),fmtIn(22.5*rA.counts/rA.steps),fmtIn(22.5*(rA.steps+2)/rA.counts)].filter(w=>w!==inchA).slice(0,3),{kind:'in'}),
-        {explain:`22.5 × ${rA.steps} ÷ ${rA.counts} = <b>${inchA}</b>.`,formula:'ss'});
-    }
     if([rA.x1,rA.x2,rB.x1,rB.x2].some(x=>x<12||x>148))continue; // keep ruler totals on the field
     const biggerSS=ssA>ssB?'A':'B'; // bigger SS number = physically smaller step
     const smallerStep=biggerSS; // confusingly named — the one with bigger number has smaller physical step

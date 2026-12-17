@@ -200,7 +200,7 @@ const PRELUDE = `(()=>{const q=new URLSearchParams(location.search);
   await click('#dkNext');
   check('it opens the Level 2 practice check', (await ev(`view.tab+view.n`)) === 'practice2');
   await ev(`(go({name:'level',n:2,tab:'learn'}),dk.i=13,render(),1)`);
-  const bars = await ev(`[...document.querySelectorAll('.dk .ssbar')].map(r=>({v:+r.querySelector('.bar').style.getPropertyValue('--in'),w:r.querySelector('.bar').getBoundingClientRect().width}))`);
+  const bars = await ev(`[...document.querySelectorAll('.dk .ssbar')].map(r=>({v:+r.querySelector('.bar').style.getPropertyValue('--len'),w:r.querySelector('.bar').getBoundingClientRect().width}))`);
   check('Level 2 step-length bars are to scale', bars.length >= 4 && bars.every(b => Math.abs(b.w / b.v - bars[0].w / bars[0].v) < 0.1), bars);
 
   // ======================= 5. Images =======================

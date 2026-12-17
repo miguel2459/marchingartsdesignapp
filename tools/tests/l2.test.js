@@ -1,6 +1,7 @@
 // Level 2 practice generators, no browser. The shared code is read from the lesson, between the demo-sync:js markers, with a
 // seeded Math.random: the type mix, 4 distinct options, step counts / gut checks / step sizes re-worked from the givens, every
-// dot closest to the front sideline or front hash (no midpoint passed), and the old types' skill names still listed.
+// dot closest to the front sideline or front hash (no midpoint passed), the old types' skill names still listed, and no question, option
+// or explanation in inches.
 //   node tools/tests/l2.test.js [runs per field type, default 3000]
 'use strict';
 const fs = require('fs');
@@ -41,6 +42,9 @@ for (const fld of ['hs', 'college']) {
     for (let i = 0; i < 10; i++) {
       qz.i = i; const q = A.gen2(qz), t = A.P2[i];
       check(`${fld} ${t}: 4 distinct options, one correct`, q.options.length === 4 && new Set(q.options).size === 4 && q.correct >= 0, q.options);
+      const words = [q.prompt, q.explain, ...q.options, ...Object.values(q.why || {}), ...(q.givens || []).map(x => x.value)].join('\n').replace(/<[^>]*>/g, '');
+      check(`${fld} ${t}: nothing in inches`, !/inch|22\.5|\d"/i.test(words), words);
+      if (t === 'compare') check(`${fld} compare: asks which step is bigger`, q.prompt === 'Which move takes the bigger step?', q.prompt);
       const pts = [...q.field.pts, ...(q.reveal || [])];
       check(`${fld} ${t}: no dot past the midpoint between the front and back hashes`, pts.every(p => p.y < (fh + bh) / 2), pts);
       const g = Object.fromEntries((q.givens || []).map(x => [x.label, x.value])), ans = q.options[q.correct];

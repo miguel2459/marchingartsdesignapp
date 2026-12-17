@@ -184,7 +184,8 @@ node tools/tests/l2.test.js [runs per field type, default 3000]
 ```
 
 No browser. The type mix (10 questions), 4 distinct options, step counts, gut checks and step sizes re-worked from the givens,
-no dot past the midpoint between the hashes, and the retired types' skill names still listed.
+no dot past the midpoint between the hashes, the retired types' skill names still listed, and nothing
+asked or explained in inches.
 
 ## Class field
 
