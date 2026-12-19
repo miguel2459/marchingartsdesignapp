@@ -1537,7 +1537,8 @@ function rosterAdd_(b) {
   try {
     const ss = SpreadsheetApp.openById(cls.sheetId);
     const sh = ss.getSheetByName(COACH.ROSTER);
-    const existing = readRoster_(sh).filter(r => r.name);
+    const rows = readRoster_(sh);
+    const existing = rows.filter(r => r.name);
     const onRoster = new Set(existing.map(r => nameKey_(r.name)));
     const taken = new Set(onRoster), batch = new Set();
     const fresh = [], skipped = [], conflicts = [];
@@ -1558,8 +1559,7 @@ function rosterAdd_(b) {
     }
     let added = [];
     if (fresh.length) {
-      // below every used row (not just column A), so a new name never lands beside an old student's code/ID
-      const start = Math.max(sh.getLastRow() + 1, 2);
+      const start = nextRosterRow_(rows);
       const range = sh.getRange(start, 1, fresh.length, 1);
       range.setNumberFormat('@');
       range.setValues(fresh.map(n => [sheetText_(n)]));
@@ -1614,6 +1614,16 @@ function readRoster_(sh) {
     row: i + 2, name: String(v[0]).trim(), code: String(v[1]).trim(), link: String(v[2]).trim(),
     active: v[3] === true, id: String(v[4]).trim(),
   }));
+}
+
+/**
+ * Where new names go on a Roster tab: below the last row with a name, join code, link or student ID, so a new name never
+ * lands beside an old student's code, link or ID. Active (column D) is ignored: an unchecked checkbox is not a student.
+ * rows: readRoster_(sh).
+ */
+function nextRosterRow_(rows) {
+  for (let i = rows.length - 1; i >= 0; i--) if (rows[i].name || rows[i].code || rows[i].link || rows[i].id) return rows[i].row + 1;
+  return 2;
 }
 
 function newCode_(taken) {

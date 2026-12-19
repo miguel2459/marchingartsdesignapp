@@ -256,6 +256,43 @@ t('new name never lands beside an old student\'s leftover code/ID', () => {
   assert.notStrictEqual(r.added[0].code, 'OLDCD');
   assert.ok(ro.table(5).some(row => row[0] === 'Test T.' && row[4] !== 'S999999999999'));
 });
+/** MPR-TEST with three students (rows 2-4) and unchecked Active checkboxes down to row 1000. */
+function checkboxWorld(students) {
+  const wd = world();
+  wd.coach.SA.Roster = [ROSTER_H].concat(students);
+  const w = load(NEW, wd, { seed: 7 });
+  const ro = w.files.SA.sheets.Roster;
+  ro.getRange(2, 4, 999, 1).insertCheckboxes();
+  w.ctx.syncRosters();
+  return { w, ro };
+}
+const THREE = [['Ava R.', '', '', '', ''], ['Ben T.', '', '', '', ''], ['Carmen L.', '', '', '', '']];
+const names = ro => ro.table(5).map((r, i) => [i + 1, r[0]]).slice(1).filter(x => x[1]);
+t('unchecked checkboxes down to row 1000: new names go to rows 5+', () => {
+  const { w, ro } = checkboxWorld(THREE);
+  assert.strictEqual(ro.getLastRow(), 1000);
+  const r = w.ctx.roster_(req(['Test T.', 'New N.']));
+  assert.deepStrictEqual(r.added.map(x => x.name), ['Test T.', 'New N.']);
+  assert.strictEqual(r.rosterSize, 5);
+  assert.deepStrictEqual(names(ro).slice(3), [[5, 'Test T.'], [6, 'New N.']]);
+  assert.deepStrictEqual([ro.get(5, 4), ro.get(6, 4), ro.get(7, 4)], [true, true, false]);
+  w.ctx.roster_(req(['Next N.']));
+  assert.deepStrictEqual(names(ro).slice(5), [[7, 'Next N.']]);
+});
+t('checkboxes only, no students: the first name goes to row 2', () => {
+  const { w, ro } = checkboxWorld([]);
+  assert.strictEqual(w.ctx.roster_(req(['Test T.'])).added.length, 1);
+  assert.deepStrictEqual(names(ro), [[2, 'Test T.']]);
+});
+[['code', 2, 'OLDCD'], ['link', 3, 'https://old.example/link'], ['ID', 5, 'S999999999999']].forEach(([what, col, v]) =>
+  t('checkboxes plus a row with only a leftover ' + what + ': written below it, never beside it', () => {
+    const { w, ro } = checkboxWorld(THREE);
+    ro.write(9, col, v);
+    assert.strictEqual(w.ctx.roster_(req(['Test T.'])).added.length, 1);
+    assert.deepStrictEqual(names(ro).slice(3), [[10, 'Test T.']]);
+    assert.strictEqual(ro.get(9, col), v);
+    assert.strictEqual(ro.get(9, 1), undefined);
+  }));
 
 /* ============ 4. Formula safety on every sheet write ============ */
 console.log('\n4. Formula safety');
